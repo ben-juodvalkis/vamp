@@ -40,7 +40,14 @@ import { decayValue } from './hybridReverbParams';
 import { AUTO_PAN2, freqValue as autoPan2FreqValue, pictureShape, rateOf, rateParam, rateWrite } from './autoPan2Params';
 import { EQ8_GAIN_MAX, EQ8_REST, eq8Band, eq8FreqValue } from './eq8Params';
 import { DELAY, DELAY_FEEDBACK_MAX, DELAY_SIXTEENTHS, DELAY_SIXTEENTH_MAX, LIMITER } from './delayParams';
-import { AUTO_FILTER_PARAM, autoFilterCurve, frequencyToValue } from './autoFilterParams';
+import {
+	AUTO_FILTER_PARAM,
+	autoFilterAxes,
+	autoFilterCurve,
+	autoFilterCurveRange,
+	djControlValue,
+	frequencyToValue
+} from './autoFilterParams';
 import { GLITCH_LOOP_PARAMS } from './glitchLoopParams';
 import { OCTAVE_MIX_MAX, OCTAVE_MIX_PARAM } from './octaveParams';
 import { MB_BELOW_RATIO_MID, ratioFromSlider, sliderFromRatio } from './multibandParams';
@@ -82,6 +89,8 @@ export interface XyControl {
 	write(x: number, y: number, get: Get): Writes;
 	/** The filter curve drawn behind the dot. */
 	curve?(get: Get): CurveType;
+	/** The Hz the pad's X spans on that curve, when not the curve's own 20 Hz..20 kHz. */
+	curveRange?(get: Get): readonly [number, number] | undefined;
 	/** A rate or time drawn on the pad; `display` is Live's label for a parameter, when known. */
 	label?(get: Get, display: (ref: ParamRef) => string | undefined): string | undefined;
 }
@@ -294,16 +303,27 @@ export const DEVICE_CONTROLS: Readonly<Partial<Record<string, DeviceControl>>> =
 		}
 	},
 	// Measured: Disco Filter. Frequency in Hz → log(hz/20)/log(1000).
+	// The pad moves what Live's own XY display moves in the filter type
+	// (measured on the panel, 2026-11-29, `autoFilterParams`): Frequency ×
+	// Resonance, DJ's Control × Resonance, Vowel's Pitch × Formant. A ghost
+	// is a Low-pass. DJ Control saved -1..1, Vowel Pitch in st, Formant as is.
 	filter: {
 		control: {
 			kind: 'xy',
 			title: 'Filter',
-			read: (g) => ({ x: g(AUTO_FILTER_PARAM.frequency) ?? 1, y: g(AUTO_FILTER_PARAM.resonance) ?? 0 }),
-			write: (x, y) => [
-				[AUTO_FILTER_PARAM.frequency, x],
-				[AUTO_FILTER_PARAM.resonance, y]
-			],
-			curve: (g) => autoFilterCurve(g(AUTO_FILTER_PARAM.type) ?? 0)
+			read: (g) => {
+				const { x, y } = autoFilterAxes(g(AUTO_FILTER_PARAM.type) ?? 0);
+				return { x: x.toUnit(g(x.index) ?? x.rest), y: y.toUnit(g(y.index) ?? y.rest) };
+			},
+			write: (x, y, g) => {
+				const axes = autoFilterAxes(g(AUTO_FILTER_PARAM.type) ?? 0);
+				return [
+					[axes.x.index, axes.x.fromUnit(x)],
+					[axes.y.index, axes.y.fromUnit(y)]
+				];
+			},
+			curve: (g) => autoFilterCurve(g(AUTO_FILTER_PARAM.type) ?? 0, g(AUTO_FILTER_PARAM.control)),
+			curveRange: (g) => autoFilterCurveRange(g(AUTO_FILTER_PARAM.type) ?? 0, g(AUTO_FILTER_PARAM.control))
 		},
 		fromPreset: (s) =>
 			s.params.Filter_Frequency === undefined
@@ -311,7 +331,10 @@ export const DEVICE_CONTROLS: Readonly<Partial<Record<string, DeviceControl>>> =
 				: {
 						[AUTO_FILTER_PARAM.frequency]: frequencyToValue(s.params.Filter_Frequency),
 						[AUTO_FILTER_PARAM.resonance]: s.params.Filter_Resonance ?? 0,
-						[AUTO_FILTER_PARAM.type]: s.params.Filter_Type ?? 0
+						[AUTO_FILTER_PARAM.type]: s.params.Filter_Type ?? 0,
+						[AUTO_FILTER_PARAM.control]: djControlValue(s.params.Filter_DjControl ?? 0),
+						[AUTO_FILTER_PARAM.pitch]: s.params.Filter_VowelPitch ?? 0,
+						[AUTO_FILTER_PARAM.formant]: s.params.Filter_VowelFormant ?? 0
 					}
 	},
 	// Measured: A Bit Tipsy. L Sync true/false; L Time seconds on Live's rail

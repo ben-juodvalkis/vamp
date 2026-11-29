@@ -86,6 +86,50 @@ describe('preset faces start where Live puts the loaded preset', () => {
 		expect(shifter.write(1, at({}))).toEqual([[32, 2], [18, 0.75]]);
 	});
 
+	it("the Auto Filter's pad follows its filter type", () => {
+		const filter = DEVICE_CONTROLS.filter!.control;
+		if (filter.kind !== 'xy') throw new Error('xy');
+		const at = (values: Record<number, number>) => (ref: number | { index: number }) => values[typeof ref === 'number' ? ref : ref.index];
+		const lowPass = at({ 4: 0, 1: 0.3, 2: 0.4 });
+		expect(filter.read(lowPass)).toEqual({ x: 0.3, y: 0.4 });
+		expect(filter.write(0.6, 0.7, lowPass)).toEqual([[1, 0.6], [2, 0.7]]);
+		const dj = at({ 4: 5, 1: 0.3, 2: 0.4, 9: 0.8 });
+		expect(filter.read(dj)).toEqual({ x: 0.8, y: 0.4 });
+		expect(filter.write(0.25, 0.7, dj)).toEqual([[9, 0.25], [2, 0.7]]);
+		expect(filter.curve!(dj)).toBe('highpass');
+		const vowel = at({ 4: 9, 1: 0.3, 2: 0.4, 10: 12, 11: 0.6 });
+		expect(filter.read(vowel).x).toBeCloseTo(48 / 72, 9);
+		expect(filter.read(vowel).y).toBe(0.6);
+		expect(filter.write(0.25, 0.9, vowel)).toEqual([[10, -18], [11, 0.9]]);
+		// A ghost is a Low-pass, open.
+		expect(filter.read(at({}))).toEqual({ x: 1, y: 0 });
+		expect(filter.write(0.5, 0.5, at({}))).toEqual([[1, 0.5], [2, 0.5]]);
+	});
+
+	it("a DJ or Vowel preset's tile draws its own pair", () => {
+		// What Live 13's Vocal Quivver and DJ Filter Soft Clip save (Core
+		// Library, read 2026-11-29); not loaded, so the DJ Control's -1..1 is
+		// the default preset's reading (djControlValue).
+		const vowel = presetControl(
+			{ className: 'AutoFilter2', params: { Filter_Frequency: 9999.998, Filter_Resonance: 0.7222, Filter_Type: 9, Filter_DjControl: 0, Filter_VowelPitch: 12, Filter_VowelFormant: 0 } },
+			'Vocal Quivver'
+		)!;
+		const get = (values: Record<number, number>) => (ref: number | { index: number }) => values[typeof ref === 'number' ? ref : ref.index];
+		if (vowel.control.kind !== 'xy') throw new Error('xy');
+		expect(vowel.control.read(get(vowel.values)).x).toBeCloseTo(48 / 72, 9);
+		expect(vowel.control.read(get(vowel.values)).y).toBe(0);
+		const dj = presetControl(
+			{ className: 'AutoFilter2', params: { Filter_Frequency: 9999.998, Filter_Resonance: 0.45, Filter_Type: 5, Filter_DjControl: 0 } },
+			'DJ Filter Soft Clip'
+		)!;
+		if (dj.control.kind !== 'xy') throw new Error('xy');
+		expect(dj.control.read(get(dj.values))).toEqual({ x: 0.5, y: 0.45 });
+		// A file from before DJ and Vowel saved theirs still opens at its frequency.
+		const old = presetControl({ className: 'AutoFilter2', params: { Filter_Frequency: 169.668594, Filter_Resonance: 0.4453125, Filter_Type: 2 } }, 'Disco Filter')!;
+		expect(old.values[9]).toBe(0.5);
+		expect(old.values[10]).toBe(0);
+	});
+
 	it('draws nothing for a class with no control, or a file missing the values', () => {
 		expect(presetControl({ className: 'Roar', params: {} }, 'Roar')).toBeNull();
 		expect(presetControl({ className: 'Echo', params: {} }, 'Echo')).toBeNull();

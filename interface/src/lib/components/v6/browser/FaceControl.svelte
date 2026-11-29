@@ -99,6 +99,7 @@
 		background={picture || backdrop ? xyPicture : undefined}
 		showCurve={curve !== undefined && curve !== 'none'}
 		curveType={curve}
+		curveFreqRange={control.curveRange?.(get)}
 		{color}
 		{onTap}
 		onInteraction={(x, y) => onMove(control.write(x, y, get))}

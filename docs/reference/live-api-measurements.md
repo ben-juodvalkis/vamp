@@ -193,6 +193,14 @@ removed; the classes are also in 12.4.2 Suite.
 - **`is_enabled` is False while a macro holds the parameter**, and a `value` write then raises
   `RuntimeError: Value cannot be set, the parameter is disabled` (2026-09-07, 12.4.15b1;
   `RackDevice.macros_mapped` says which macro; ADR-428).
+- **`state` (0 live, 1 no effect) follows the controls Live greys out, not the ones it swaps**
+  (Auto Filter, 13.0b28, 2026-11-29, stepped through its ten filter types): it flips Filter
+  Morph, Filter Slope, Morph Slope, Circuit, and Resonance (1 in Resampling only), but reads 0
+  for Frequency, Control, Pitch and Formant in every type, though the panel draws Control only
+  in DJ and Pitch and Formant only in Vowel. What a type plays is what the panel draws: read
+  it with the device shown in Live's device view through the AX helper's `dump`, where the XY
+  display names its pair (`AXSlider` "Filter Frequency, Filter Resonance"; DJ "Filter Control,
+  Filter Resonance"; Vowel "Filter Pitch, Filter Formant"; `autoFilterParams.ts`).
 
 ## RackDevice
 
@@ -298,6 +306,10 @@ tested against the same numbers in `deviceControls.presets.test.ts`).
   by name.
 - **Units:** many are the same number; the rest are display units:
   - Auto Filter Frequency: Hz → `log(hz/20)/log(1000)` (169.668594 → 0.3095238).
+    Live 13's files (2026-11-29, read, not loaded): `Filter_VowelPitch` in st as the LOM
+    (-36..36; Vocal Quivver 12), `Filter_VowelFormant` as is, `Filter_DjControl` -1..1 against
+    the LOM's 0..1: the default preset saves 0 where a fresh device's Control is 0.5 ("0.0 %"),
+    as it does for LFO Morph and Env Amount.
   - Echo L Time: seconds on Live's own rail (0.375 → 0.5653; sampled,
     `presetCurves.ts`); Feedback a fraction of 150 % (0.6071 → 0.4048).
   - Hybrid Decay: seconds (`hybridReverbParams.decayValue`, 0.514 → 0.1667).

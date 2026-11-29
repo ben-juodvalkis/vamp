@@ -248,6 +248,17 @@ const SHIFTER_PARAMS = [
 	['Delay Sync', 0, 1, 1, 'On'], ['Delay Time', 0, 1, 0.35, '250 ms'], ['Delay Synced', 0, 17, 9, '1/4'], ['Delay Feedback', 0, 1, 0, '0.0 %'],
 	['Mode', 0, 2, 2, 'Ring'], ['Tone', 0, 1, 0.75, '9.45 kHz'], ['Wide', 0, 1, 0, 'Off'], ['Dry/Wet', 0, 1, 0.8, '80 %']
 ].map(([name, ...rest]) => [name, name, ...rest]);
+/**
+ * Live's Auto Filter as the rig dumped it (2026-11-29, Live 13.0b28), Device On
+ * through Formant, in filter type `type`; Frequency and Resonance sit low so a
+ * pad that moved them would show it.
+ */
+const autoFilterIn = (type, { frequency = 0.2, resonance = 0.1, control = 0.5, pitch = 0, formant = 0 } = {}) =>
+	[
+		['Device On', 0, 1, 1, 'On'], ['Frequency', 0, 1, frequency, ''], ['Resonance', 0, 1, resonance, ''], ['Filter Morph', 0, 1, 0, '0.0 %'],
+		['Filter Type', 0, 9, type, ''], ['Filter Slope', 0, 1, 0, '12dB'], ['Morph Slope', 0, 3, 1, '12dB'], ['Circuit', 0, 3, 0, 'SVF'],
+		['Drive', 0, 1, 0, '0.0 %'], ['Control', 0, 1, control, ''], ['Pitch', -36, 36, pitch, ''], ['Formant', 0, 1, formant, '']
+	].map(([name, ...rest]) => [name, name, ...rest]);
 const chainOf = (n) => (scene) =>
 	setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], 'Auto Filter', 'Echo', 'Reverb', CHAIN_DEMO_DEVICES[5], 'Auto Filter', CHAIN_DEMO_DEVICES[7], CHAIN_DEMO_DEVICES[8]].slice(0, n));
 const chainCell = (index) => `[data-device-path="tracks/${CHAIN_DEMO_TRACK}/devices/${index}"]`;
@@ -497,6 +508,20 @@ export const TOURS = {
 				description: 'Tapped the second Auto Filter: appointed, the Filter view on it, the Filter chip moved to it',
 				scenePatch: chainDemo,
 				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: chainCell(3) }]
+			},
+			{
+				name: 'chain-filter-vowel',
+				description: "An Auto Filter in Vowel: the pad is Pitch across (+12 st) and Formant up (75 %), as Live's own XY display; Frequency and Resonance sit low and no longer place the dot",
+				scenePatch: (scene) =>
+					setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], { name: 'Auto Filter', params: autoFilterIn(9, { pitch: 12, formant: 0.75 }) }, 'Echo', 'Reverb']),
+				steps: [openInstrument(CHAIN_DEMO_TRACK)]
+			},
+			{
+				name: 'chain-filter-dj',
+				description: "An Auto Filter in DJ: the pad is Control across (+50 %, a high-pass) and Resonance up, as Live's own XY display",
+				scenePatch: (scene) =>
+					setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], { name: 'Auto Filter', params: autoFilterIn(5, { control: 0.75, resonance: 0.6 }) }, 'Echo', 'Reverb']),
+				steps: [openInstrument(CHAIN_DEMO_TRACK)]
 			},
 			{
 				name: 'chain-rack',

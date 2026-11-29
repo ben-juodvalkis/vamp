@@ -90,6 +90,17 @@
     }
   });
 
+  // The curve's cutoff on its own 0..1 axis, held where its 44.1 kHz biquads
+  // still draw (the highest range a device passes, 22 kHz): a range that
+  // spans one half of the pad (Auto Filter's DJ) runs past the axis.
+  const CURVE_CUTOFF_MAX = hzToCurveX(22_000);
+  let curveCutoff = $derived(
+    Math.min(
+      CURVE_CUTOFF_MAX,
+      Math.max(0, curveFreqRange ? hzToCurveX(curveFreqRange[0] * Math.pow(curveFreqRange[1] / curveFreqRange[0], localX)) : localX)
+    )
+  );
+
   // The dot and time at touch-down, for the relative drag and the tap rule.
   let initialDotX = 0;
   let initialDotY = 0;
@@ -257,7 +268,7 @@
     <!-- Filter curve visualization -->
     {#if showCurve}
       <FilterCurve
-        cutoff={curveFreqRange ? hzToCurveX(curveFreqRange[0] * Math.pow(curveFreqRange[1] / curveFreqRange[0], localX)) : localX}
+        cutoff={curveCutoff}
         order={curveOrder}
         resonance={invertResonance ? 1 - localY : localY}
         {curveType}
