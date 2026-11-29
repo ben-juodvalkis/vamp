@@ -297,6 +297,9 @@ it and deleting it (`owner/probes/preset_measure.js`; Live 12.4.15b7). The
 device controls read these (`device-panel/deviceControls.ts`, ADR-479,
 tested against the same numbers in `deviceControls.presets.test.ts`).
 
+- **Shape:** Live 13 writes `<MacroMappingMode Value="0" />` between `LomId`
+  and `Manual`, inside a Max parameter's `<Timeable>` too (4,522 of the rig's
+  18,840 presets, 2026-11-29); a file saved before it has none. Read both.
 - **Order:** a native device saves its parameters (`<Name><LomId/><Manual
   Value/>`) in the order the LOM lists them, Device On first — true for
   Auto Filter, Echo, Hybrid, Channel EQ, Chorus-Ensemble, Drum Buss,

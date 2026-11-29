@@ -64,6 +64,29 @@ describe('preset params', () => {
 		expect(params.Coarse).toBe(-12);
 	});
 
+	it("reads Live 13's files, which put a MacroMappingMode between LomId and Manual", () => {
+		// The shape of Live 13.0's Core Library Vocal Quivver.adv and Keys Mute.adv, trimmed.
+		const live13 = `<Ableton MajorVersion="5" MinorVersion="13.0_13013" Creator="Ableton Live 13.0d1"><AutoFilter2>
+			<On>
+				<LomId Value="0" />
+				<MacroMappingMode Value="0" />
+				<Manual Value="true" />
+			</On>
+			<Filter_Type>
+				<LomId Value="0" />
+				<MacroMappingMode Value="0" />
+				<Manual Value="9" />
+			</Filter_Type>
+			<Filter_VowelPitch><LomId Value="0" /><MacroMappingMode Value="0" /><Manual Value="12" /></Filter_VowelPitch>
+		</AutoFilter2></Ableton>`;
+		expect(parsePresetXml(live13).params).toEqual({ On: 1, Filter_Type: 9, Filter_VowelPitch: 12 });
+		const mxd = `<Ableton><MxDeviceMidiEffect>
+			<MxDIntParameter Id="1"><Name Value="Mute" /><ShortName Value="Mute" />
+				<Timeable><LomId Value="0" /><MacroMappingMode Value="0" /><Manual Value="3" /></Timeable></MxDIntParameter>
+		</MxDeviceMidiEffect></Ableton>`;
+		expect(parsePresetXml(mxd).params.Mute).toBe(3);
+	});
+
 	it('reads the device class and every saved value, booleans as 1/0', () => {
 		expect(parsePresetXml(XML)).toEqual({
 			className: 'AutoFilter2',

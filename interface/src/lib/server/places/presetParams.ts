@@ -4,7 +4,8 @@
  * own curve before anything is loaded.
  *
  * An `.adv` (or a rack's `.adg`) is gzipped XML (`<Ableton><AutoFilter2>…`); each parameter is
- * `<Name><LomId Value="0" /><Manual Value="…" />…`, `Manual` the value the
+ * `<Name><LomId Value="0" />[<MacroMappingMode … />]<Manual Value="…" />…` (the
+ * middle element Live 13's own), `Manual` the value the
  * device opens at. Measured on the rig's Auto Filter presets (all 24 in
  * Audio-Midi Effects): `Filter_Frequency` is in Hz, `Filter_Resonance` and
  * `Filter_Type` in the units Live's LOM reports. The mapping from these
@@ -29,7 +30,11 @@ export interface PresetParams {
 
 /** Larger than any single device's preset; a rack of samples is not one. */
 const MAX_PRESET_BYTES = 4 * 1024 * 1024;
-const PARAM = /<([\w.]+)>\s*<LomId Value="-?\d+"\s*\/>\s*<Manual Value="([^"]*)"/g;
+// Live 13 writes `<MacroMappingMode Value="0" />` between a parameter's
+// `LomId` and `Manual` (4,522 of the rig's 18,840 presets, 2026-11-29); a
+// file saved before it has none. Without the optional step a Live 13 file
+// read as no parameters at all, and its tile drew rest values.
+const PARAM = /<([\w.]+)>\s*<LomId Value="-?\d+"\s*\/>\s*(?:<MacroMappingMode Value="[^"]*"\s*\/>\s*)?<Manual Value="([^"]*)"/g;
 const LABEL = /<(MacroDisplayNames\.\d+) Value="([^"]*)"/g;
 /**
  * A Max device saved as an `.adv` (Pitch Hack) keeps each Live parameter as
@@ -37,7 +42,7 @@ const LABEL = /<(MacroDisplayNames\.\d+) Value="([^"]*)"/g;
  * `ShortName` (the name Live gives it, as `parseAmxd` keys) and, under
  * `<Timeable>`, the `Manual` value it opens at.
  */
-const MXD_PARAM = /<MxD\w+Parameter Id="\d+">[\s\S]*?<ShortName Value="([^"]*)"[\s\S]*?<Timeable>\s*<LomId Value="-?\d+"\s*\/>\s*<Manual Value="([^"]*)"/g;
+const MXD_PARAM = /<MxD\w+Parameter Id="\d+">[\s\S]*?<ShortName Value="([^"]*)"[\s\S]*?<Timeable>\s*<LomId Value="-?\d+"\s*\/>\s*(?:<MacroMappingMode Value="[^"]*"\s*\/>\s*)?<Manual Value="([^"]*)"/g;
 /** A rack preset (`.adg`) wraps its device in `<GroupDevicePreset>`; the class is the first rack inside. */
 const RACK = /<(AudioEffectGroupDevice|MidiEffectGroupDevice|InstrumentGroupDevice|DrumGroupDevice)\b/;
 
