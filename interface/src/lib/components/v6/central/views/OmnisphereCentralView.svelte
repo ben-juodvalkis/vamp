@@ -388,7 +388,10 @@
      or the envelopes two. Full screen: Glide, Timbre, the pads, the
      envelopes, FX over Env Amt. */
   .omni-grid {
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    /* The last row is exactly the pads' lower row (half the height less
+       half a gap), so Env Amt is as tall as the pad beside it and FX takes
+       what the pill leaves above it (user, 2026-11-29). */
+    grid-template-rows: auto minmax(0, 1fr) calc((100% - var(--central-gap)) / 2);
   }
   /* The pads' own two equal rows, whatever the pill's row takes. */
   .omni-pads {
