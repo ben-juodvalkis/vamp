@@ -19,6 +19,7 @@
     import { useStripFader } from './composables/useStripFader.svelte';
     import { playingClipsStore } from '$lib/stores/v6/playingClipsStore.svelte';
     import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
+    import { hasFullScreenBoard } from '$lib/components/v6/central/viewRegistry';
     import { instrumentDisplayCoordinator } from '$lib/services/instrumentDisplayCoordinator.svelte';
     import { openDeviceView, openScopedPermutePane } from '$lib/services/deviceViewRouter.svelte';
     import { groupGestureStore } from '$lib/stores/v6/groupGestureStore.svelte';
@@ -269,8 +270,23 @@
      */
     async function selectThenDevice() {
         const glance = deviceGlance;
+        // A device-band tap on the strip whose instrument view is already
+        // up takes that view to full screen and back, as a second Clip tap
+        // does (ADR-555). Read before the select, which is what makes it
+        // "already"; only views with a full-screen board expand.
+        const shown = centralDisplayStore.view;
+        const instrumentViewUp =
+            !!glance.instrumentViewType &&
+            trackData.isSelected &&
+            shown.type === 'instrument' &&
+            shown.subType === glance.instrumentViewType &&
+            hasFullScreenBoard('instrument', glance.instrumentViewType);
         instrumentDisplayCoordinator.suppressAutoViewSwitch();
         await trackData.handleSelect({ showInstrumentView: false });
+        if (instrumentViewUp) {
+            centralDisplayStore.toggleExpanded();
+            return;
+        }
         if (glance.instrumentViewType) {
             centralDisplayStore.setView('instrument', glance.instrumentViewType, {
                 instrument: glance.instrument

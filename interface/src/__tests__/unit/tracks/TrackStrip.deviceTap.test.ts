@@ -24,6 +24,7 @@ import { render, cleanup } from '@testing-library/svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { send } from '$lib/api/simpleClient';
 import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
+import { session } from '$lib/stores/session.svelte';
 import {
 	_resetForTests,
 	replaceTree,
@@ -140,5 +141,39 @@ describe('TrackStrip — a tap on the device band opens the chain head\'s view',
 
 		await vi.waitFor(() => expect(centralDisplayStore.view.type).toBe('device'));
 		expect(centralDisplayStore.view.subType).toBe('random');
+	});
+});
+
+describe('TrackStrip — a second device-band tap on the instrument view already up', () => {
+	beforeEach(() => {
+		centralDisplayStore.setExpanded(false);
+		session.selectTrackOptimistically(0);
+		replaceTree(1, [track('midi', [device(`${TRACK}/devices/0`, 'Drift', 'Drift')])]);
+	});
+
+	it('takes it to full screen and back (ADR-555)', async () => {
+		const { container } = render(TrackStrip, { props: { trackIndex: TRACK_INDEX } });
+		tapDeviceBand(container);
+		await vi.waitFor(() => expect(centralDisplayStore.view.subType).toBe('drift'));
+		expect(centralDisplayStore.expanded).toBe(false);
+
+		tapDeviceBand(container);
+		await vi.waitFor(() => expect(centralDisplayStore.expanded).toBe(true));
+		expect(centralDisplayStore.view.subType).toBe('drift');
+
+		tapDeviceBand(container);
+		await vi.waitFor(() => expect(centralDisplayStore.expanded).toBe(false));
+		expect(centralDisplayStore.view.subType).toBe('drift');
+	});
+
+	it("another track's instrument view up: the tap only moves it here", async () => {
+		centralDisplayStore.setView('instrument', 'drift', {});
+		const { container } = render(TrackStrip, { props: { trackIndex: TRACK_INDEX } });
+
+		tapDeviceBand(container);
+
+		await vi.waitFor(() => expect(session.selectedTrackIndex).toBe(TRACK_INDEX));
+		expect(centralDisplayStore.view.subType).toBe('drift');
+		expect(centralDisplayStore.expanded).toBe(false);
 	});
 });
