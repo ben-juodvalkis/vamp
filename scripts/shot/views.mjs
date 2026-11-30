@@ -836,6 +836,12 @@ export const TOURS = {
 				steps: [selectTrack(0), { wait: 400 }, { click: '.pitch-gutter .key:has-text("Ride")' }]
 			},
 			{
+				name: 'clip-notes-velocity-drag',
+				description: 'Note editor on the Drums track, a note dragged down mid-gesture: its velocity readout, its bar shorter',
+				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },
+				steps: [selectTrack(0), { wait: 400 }, { drag: '.clip-editor .note >> nth=0', by: [0, 120], keep: true }]
+			},
+			{
 				name: 'clip-notes-unfolded',
 				description: 'Note editor, Fold off',
 				steps: [{ click: '[data-central-expand]' }, { wait: 400 }, { click: '.edit-chip:has-text("Fold")' }]

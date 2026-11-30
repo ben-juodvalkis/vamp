@@ -3,8 +3,9 @@
 	 * ClipEditorView — the clip-view-mirror central canvas (ADR-382).
 	 *
 	 * A full-size mirror of Live's Detail/Clip view for the focused clip:
-	 *   - MIDI: piano-roll grid + axes, notes as DOM divs (velocity → alpha,
-	 *     track-color hue), a velocity lane, the edit toolbar.
+	 *   - MIDI: piano-roll grid + axes, notes as DOM divs (velocity → height
+	 *     and alpha, track-color hue), the edit toolbar. No velocity lane
+	 *     since 2026-11-30: a note dragged up or down sets its velocity.
 	 *   - Audio: waveform at central scale (canvas) and its warp markers.
 	 *   - Both: a 30 Hz playhead and draggable loop braces.
 	 *
@@ -20,7 +21,7 @@
 	 * editing (draw, move, resize, erase, quantize), which share the canvas's
 	 * pointers. The pieces live in `clipEditor/`: what the editor reads
 	 * about the focused clip (`useFocusedClip`), the warp markers
-	 * (`useWarpMarkers`), and the gutter, velocity lane, braces, waveform
+	 * (`useWarpMarkers`), and the gutter, braces, waveform
 	 * and toolbar as components. It is drawn at full screen only, under the
 	 * clip view's strip, which hosts its toolbar (ADR-526..528).
 	 */
@@ -48,7 +49,6 @@
 		clientDeltaToBeatDelta,
 		clientDeltaToPitchDelta,
 		foldLanes,
-		shiftPitch,
 		grabResizesNote,
 		noteInCell,
 		formatBeatPosition,
@@ -65,9 +65,9 @@
 	import { useFocusedClip } from './clipEditor/useFocusedClip.svelte';
 	import { useWarpMarkers } from './clipEditor/useWarpMarkers.svelte';
 	import { createGestures } from './clipEditor/gestures';
+	import { dragVelocity } from './drum/padNotesStrip';
 	import { noteColor as inkNote, pitchName, velocityHeight } from './clipEditor/noteStyle';
 	import PitchGutter, { type PitchLane } from './clipEditor/PitchGutter.svelte';
-	import VelocityLane from './clipEditor/VelocityLane.svelte';
 	import LoopBraces from './clipEditor/LoopBraces.svelte';
 	import Waveform from './clipEditor/Waveform.svelte';
 	import EditToolbar from './clipEditor/EditToolbar.svelte';
@@ -86,7 +86,8 @@
 	const PITCH_AXIS_W = 44; // piano-key gutter width (px): a note's name at 11px, a finger wide
 	const DRUM_PITCH_AXIS_W = 96; // wide enough for a pad's name
 	const TIME_AXIS_H = 22; // bar/beat ruler height (px)
-	const VELOCITY_LANE_H = 56; // velocity-lane strip height (px, MIDI only)
+	// A note dragged up or down this far sweeps the whole velocity range.
+	const VELOCITY_DRAG_PX = 240;
 
 	const clip = useFocusedClip();
 	const beginGesture = createGestures();
@@ -184,7 +185,7 @@
 	// ── Solo rows (a note name, ADR-471) ─────────────────────────────
 	// The roll shows only the soloed pitches, as lanes the way Fold shows
 	// its own, so the notes on them are fat and the rest are out of reach:
-	// hidden, untouched by a draw, a drag, the velocity lane or Quantize.
+	// hidden, untouched by a draw, a drag or Quantize.
 	// It outranks Fold, and holds while the soloed rows empty (a row whose
 	// last note was moved or deleted stays, to draw on). The gutter decides
 	// latch or momentary, Mute's rule; a new clip starts with none.
@@ -207,8 +208,8 @@
 	let folded = $derived(!!viewPitchWindow.lanes);
 
 	// ── Canvas sizing ────────────────────────────────────────────────
-	// MIDI clips reserve a velocity-lane strip at the bottom; audio doesn't.
-	let bottomReserve = $derived(isMidi ? VELOCITY_LANE_H : 0);
+	// Nothing reserved at the foot since the velocity lane went (2026-11-30).
+	let bottomReserve = 0;
 	let containerRef = $state<HTMLElement | null>(null);
 	let contentW = $state(0);
 	let contentH = $state(0);
@@ -516,8 +517,10 @@
 	// One mode, no selection (the user's call, 2026-10-07: a selection
 	// needs Shift/⌘ the iPad doesn't have, and the Select/Draw toggle was
 	// a mode to keep track of mid-set). A tap on empty grid draws a note
-	// (drag right to set its length); a drag on a note moves it (pitch +
-	// time) or, from its right edge, resizes it; a tap on a note erases it
+	// (drag right to set its length); a drag on a note that sets off up or
+	// down sets its velocity, one sideways moves it in time or, from its
+	// right edge, resizes it (2026-11-30; until then up or down moved its
+	// pitch, and velocity was a lane at the foot); a tap on a note erases it
 	// (the user's call, 2026-10-24, ADR-471: it was a double-tap). A note
 	// grabbed and let go without moving after a hold is left alone, so a
 	// change of mind mid-grab deletes nothing. Quantize acts on the notes
@@ -528,7 +531,7 @@
 
 	// Drag state for a note move/resize gesture: the grabbed note and its
 	// pre-drag geometry.
-	type NoteDragKind = 'move' | 'resize';
+	type NoteDragKind = 'move' | 'resize' | 'velocity';
 	const NOTE_TAP_SLOP_PX = 8;
 	let noteDrag = $state<{
 		kind: NoteDragKind;
@@ -538,6 +541,7 @@
 		startBeats: number;
 		startPitch: number;
 		startDuration: number;
+		startVelocity: number;
 		at: number;
 		moved: boolean;
 	} | null>(null);
@@ -565,12 +569,13 @@
 			startBeats: note.startBeats,
 			startPitch: note.pitch,
 			startDuration: note.durationBeats,
+			startVelocity: note.velocity,
 			at: performance.now(),
 			moved: false
 		};
 
 		const teardown = beginGesture(onNoteDragMove, onNoteDragEnd);
-		const start = { startBeats: note.startBeats, pitch: note.pitch, durationBeats: note.durationBeats };
+		const start = { startBeats: note.startBeats, pitch: note.pitch, durationBeats: note.durationBeats, velocity: note.velocity };
 		editGesture = {
 			id: event.pointerId,
 			x: event.clientX,
@@ -596,22 +601,25 @@
 		// drag only past the slop.
 		if (!noteDrag.moved && Math.hypot(dx, dy) > NOTE_TAP_SLOP_PX) {
 			noteDrag.moved = true;
-			// A drag off the resize handle that sets off up or down is a
-			// pitch move: a resize would ignore the pitch and snap the length.
-			if (noteDrag.kind === 'resize' && Math.abs(dy) > Math.abs(dx)) noteDrag.kind = 'move';
+			// A drag that sets off up or down, from anywhere on the note, is
+			// its velocity (2026-11-30, the user's call, with the velocity lane
+			// gone): up louder, VELOCITY_DRAG_PX for the whole range, relative,
+			// so a touch never jumps it. Sideways it moves or resizes in time.
+			// The pitch stays: a note no longer drags to another row.
+			if (Math.abs(dy) > Math.abs(dx)) noteDrag.kind = 'velocity';
 		}
 		// Inside the slop the note stays put: a tap or a hold that lets go
 		// must leave nothing moved that Live was never told about.
 		if (!noteDrag.moved) return;
 
-		if (noteDrag.kind === 'resize') {
+		if (noteDrag.kind === 'velocity') {
+			focusedNotesStore.optimisticModify(noteDrag.noteId, {
+				velocity: dragVelocity(noteDrag.startVelocity, -dy, VELOCITY_DRAG_PX)
+			});
+		} else if (noteDrag.kind === 'resize') {
 			const snappedDur = Math.max(grid, snapToGrid(noteDrag.startDuration + deltaBeats, grid));
 			focusedNotesStore.optimisticModify(noteDrag.noteId, { durationBeats: snappedDur });
 		} else {
-			// Negate: dragging down (larger clientY) lowers pitch.
-			// Folded, the delta counts shown lanes and `shiftPitch` steps
-			// to a neighbouring shown pitch.
-			const deltaPitch = -clientDeltaToPitchDelta(event.clientY - noteDrag.startClientY, contentH, viewPitchWindow);
 			// A drag sideways quantizes the note (2026-10-24, the user's call):
 			// off the grid it goes to the line it is pulled toward first, then
 			// to the nearest line (`dragSnapStart`). A drag that has not gone
@@ -619,8 +627,7 @@
 			// or down keeps an off-grid note where it was.
 			const sideways = Math.abs(dx) > NOTE_TAP_SLOP_PX;
 			focusedNotesStore.optimisticModify(noteDrag.noteId, {
-				startBeats: sideways ? Math.max(0, dragSnapStart(noteDrag.startBeats, deltaBeats, grid)) : noteDrag.startBeats,
-				pitch: shiftPitch(noteDrag.startPitch, deltaPitch, viewPitchWindow)
+				startBeats: sideways ? Math.max(0, dragSnapStart(noteDrag.startBeats, deltaBeats, grid)) : noteDrag.startBeats
 			});
 		}
 	}
@@ -782,6 +789,13 @@
 		const box = visibleNotes.find((v) => v.noteId === id);
 		const n = focusedNotesStore.get(id);
 		if (!box || !n) return null;
+		if (noteDrag?.kind === 'velocity') {
+			return {
+				text: `Velocity ${n.velocity}`,
+				x: Math.max(0, Math.min(contentW, box.x)),
+				y: Math.max(2, box.y - READOUT_LIFT_PX)
+			};
+		}
 		return {
 			text: `${pitchName(n.pitch)} · ${formatBeatPosition(n.startBeats, beatsPerBar)} · ${formatNoteLength(n.durationBeats)}`,
 			x: Math.max(0, Math.min(contentW, box.x)),
@@ -967,18 +981,6 @@
 				{/if}
 			</div>
 
-			<!-- Velocity lane (M5): sits in the reserved bottom strip. -->
-			{#if isMidi}
-				<VelocityLane
-					notes={shownNotes}
-					{beatWindow}
-					{clipPath}
-					left={pitchAxisW}
-					width={contentW}
-					height={VELOCITY_LANE_H}
-					{noteColor}
-				/>
-			{/if}
 		</div>
 
 		{#if isMidi && toolbarTarget}
