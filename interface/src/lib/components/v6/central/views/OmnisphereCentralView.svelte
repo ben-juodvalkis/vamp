@@ -289,15 +289,15 @@
       <!-- Cols 1-2, every row: Glide and Timbre, full height (user, 2026-11-29). -->
       <div class="min-w-0 min-h-0" style="grid-column: 1; grid-row: 1 / 4;">{@render glide()}</div>
       <div class="min-w-0 min-h-0" style="grid-column: 2; grid-row: 1 / 4;">{@render timbre()}</div>
-      <div class="flex flex-col justify-center min-w-0" style="grid-column: 3 / 5; grid-row: 1;">
+      <div class="flex flex-col justify-center min-w-0" style="grid-column: 3 / 7; grid-row: 1;">
         <HostedSwapPill />
       </div>
 
-      <!-- Cols 5-6, every row: both envelopes, Amp over Filter, a seam
+      <!-- Cols 7-8, every row: both envelopes, Amp over Filter, a seam
            between the two. A stage is a knob with its letter in its
            middle (ADR-509), named in full for assistive tech; its value
            takes the letter's place while a finger turns it. -->
-      <div class="omni-envelopes min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 5 / 7; grid-row: 1 / 4;">
+      <div class="omni-envelopes min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 7 / 9; grid-row: 1 / 4;">
         {#each ENVELOPES as envelope, e (envelope.title)}
           {#if e > 0}<SectionDivider orientation="horizontal" ink={omniInk.primary} />{/if}
           <!-- `ink` colours the group's name: a section's name is a label, not the amount's colour. -->
@@ -322,16 +322,16 @@
         {/each}
       </div>
 
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3; grid-row: 2;">{@render unisonPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 4; grid-row: 2;">{@render spacePad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3; grid-row: 3;">{@render filterPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 4; grid-row: 3;">{@render vibratoPad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 2;">{@render unisonPad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 2;">{@render spacePad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 3;">{@render filterPad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 3;">{@render vibratoPad()}</div>
 
-      <!-- Col 7: the FX switch over the Filter envelope's Amount, built like
+      <!-- Col 9: the FX switch over the Filter envelope's Amount, built like
            the envelopes beside it — a title line, the control, the seam, a
            title line, the control — so FX is exactly as tall as the Amp
            stages and Env Amt as the Filter's. -->
-      <div class="omni-fx-col min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 7; grid-row: 1 / 4;">
+      <div class="omni-fx-col min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 9; grid-row: 1 / 4;">
         <EnvelopeGroup ink={omniInk.primary} title={'\u00a0'} edges="none">
           {@render fxSwitch()}
         </EnvelopeGroup>
@@ -352,15 +352,15 @@
       <!-- Cols 1-2, every row: Glide and Timbre, full height (user, 2026-11-29). -->
       <div class="min-w-0 min-h-0" style="grid-column: 1; grid-row: 1 / 4;">{@render glide()}</div>
       <div class="min-w-0 min-h-0" style="grid-column: 2; grid-row: 1 / 4;">{@render timbre()}</div>
-      <div class="flex flex-col justify-center min-w-0" style="grid-column: 3 / 6; grid-row: 1;">
+      <div class="flex flex-col justify-center min-w-0" style="grid-column: 3 / 9; grid-row: 1;">
         <HostedSwapPill />
       </div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3; grid-row: 2;">{@render unisonPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 4; grid-row: 2;">{@render spacePad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3; grid-row: 3;">{@render filterPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 4; grid-row: 3;">{@render vibratoPad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 2;">{@render unisonPad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 2;">{@render spacePad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 3;">{@render filterPad()}</div>
+      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 3;">{@render vibratoPad()}</div>
       {#each TIME_PADS as pad, row (pad.title)}
-        <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5; grid-row: {row + 2};" data-envelope={pad.title} data-time-pad>
+        <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 7 / 9; grid-row: {row + 2};" data-envelope={pad.title} data-time-pad>
           <DeviceXY
             xValue={paramValue(pad.x)}
             yValue={paramValue(pad.y)}
@@ -375,8 +375,8 @@
           />
         </div>
       {/each}
-      <div class="min-w-0 min-h-0" style="grid-column: 6; grid-row: 2;">{@render fxSwitch()}</div>
-      <div class="min-w-0 min-h-0" style="grid-column: 6; grid-row: 3;">{@render envAmount()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 9; grid-row: 2;">{@render fxSwitch()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 9; grid-row: 3;">{@render envAmount()}</div>
     </div>
   {:else}
     <!-- Default state when no Omnisphere present -->
@@ -392,16 +392,18 @@
      (already the flat field / ChosenDefault ON) whose bold literal settles
      to medium. Graticule is untouched — the rule sits under
      [data-grammar="flat"]. */
-  /* Full screen: Glide and Timbre, four equal columns, then the FX switch's column, the fixed ones 72px. */
+  /* Nine equal columns in both (user, 2026-11-29): a slider takes one, a pad
+     or the envelopes two. Full screen: Glide, Timbre, the pads, the
+     envelopes, FX over Env Amt. */
   .omni-grid {
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   }
   .omni-board {
-    grid-template-columns: 72px 72px repeat(4, minmax(0, 1fr)) 72px;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
   }
-  /* Glide and Timbre, three equal columns of pads, then FX and Env Amt, the fixed ones 72px. */
+  /* Compact: Glide, Timbre, three columns of pads, FX over Env Amt. */
   .omni-face {
-    grid-template-columns: 72px 72px repeat(3, minmax(0, 1fr)) 72px;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 
 
