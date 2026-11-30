@@ -35,7 +35,6 @@ import { logger } from '$lib/utils/logger';
 		vmFunctionState,
 		vmStateAcceptsWrites
 	} from '$lib/services/drumVirtualMacros';
-	import SectionDivider from '../SectionDivider.svelte';
 	import { fitText } from '$lib/utils/fitText';
 
 	// Full screen shows controls and editor together (ADR-526).
@@ -350,7 +349,7 @@ import { logger } from '$lib/utils/logger';
 	{#snippet controls()}
 
 <!--
-	7 equal columns (8 on audio) plus one hairline seam track over two rows,
+	7 equal columns (8 on audio) over two rows,
 	each always grid-placed by number (the class names are the DOM's order,
 	not the screen's — see the `.col-N { grid-column }` table for where each
 	one actually lands). Every column spans both rows; each slider has a
@@ -633,12 +632,6 @@ import { logger } from '$lib/utils/logger';
 			</div>
 		</div>
 
-		<!-- Replace/Dup Trk, REC/Delete and the loop arrows act on the track
-		     and the clip; Loop X2, ±12, Temp and Chance shape what the clip
-		     plays. Ten columns at one pitch and one grammar read as one
-		     undifferentiated rail until the seams landed (2026-09-13). -->
-		<div class="seam seam-a"><SectionDivider orientation="vertical" /></div>
-
 		<!-- Col 9: REC top + Group bottom (Dup Trk top until 2026-11-06). Dup Trk had the column to
 		     itself from 2026-09-13, when Replace left for the swap pill in the
 		     instrument and clip views (ADR-442); Group joined it because they
@@ -716,12 +709,10 @@ import { logger } from '$lib/utils/logger';
 		background: var(--clip-track-wash); /* faint track wash (lifted off inline) */
 	}
 
-	/* Equal columns at fixed positions (audio adds Pitch's), plus
-	   the `auto` seam track that groups them (2026-09-13):
-	     REC/Group · Del/Dup Trk · nav | Loop X2 · ±12 · Temp over Chance
-	   The seam is `auto`, so a track is a hairline wide and the six content
-	   columns still divide the rest evenly. Regrouped on the user's call the
-	   same day: what acts on the track or the clip | what shapes what the
+	/* Equal columns at fixed positions (audio adds Pitch's):
+	     REC/Group · Del/Dup Trk · nav · Loop X2 · ±12 · Temp · Chance
+	   A hairline seam split them in two from 2026-09-13 until 2026-11-30,
+	   when it went on the user's call. The grouping it marked (2026-09-13): what acts on the track or the clip | what shapes what the
 	   clip plays (Loop X2 or Reverse, ±12 or the audio pitch slider, Temp,
 	   Chance). Timing — Shuffle and the base grid it swung against — left
 	   for the Groove view on 2026-09-29. Two rows, every column spanning
@@ -731,7 +722,7 @@ import { logger } from '$lib/utils/logger';
 	   included (it sat between +12 and −12). */
 	.outer {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr) auto repeat(4, 1fr);
+		grid-template-columns: repeat(7, 1fr);
 		grid-template-rows: repeat(2, minmax(0, 1fr));
 		gap: var(--central-gap);
 		min-height: 0;
@@ -740,22 +731,20 @@ import { logger } from '$lib/utils/logger';
 	}
 
 	.col { min-height: 0; min-width: 0; display: flex; flex-direction: column; grid-row: 1 / span 2; }
-	.seam { grid-row: 1 / span 2; display: flex; align-items: stretch; }
 	.col-9 { grid-column: 1; }
 	.col-3 { grid-column: 2; }
 	.col-5 { grid-column: 3; }
-	.seam-a { grid-column: 4; }
-	.col-6 { grid-column: 5; }
-	.col-4 { grid-column: 6; }
+	.col-6 { grid-column: 4; }
+	.col-4 { grid-column: 5; }
 	/* Every slider has a full-height column of its own (2026-11-06): Temp
 	   and Chance on MIDI; Pitch, Gain and the warp modes on audio, which
-	   makes that rail five columns past the seam. */
-	.col-2 { grid-column: 7; }
-	.col-1 { grid-column: 8; }
-	.outer.audio { grid-template-columns: repeat(3, 1fr) auto repeat(5, 1fr); }
-	.outer.audio .col-pitch { grid-column: 7; }
-	.outer.audio .col-2 { grid-column: 8; }
-	.outer.audio .col-1 { grid-column: 9; }
+	   makes that rail five columns. */
+	.col-2 { grid-column: 6; }
+	.col-1 { grid-column: 7; }
+	.outer.audio { grid-template-columns: repeat(8, 1fr); }
+	.outer.audio .col-pitch { grid-column: 6; }
+	.outer.audio .col-2 { grid-column: 7; }
+	.outer.audio .col-1 { grid-column: 8; }
 
 	/* Full screen (ADR-526): the controls in one strip across the top, the
 	   note editor's toolbar at its right end (ADR-527), the note editor
@@ -779,14 +768,12 @@ import { logger } from '$lib/utils/logger';
 	.outer.one-row .col { flex: 1 1 0; }
 	.outer.one-row .col:has(.stacked-btns:not(.single)) { flex-grow: 2; }
 	.outer.one-row .col:has(.stacked-switches) { flex-grow: 3; }
-	.outer.one-row .seam { flex: none; }
 	.outer.one-row .stacked-btns { grid-template-rows: minmax(0, 1fr); grid-template-columns: 1fr 1fr; }
 	.outer.one-row .stacked-btns.single { grid-template-columns: 1fr; }
 	.outer.one-row .stacked-switches { grid-template-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.outer.one-row .col-9 { order: 1; }
 	.outer.one-row .col-3 { order: 2; }
 	.outer.one-row .col-5 { order: 3; }
-	.outer.one-row .seam-a { order: 4; }
 	.outer.one-row .col-6 { order: 5; }
 	.outer.one-row .col-4 { order: 6; }
 	.outer.one-row .col-pitch { order: 7; }
@@ -1097,14 +1084,14 @@ import { logger } from '$lib/utils/logger';
 	   full-height boxes until ADR-544). MIDI only: audio's Gain is ridden,
 	   and keeps its box, as do Pitch and the warp modes. */
 	.outer:not(.audio):not(.one-row) {
-		grid-template-columns: repeat(3, 1fr) auto repeat(3, 1fr);
+		grid-template-columns: repeat(6, 1fr);
 	}
 	.outer:not(.audio):not(.one-row) .col-2 {
-		grid-column: 7;
+		grid-column: 6;
 		grid-row: 1;
 	}
 	.outer:not(.audio):not(.one-row) .col-1 {
-		grid-column: 7;
+		grid-column: 6;
 		grid-row: 2;
 	}
 </style>
