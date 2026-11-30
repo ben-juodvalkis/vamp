@@ -1,16 +1,15 @@
 <script lang="ts">
   /**
    * Omnisphere Central View: the plug-in's macros as the user laid them out
-   * (2026-10-12). Compact (ADR-546): the swap pill over six pads, three
-   * columns of two: Unison over Filter, Space over Vibrato, and the two
-   * envelopes as Time pads, Amp (Attack across, Release up) over Filter
-   * Env (Attack across, Decay up); then the FX switch over the Filter
-   * envelope's Amount, each level with its envelope. Full screen: the four
-   * macro pads, then both envelopes' four stages, Amp over Filter, then FX
-   * over Env Amt (the compact layout until ADR-546). Both layouts open
-   * with Glide and Timbre, full height, side by side (2026-11-29): Timbre is a relative
-   * slider, starting at centre, that moves the four layers' Shape and Timbre
-   * together, each from its own value.
+   * (2026-10-12, again 2026-11-29). Both layouts are nine equal columns, a
+   * slider one, a pad two: the swap pill over Glide, Timbre and the FX
+   * switch over the Filter envelope's Amount, then the rest the whole
+   * height. Compact (ADR-546): the two envelopes as Time pads, Amp (Attack
+   * across, Release up) over Filter Env (Attack across, Decay up), then
+   * Unison over Filter and Space over Vibrato. Full screen: both envelopes'
+   * four stages, Amp over Filter, then the four macro pads two by two.
+   * Timbre is a relative slider, starting at centre, that moves the four
+   * layers' Shape and Timbre together, each from its own value.
    *
    * Ink (ADR-544): everything is the selected track's. The Amp envelope
    * wore the theme's ON colour to tell it from the Filter's (2026-10-01);
@@ -280,24 +279,26 @@
 
 <div class="h-full w-full">
   {#if instrument && centralDisplayStore.expanded}
-    <!-- Full screen (ADR-546): the four macro pads, then both envelopes'
-         four stages, Amp over Filter, then FX over Env Amt (the compact
-         layout of 2026-10-12 to ADR-546). Three rows: a header (the swap
-         pill over the pads), then two rows of controls; the envelopes take
-         all three (ADR-477). -->
+    <!-- Full screen (ADR-546; laid out again 2026-11-29, the user's call):
+         nine equal columns. The swap pill over Glide, Timbre and FX over
+         Env Amt; then both envelopes' four stages, Amp over Filter; then
+         the four macro pads, two by two, the whole height. -->
     <div class="omni-grid omni-board h-full w-full grid gap-(--central-gap) p-(--central-inset)">
-      <!-- Cols 1-2, every row: Glide and Timbre, full height (user, 2026-11-29). -->
-      <div class="min-w-0 min-h-0" style="grid-column: 1; grid-row: 1 / 4;">{@render glide()}</div>
-      <div class="min-w-0 min-h-0" style="grid-column: 2; grid-row: 1 / 4;">{@render timbre()}</div>
-      <div class="flex flex-col justify-center min-w-0" style="grid-column: 3 / 7; grid-row: 1;">
+      <!-- Cols 1-3 (user, 2026-11-29): the swap pill over Glide, Timbre
+           and FX over Env Amt. -->
+      <div class="flex flex-col justify-center min-w-0" style="grid-column: 1 / 4; grid-row: 1;">
         <HostedSwapPill />
       </div>
+      <div class="min-w-0 min-h-0" style="grid-column: 1; grid-row: 2 / 4;">{@render glide()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 2; grid-row: 2 / 4;">{@render timbre()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 3; grid-row: 2;">{@render fxSwitch()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 3; grid-row: 3;">{@render envAmount()}</div>
 
-      <!-- Cols 7-8, every row: both envelopes, Amp over Filter, a seam
+      <!-- Cols 4-5, every row: both envelopes, Amp over Filter, a seam
            between the two. A stage is a knob with its letter in its
            middle (ADR-509), named in full for assistive tech; its value
            takes the letter's place while a finger turns it. -->
-      <div class="omni-envelopes min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 7 / 9; grid-row: 1 / 4;">
+      <div class="omni-envelopes min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 4 / 6; grid-row: 1 / 4;">
         {#each ENVELOPES as envelope, e (envelope.title)}
           {#if e > 0}<SectionDivider orientation="horizontal" ink={omniInk.primary} />{/if}
           <!-- `ink` colours the group's name: a section's name is a label, not the amount's colour. -->
@@ -322,61 +323,52 @@
         {/each}
       </div>
 
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 2;">{@render unisonPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 2;">{@render spacePad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 3;">{@render filterPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 3;">{@render vibratoPad()}</div>
-
-      <!-- Col 9: the FX switch over the Filter envelope's Amount, built like
-           the envelopes beside it — a title line, the control, the seam, a
-           title line, the control — so FX is exactly as tall as the Amp
-           stages and Env Amt as the Filter's. -->
-      <div class="omni-fx-col min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 9; grid-row: 1 / 4;">
-        <EnvelopeGroup ink={omniInk.primary} title={'\u00a0'} edges="none">
-          {@render fxSwitch()}
-        </EnvelopeGroup>
-        <!-- The seam's 1px, kept so the rows line up, but not drawn: the
-             envelopes' seam is the one that reads. -->
-        <div class="flex-none" style="height: 1px;" aria-hidden="true"></div>
-        <EnvelopeGroup ink={omniInk.primary} title={'\u00a0'} edges="none">
-          {@render envAmount()}
-        </EnvelopeGroup>
+      <!-- Cols 6-9, every row: the four pads in two equal rows. -->
+      <div class="omni-pads min-w-0 min-h-0 grid gap-(--central-gap)" style="grid-column: 6 / 10; grid-row: 1 / 4; grid-template-columns: repeat(2, minmax(0, 1fr));">
+        <div class="flex flex-col min-h-0 min-w-0">{@render unisonPad()}</div>
+        <div class="flex flex-col min-h-0 min-w-0">{@render spacePad()}</div>
+        <div class="flex flex-col min-h-0 min-w-0">{@render filterPad()}</div>
+        <div class="flex flex-col min-h-0 min-w-0">{@render vibratoPad()}</div>
       </div>
     </div>
   {:else if instrument}
-    <!-- Compact (ADR-546): the swap pill over three columns of two pads,
-         Unison over Filter, Space over Vibrato, Amp's Time over the Filter
-         envelope's; then FX level with Amp and Env Amt level with the
-         Filter envelope it scales. -->
+    <!-- Compact (ADR-546; laid out again 2026-11-29, the user's call): nine
+         equal columns. The swap pill over Glide, Timbre and FX over Env
+         Amt; then the pads the whole height in two equal rows: Amp's Time
+         over the Filter envelope's, Unison over Filter, Space over Vibrato. -->
     <div class="omni-grid omni-face h-full w-full grid gap-(--central-gap) p-(--central-inset)">
-      <!-- Cols 1-2, every row: Glide and Timbre, full height (user, 2026-11-29). -->
-      <div class="min-w-0 min-h-0" style="grid-column: 1; grid-row: 1 / 4;">{@render glide()}</div>
-      <div class="min-w-0 min-h-0" style="grid-column: 2; grid-row: 1 / 4;">{@render timbre()}</div>
-      <div class="flex flex-col justify-center min-w-0" style="grid-column: 3 / 9; grid-row: 1;">
+      <!-- Cols 1-3 (user, 2026-11-29): the swap pill over Glide, Timbre
+           and FX over Env Amt. -->
+      <div class="flex flex-col justify-center min-w-0" style="grid-column: 1 / 4; grid-row: 1;">
         <HostedSwapPill />
       </div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 2;">{@render unisonPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 2;">{@render spacePad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3 / 5; grid-row: 3;">{@render filterPad()}</div>
-      <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 5 / 7; grid-row: 3;">{@render vibratoPad()}</div>
-      {#each TIME_PADS as pad, row (pad.title)}
-        <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 7 / 9; grid-row: {row + 2};" data-envelope={pad.title} data-time-pad>
-          <DeviceXY
-            xValue={paramValue(pad.x)}
-            yValue={paramValue(pad.y)}
-            title={pad.title}
-            icon="envelope"
-            titleClass="text-2xl font-bold"
-            onInteraction={(x, y) => {
-              writeParam(pad.x, x);
-              writeParam(pad.y, y);
-            }}
-            color={omniInk}
-          />
-        </div>
-      {/each}
-      <div class="min-w-0 min-h-0" style="grid-column: 9; grid-row: 2;">{@render fxSwitch()}</div>
-      <div class="min-w-0 min-h-0" style="grid-column: 9; grid-row: 3;">{@render envAmount()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 1; grid-row: 2 / 4;">{@render glide()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 2; grid-row: 2 / 4;">{@render timbre()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 3; grid-row: 2;">{@render fxSwitch()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 3; grid-row: 3;">{@render envAmount()}</div>
+
+      <div class="omni-pads min-w-0 min-h-0 grid gap-(--central-gap)" style="grid-column: 4 / 10; grid-row: 1 / 4; grid-template-columns: repeat(3, minmax(0, 1fr));">
+        {#each TIME_PADS as pad, row (pad.title)}
+          <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 1; grid-row: {row + 1};" data-envelope={pad.title} data-time-pad>
+            <DeviceXY
+              xValue={paramValue(pad.x)}
+              yValue={paramValue(pad.y)}
+              title={pad.title}
+              icon="envelope"
+              titleClass="text-2xl font-bold"
+              onInteraction={(x, y) => {
+                writeParam(pad.x, x);
+                writeParam(pad.y, y);
+              }}
+              color={omniInk}
+            />
+          </div>
+        {/each}
+        <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 2; grid-row: 1;">{@render unisonPad()}</div>
+        <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3; grid-row: 1;">{@render spacePad()}</div>
+        <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 2; grid-row: 2;">{@render filterPad()}</div>
+        <div class="flex flex-col min-h-0 min-w-0" style="grid-column: 3; grid-row: 2;">{@render vibratoPad()}</div>
+      </div>
     </div>
   {:else}
     <!-- Default state when no Omnisphere present -->
@@ -397,6 +389,10 @@
      envelopes, FX over Env Amt. */
   .omni-grid {
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  }
+  /* The pads' own two equal rows, whatever the pill's row takes. */
+  .omni-pads {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
   }
   .omni-board {
     grid-template-columns: repeat(9, minmax(0, 1fr));
