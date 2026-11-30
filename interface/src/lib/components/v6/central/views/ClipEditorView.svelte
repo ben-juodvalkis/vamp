@@ -65,7 +65,7 @@
 	import { useFocusedClip } from './clipEditor/useFocusedClip.svelte';
 	import { useWarpMarkers } from './clipEditor/useWarpMarkers.svelte';
 	import { createGestures } from './clipEditor/gestures';
-	import { noteColor as inkNote, pitchName } from './clipEditor/noteStyle';
+	import { noteColor as inkNote, pitchName, velocityHeight } from './clipEditor/noteStyle';
 	import PitchGutter, { type PitchLane } from './clipEditor/PitchGutter.svelte';
 	import VelocityLane from './clipEditor/VelocityLane.svelte';
 	import LoopBraces from './clipEditor/LoopBraces.svelte';
@@ -892,7 +892,7 @@
 						{#each visibleNotes as note (note.key)}
 							<div
 								class="note"
-								style="left: {note.x}px; width: {note.w}px; top: {note.y}px; height: {note.h}px; background: {noteColor(note.velocity, note.pitch)};"
+								style="left: {note.x}px; width: {note.w}px; top: {note.y}px; height: {note.h}px; --note-fill: {noteColor(note.velocity, note.pitch)}; --note-vel: {velocityHeight(note.velocity) * 100}%;"
 								role="button"
 								tabindex="-1"
 								aria-label="MIDI note"
@@ -1102,9 +1102,11 @@
 	   Notes MUST sit above the loop-region: the region spans the whole
 	   loop window, so without this a note tap inside the loop hits
 	   "Move loop" instead of selecting the note (caught in live test). */
+	/* The note's box is its whole cell, which is what a finger hits; what
+	   is drawn is a bar standing on the cell's foot, as tall as the note's
+	   velocity (2026-11-30, the user's call; `velocityHeight`). */
 	.note {
 		position: absolute;
-		border-radius: 2px;
 		min-height: 2px;
 		/* Interactive in M4 — own pointer handler for move/resize/erase.
 		   touch-action:none so a note drag doesn't scroll the page. */
@@ -1112,6 +1114,18 @@
 		touch-action: none;
 		cursor: pointer;
 		z-index: 4;
+	}
+	.note::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: var(--note-vel, 100%);
+		min-height: 2px;
+		box-sizing: border-box;
+		border-radius: 2px;
+		background: var(--note-fill);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--background), transparent 40%);
 	}
 	/* Draw tap catcher: transparent, fills the content area, above
@@ -1279,7 +1293,7 @@
 		background: var(--line-strong);
 	}
 	/* Notes: solid ink, ClipBorder frame. */
-	:global([data-grammar="flat"]) .note {
+	:global([data-grammar="flat"]) .note::before {
 		box-shadow: none;
 		border: 1px solid var(--flat-clip-border);
 	}

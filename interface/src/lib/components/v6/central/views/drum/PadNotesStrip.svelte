@@ -5,8 +5,9 @@
 	 * under the Drum Rack view's controls (2026-10-24, the user's call).
 	 * While a pad is held or latched, its notes across the clip's window
 	 * (the view's `useClipPads`: the playing MIDI clip and `clipViewWindow`)
-	 * are full-height blocks, as long as the notes, inked by velocity as the
-	 * clip editor inks a pad's notes (`noteColor`), over the window's steps.
+	 * are blocks as long as the notes and as tall as their velocity, inked by
+	 * velocity as the clip editor inks a pad's notes (`noteColor`), over the
+	 * window's steps.
 	 *
 	 * On a note: a drag up or down moves its velocity (relative, so a touch
 	 * never jumps it), a drag sideways moves it step to step (the clip
@@ -65,7 +66,7 @@
 	import { logger } from '$lib/utils/logger';
 	import { quantizedNotes } from '$lib/utils/clip/clipGesture';
 	import type { TimeRange } from '$lib/utils/waveformPaint';
-	import { noteColor } from '../clipEditor/noteStyle';
+	import { noteColor, velocityHeight } from '../clipEditor/noteStyle';
 	import {
 		barBeats,
 		barWindow,
@@ -402,7 +403,7 @@
 			<div
 				class="strip-note"
 				class:active={press?.axis && press.noteId === block.noteId}
-				style="left: {block.left * 100}%; width: {block.width * 100}%; background: {noteColor(ink, block.velocity, true)};"
+				style="left: {block.left * 100}%; width: {block.width * 100}%; height: {velocityHeight(block.velocity) * 100}%; background: {noteColor(ink, block.velocity, true)};"
 			></div>
 		{/each}
 		{#if blocks.length === 0}
@@ -463,11 +464,12 @@
 	.strip-step.beat {
 		background: var(--line-strong);
 	}
-	/* A note, the strip's full height, as long as it is: the row of the
-	   clip editor, the pad's alone. A short note keeps a fingertip's sliver. */
+	/* A note, as long as it is and as tall as its velocity (2026-11-30),
+	   standing on the strip's foot: the row of the clip editor, the pad's
+	   alone. A short note keeps a fingertip's sliver. Only the drawing: the
+	   strip hit-tests by step, so a quiet note answers to its whole step. */
 	.strip-note {
 		position: absolute;
-		top: 0;
 		bottom: 0;
 		min-width: 4px;
 		box-sizing: border-box;

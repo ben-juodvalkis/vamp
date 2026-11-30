@@ -11,6 +11,20 @@ export function pitchName(p: number): string {
 	return `${PITCH_NAMES[((p % 12) + 12) % 12]}${Math.floor(p / 12) - 1}`;
 }
 
+/** The least of its cell a note's bar fills, so the quietest note stays seen. */
+export const VELOCITY_FLOOR = 0.18;
+
+/**
+ * How much of its cell's height a note's bar fills (2026-11-30, the user's
+ * call): velocity as height, anchored at the cell's foot, from
+ * VELOCITY_FLOOR at velocity 0 to the whole cell at 127. Drawn only: the
+ * note still answers to its whole cell.
+ */
+export function velocityHeight(velocity: number): number {
+	const t = Math.min(1, Math.max(0, velocity / VELOCITY_MAX));
+	return VELOCITY_FLOOR + (1 - VELOCITY_FLOOR) * t;
+}
+
 /**
  * GRATICULE (§5.4): velocity drives BOTH saturation (toward signal-dim)
  * and alpha — shared by the notes and the velocity-lane bars for visual
