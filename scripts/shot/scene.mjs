@@ -1240,13 +1240,48 @@ function rackParams(macros, { on = 1 } = {}) {
  * switched off) and a plug-in the app has no view for.
  */
 export const CHAIN_DEMO_TRACK = 6;
-/** A stand-in Omnisphere: 27 plug-in parameters, the ORB's angle and radius at 25 / 26 as its view reads them. */
+/** A stand-in Omnisphere: the 36 parameters the rig reports (track 2, 2026-11-29), names and values as measured. */
 export const OMNISPHERE_STANDIN = {
 	name: 'Omnisphere',
 	className: 'AuPluginDevice',
-	params: Array.from({ length: 27 }, (_, i) =>
-		i === 0 ? ['Device On', 'Device On', 0, 1, 1, ''] : [`Param ${i}`, `Param ${i}`, 0, 1, i === 25 ? 0.3 : i === 26 ? 0.7 : 0.5, '']
-	)
+	params: [
+		['Device On', 'Device On', 0, 1, 1, ''],
+		['1 Global Vib Rate', '1 Global Vib Rate', 0, 1, 0.5, ''],
+		['1 Global Vib Depth', '1 Global Vib Depth', 0, 1, 0, ''],
+		['1 Global Filt Cut', '1 Global Filt Cut', 0, 1, 0.115, ''],
+		['1 Global Filt Res', '1 Global Filt Res', 0, 1, 0, ''],
+		['1 Global Filt Env', '1 Global Filt Env', 0, 1, 1, ''],
+		['1 Global Uni Detune', '1 Global Uni Detune', 0, 1, 0.1152, ''],
+		['1 Global Uni Amount', '1 Global Uni Amount', 0, 1, 0, ''],
+		['1 Global Amp Env Atk', '1 Global Amp Env Atk', 0, 1, 0.1628, ''],
+		['1 Global Amp Env Dcy', '1 Global Amp Env Dcy', 0, 1, 0.3934, ''],
+		['1 Global Amp Env Sus', '1 Global Amp Env Sus', 0, 1, 0, ''],
+		['1 Global Amp Env Rls', '1 Global Amp Env Rls', 0, 1, 0.3639, ''],
+		['1 Global Amp Env Vel', '1 Global Amp Env Vel', 0, 1, 0.755, ''],
+		['1 Global Flt Env Atk', '1 Global Flt Env Atk', 0, 1, 0, ''],
+		['1 Global Flt Env Dcy', '1 Global Flt Env Dcy', 0, 1, 0.3871, ''],
+		['1 Global Flt Env Sus', '1 Global Flt Env Sus', 0, 1, 0.1129, ''],
+		['1 Global Flt Env Rls', '1 Global Flt Env Rls', 0, 1, 0.2903, ''],
+		['1 Global Flt Env Vel', '1 Global Flt Env Vel', 0, 1, 1, ''],
+		['1 Global Ambi Amount', '1 Global Ambi Amount', 0, 1, 0.5735, ''],
+		['1 Global Ambi Length', '1 Global Ambi Length', 0, 1, 0.5, ''],
+		['1 Global Tone Lo', '1 Global Tone Lo', 0, 1, 0.5, ''],
+		['1 Global Tone Mid', '1 Global Tone Mid', 0, 1, 0.5, ''],
+		['1 Global Tone Hi', '1 Global Tone Hi', 0, 1, 0.5, ''],
+		['1 Global Limiter', '1 Global Limiter', 0, 1, 0, ''],
+		['1 Bypass All Effects', '1 Bypass All Effects', 0, 1, 0, ''],
+		['1 Orb Angle', '1 Orb Angle', 0, 1, 0, ''],
+		['1 Orb Radius', '1 Orb Radius', 0, 1, 0, ''],
+		['1 Glide Time', '1 Glide Time', 0, 1, 0, ''],
+		['1 A Shape', '1 A Shape', 0, 1, 0, ''],
+		['1 B Shape', '1 B Shape', 0, 1, 0, ''],
+		['1 C Shape', '1 C Shape', 0, 1, 0, ''],
+		['1 D Shape', '1 D Shape', 0, 1, 0, ''],
+		['1 A Timbre', '1 A Timbre', 0, 1, 0.5, ''],
+		['1 B Timbre', '1 B Timbre', 0, 1, 0.5, ''],
+		['1 C Timbre', '1 C Timbre', 0, 1, 0.5, ''],
+		['1 D Timbre', '1 D Timbre', 0, 1, 0.5, '']
+	]
 };
 
 /** A Permute running all sixteen steps of both lanes: what wraps in a narrow chain cell. */

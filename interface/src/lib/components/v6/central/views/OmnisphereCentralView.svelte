@@ -7,7 +7,10 @@
    * Env (Attack across, Decay up); then the FX switch over the Filter
    * envelope's Amount, each level with its envelope. Full screen: the four
    * macro pads, then both envelopes' four stages, Amp over Filter, then FX
-   * over Env Amt (the compact layout until ADR-546).
+   * over Env Amt (the compact layout until ADR-546). Both layouts end in
+   * a column of Glide over Timbre (2026-11-29): Timbre is a relative
+   * slider, starting at centre, that moves the four layers' Shape and Timbre
+   * together, each from its own value.
    *
    * Ink (ADR-544): everything is the selected track's. The Amp envelope
    * wore the theme's ON colour to tell it from the Filter's (2026-10-01);
@@ -77,6 +80,52 @@
     { title: 'Amp', x: 8, y: 11 },
     { title: 'Filter Env', x: 13, y: 14 }
   ] as const;
+
+  // Glide and Timbre (2026-11-29, the user's call). Slots as Live reports
+  // them on the rig: 27 "1 Glide Time", 28-31 "1 A..D Shape", 32-35
+  // "1 A..D Timbre".
+  const GLIDE_TIME = 27;
+  const TIMBRE_GROUP = [28, 29, 30, 31, 32, 33, 34, 35] as const;
+
+  // Timbre is a relative slider (the user's call): it starts at centre and
+  // stays where it is left; a drag moves all eight by how far the finger
+  // travels, each from where it stood at touch-down, so their spread is the
+  // patch's. Each clamps at its own end; within one drag, coming back
+  // restores it. A new device puts it back at centre.
+  const TIMBRE_REST = 0.5;
+  let timbreShown = $state(TIMBRE_REST);
+  let timbreStart = TIMBRE_REST;
+  let timbreBase: number[] | null = null;
+
+  // Keyed on the path string, so a re-built record for the same device
+  // (a param echo) never resets it.
+  let deviceKey = $derived(device?.devicePath ?? '');
+  let timbreKey = '';
+  $effect(() => {
+    if (deviceKey !== timbreKey) {
+      timbreKey = deviceKey;
+      timbreShown = TIMBRE_REST;
+    }
+  });
+
+  function timbreDown() {
+    timbreStart = timbreShown;
+    timbreBase = TIMBRE_GROUP.map((index) => paramValue(index));
+  }
+
+  function timbreMove(value: number) {
+    if (!device || !timbreBase) return;
+    timbreShown = value;
+    const offset = value - timbreStart;
+    TIMBRE_GROUP.forEach((index, i) => {
+      writeParam(index, Math.min(1, Math.max(0, timbreBase![i] + offset)));
+    });
+  }
+
+  let timbreReadout = $derived.by(() => {
+    const pct = Math.round((timbreShown - TIMBRE_REST) * 100);
+    return pct > 0 ? `+${pct} %` : `${pct} %`;
+  });
 
   function paramValue(index: number): number {
     return device ? selectedTrackStore.paramValueArmed(selectedTrackStore.paramPath(device, index)) ?? 0.5 : 0.5;
@@ -202,6 +251,32 @@
     />
   </div>
 {/snippet}
+{#snippet glide()}
+  <div class="w-full min-w-0 min-h-0 h-full" data-param="glide-time">
+    <DeviceSlider
+      value={paramValue(GLIDE_TIME)}
+      title="Glide"
+      orientation="vertical"
+      color={omniInk}
+      readout={display(GLIDE_TIME)}
+      onInteraction={(value) => writeParam(GLIDE_TIME, value)}
+    />
+  </div>
+{/snippet}
+{#snippet timbre()}
+  <div class="w-full min-w-0 min-h-0 h-full" data-param="timbre">
+    <DeviceSlider
+      value={timbreShown}
+      title="Timbre"
+      orientation="vertical"
+      centerOrigin
+      color={omniInk}
+      readout={timbreReadout}
+      onDown={timbreDown}
+      onInteraction={timbreMove}
+    />
+  </div>
+{/snippet}
 
 <div class="h-full w-full">
   {#if instrument && centralDisplayStore.expanded}
@@ -264,6 +339,18 @@
           {@render envAmount()}
         </EnvelopeGroup>
       </div>
+
+      <!-- Col 6: Glide over Timbre, built like col 5 so they line up with
+           FX and Env Amt. -->
+      <div class="omni-fx-col min-w-0 min-h-0 flex flex-col gap-(--central-gap)" style="grid-column: 6; grid-row: 1 / 4;">
+        <EnvelopeGroup ink={omniInk.primary} title={'\u00a0'} edges="none">
+          {@render glide()}
+        </EnvelopeGroup>
+        <div class="flex-none" style="height: 1px;" aria-hidden="true"></div>
+        <EnvelopeGroup ink={omniInk.primary} title={'\u00a0'} edges="none">
+          {@render timbre()}
+        </EnvelopeGroup>
+      </div>
     </div>
   {:else if instrument}
     <!-- Compact (ADR-546): the swap pill over three columns of two pads,
@@ -296,6 +383,8 @@
       {/each}
       <div class="min-w-0 min-h-0" style="grid-column: 4; grid-row: 2;">{@render fxSwitch()}</div>
       <div class="min-w-0 min-h-0" style="grid-column: 4; grid-row: 3;">{@render envAmount()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 5; grid-row: 2;">{@render glide()}</div>
+      <div class="min-w-0 min-h-0" style="grid-column: 5; grid-row: 3;">{@render timbre()}</div>
     </div>
   {:else}
     <!-- Default state when no Omnisphere present -->
@@ -311,16 +400,16 @@
      (already the flat field / ChosenDefault ON) whose bold literal settles
      to medium. Graticule is untouched — the rule sits under
      [data-grammar="flat"]. */
-  /* Full screen: four equal columns, then the FX switch's column at a fixed width. */
+  /* Full screen: four equal columns, then FX's and Glide's columns at a fixed width. */
   .omni-grid {
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   }
   .omni-board {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) 72px;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 72px 72px;
   }
-  /* Three equal columns of pads, then FX and Env Amt at the same width. */
+  /* Three equal columns of pads, then FX / Env Amt and Glide / Timbre at the same width. */
   .omni-face {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 72px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 72px 72px;
   }
 
 

@@ -1,0 +1,1288 @@
+{
+  "identity": {
+    "path": "tracks/1/devices/0",
+    "pythonType": "PluginDevice",
+    "name": "Omnisphere",
+    "class_name": "AuPluginDevice",
+    "class_display_name": "Omnisphere",
+    "type": "Device.DeviceType.instrument",
+    "can_have_chains": false,
+    "can_have_drum_pads": false,
+    "is_active": true
+  },
+  "parameters": [
+    {
+      "index": 0,
+      "name": "Device On",
+      "original_name": "Device On",
+      "min": 0,
+      "max": 1,
+      "value": 1,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Off"
+        },
+        {
+          "value": 1,
+          "label": "On"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "name": "1 Global Vib Rate",
+      "original_name": "1 Global Vib Rate",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "name": "1 Global Vib Depth",
+      "original_name": "1 Global Vib Depth",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "name": "1 Global Filt Cut",
+      "original_name": "1 Global Filt Cut",
+      "min": 0,
+      "max": 1,
+      "value": 0.11500000208616257,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.115,
+          "label": "0.12"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "name": "1 Global Filt Res",
+      "original_name": "1 Global Filt Res",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "name": "1 Global Filt Env",
+      "original_name": "1 Global Filt Env",
+      "min": 0,
+      "max": 1,
+      "value": 1,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "name": "1 Global Uni Detune",
+      "original_name": "1 Global Uni Detune",
+      "min": 0,
+      "max": 1,
+      "value": 0.11515151709318161,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.115152,
+          "label": "0.12"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "name": "1 Global Uni Amount",
+      "original_name": "1 Global Uni Amount",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "name": "1 Global Amp Env Atk",
+      "original_name": "1 Global Amp Env Atk",
+      "min": 0,
+      "max": 1,
+      "value": 0.1627577692270279,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.162758,
+          "label": "0.16"
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "name": "1 Global Amp Env Dcy",
+      "original_name": "1 Global Amp Env Dcy",
+      "min": 0,
+      "max": 1,
+      "value": 0.39336541295051575,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.393365,
+          "label": "0.39"
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "name": "1 Global Amp Env Sus",
+      "original_name": "1 Global Amp Env Sus",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "name": "1 Global Amp Env Rls",
+      "original_name": "1 Global Amp Env Rls",
+      "min": 0,
+      "max": 1,
+      "value": 0.3638755977153778,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.363876,
+          "label": "0.36"
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "name": "1 Global Amp Env Vel",
+      "original_name": "1 Global Amp Env Vel",
+      "min": 0,
+      "max": 1,
+      "value": 0.7549999952316284,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.755,
+          "label": "0.75"
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "name": "1 Global Flt Env Atk",
+      "original_name": "1 Global Flt Env Atk",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "name": "1 Global Flt Env Dcy",
+      "original_name": "1 Global Flt Env Dcy",
+      "min": 0,
+      "max": 1,
+      "value": 0.3870968818664551,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.387097,
+          "label": "0.39"
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "name": "1 Global Flt Env Sus",
+      "original_name": "1 Global Flt Env Sus",
+      "min": 0,
+      "max": 1,
+      "value": 0.11290323734283447,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.112903,
+          "label": "0.11"
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "name": "1 Global Flt Env Rls",
+      "original_name": "1 Global Flt Env Rls",
+      "min": 0,
+      "max": 1,
+      "value": 0.2903226315975189,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.290323,
+          "label": "0.29"
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "name": "1 Global Flt Env Vel",
+      "original_name": "1 Global Flt Env Vel",
+      "min": 0,
+      "max": 1,
+      "value": 1,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "name": "1 Global Ambi Amount",
+      "original_name": "1 Global Ambi Amount",
+      "min": 0,
+      "max": 1,
+      "value": 0.5735294222831726,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        },
+        {
+          "value": 0.573529,
+          "label": "0.57"
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "name": "1 Global Ambi Length",
+      "original_name": "1 Global Ambi Length",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "name": "1 Global Tone Lo",
+      "original_name": "1 Global Tone Lo",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 21,
+      "name": "1 Global Tone Mid",
+      "original_name": "1 Global Tone Mid",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 22,
+      "name": "1 Global Tone Hi",
+      "original_name": "1 Global Tone Hi",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 23,
+      "name": "1 Global Limiter",
+      "original_name": "1 Global Limiter",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 24,
+      "name": "1 Bypass All Effects",
+      "original_name": "1 Bypass All Effects",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 25,
+      "name": "1 Orb Angle",
+      "original_name": "1 Orb Angle",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 26,
+      "name": "1 Orb Radius",
+      "original_name": "1 Orb Radius",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 27,
+      "name": "1 Glide Time",
+      "original_name": "1 Glide Time",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 28,
+      "name": "1 A Shape",
+      "original_name": "1 A Shape",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 29,
+      "name": "1 B Shape",
+      "original_name": "1 B Shape",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 30,
+      "name": "1 C Shape",
+      "original_name": "1 C Shape",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 31,
+      "name": "1 D Shape",
+      "original_name": "1 D Shape",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 32,
+      "name": "1 A Timbre",
+      "original_name": "1 A Timbre",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 33,
+      "name": "1 B Timbre",
+      "original_name": "1 B Timbre",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 34,
+      "name": "1 C Timbre",
+      "original_name": "1 C Timbre",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    },
+    {
+      "index": 35,
+      "name": "1 D Timbre",
+      "original_name": "1 D Timbre",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.00"
+        },
+        {
+          "value": 0.25,
+          "label": "0.25"
+        },
+        {
+          "value": 0.5,
+          "label": "0.50"
+        },
+        {
+          "value": 0.75,
+          "label": "0.75"
+        },
+        {
+          "value": 1,
+          "label": "1.00"
+        }
+      ]
+    }
+  ],
+  "attributes": [
+    {
+      "name": "can_compare_ab",
+      "value": false,
+      "observable": false,
+      "doc": "Returns true if the Device has the capability to AB compare.",
+      "settable": false
+    },
+    {
+      "name": "can_have_chains",
+      "value": false,
+      "observable": false,
+      "doc": "Returns true if the device is a rack.",
+      "settable": false
+    },
+    {
+      "name": "can_have_drum_pads",
+      "value": false,
+      "observable": false,
+      "doc": "Returns true if the device is a drum rack.",
+      "settable": false
+    },
+    {
+      "name": "class_display_name",
+      "value": "Omnisphere",
+      "observable": false,
+      "doc": "Return const access to the name of the device's class name as displayed in Live's browser and device chain",
+      "settable": false
+    },
+    {
+      "name": "class_name",
+      "value": "AuPluginDevice",
+      "observable": false,
+      "doc": "Return const access to the name of the device's class.",
+      "settable": false
+    },
+    {
+      "name": "is_active",
+      "value": true,
+      "observable": true,
+      "doc": "Return const access to whether this device is active. This will be false bothwhen the device is off and when it's inside a rack device which is off.",
+      "settable": false
+    },
+    {
+      "name": "is_editor_open",
+      "value": false,
+      "observable": true,
+      "doc": "Access to the opened state of the plugin's editor window.",
+      "settable": true
+    },
+    {
+      "name": "latency_in_ms",
+      "value": 0,
+      "observable": true,
+      "doc": "Returns the latency of the device in ms.",
+      "settable": false
+    },
+    {
+      "name": "latency_in_samples",
+      "value": 0,
+      "observable": true,
+      "doc": "Returns the latency of the device in samples.",
+      "settable": false
+    },
+    {
+      "name": "name",
+      "value": "Omnisphere",
+      "observable": true,
+      "doc": "Return access to the name of the device.",
+      "settable": true
+    },
+    {
+      "name": "presets",
+      "value": "<Base.StringVector object at 0x1633285c0>",
+      "observable": true,
+      "doc": "Get the list of presets the plugin offers.",
+      "settable": false
+    },
+    {
+      "name": "selected_preset_index",
+      "value": 0,
+      "observable": true,
+      "doc": "Access to the index of the currently selected preset.",
+      "settable": true
+    },
+    {
+      "name": "type",
+      "value": "Device.DeviceType.instrument",
+      "observable": false,
+      "doc": "Return the type of the device.",
+      "settable": false
+    }
+  ],
+  "propertyAllowlist": []
+}
