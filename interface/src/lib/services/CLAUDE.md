@@ -32,7 +32,7 @@ Services contain the core business logic, separated from UI components and state
 | Coordinator | Purpose |
 |-------------|---------|
 | `instrumentDisplayCoordinator.svelte.ts` | Syncs instrument selection with central display UI. Two one-shot flags steer it, and the newest one wins: `suppressAutoViewSwitch()` (an explicit view choice — the mini-sequencer tap) holds the current view for the next device-list update, and `requestInstrumentView()` forces the instrument view onto the update that carries a new instrument. The browser's `presetLoader` arms the latter **before** the load goes out, because the plain auto-switch only fires on a *new* track and a load lands in two updates — track first, device list second — so a load that reused the selected track (replace mode, or Python reusing an empty track you were already on) used to leave you on the clip/system/device view you came from. The request is peeked, not consumed, on the intermediate empty-device update (and suppresses its clip-view flash), retired on an audio track or the master, and expires after 15s so a failed load can't hijack a later selection. |
-| `clipDisplayCoordinator.svelte.ts` | Syncs clip state with visualization components |
+| `clipDisplayCoordinator.svelte.ts` | Syncs clip state with visualization components. Opens the clip view on the take when a recording on the selected track ends (status leaves recording), focusing it in Live first (ADR-556); the start of a take changes nothing |
 
 ## Adapters (`adapters/`)
 
