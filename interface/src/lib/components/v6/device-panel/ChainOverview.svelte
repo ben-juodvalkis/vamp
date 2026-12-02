@@ -622,9 +622,6 @@
   );
   /** The palette open over the chain (latched or held), from `ChainPalette`. */
   let barOpen = $state(false);
-  /* At rest the bar shows two rows of chips while the chain fits one row,
-   * and one once the chain wraps to two (Ben, 2026-11-20). */
-  const restRows = $derived(grid.rows > 1 ? 1 : 2);
 
   /** The cell position under a point, by the grid's geometry at lift — not the cells, which are sliding. */
   function positionAt(d: Drag, x: number, y: number): number {
@@ -1049,8 +1046,8 @@
       {/if}
 {/snippet}
 
-<div class="chain-wrap" class:palette-open={barOpen} class:two-rows={grid.rows > 1} class:rest-two={restRows === 2} class:pad-scoped={padScope !== null} style={padInk ? `--scope-ink: ${padInk}` : undefined}>
-<ChainPalette kind={paletteKind} {restRows} bind:barOpen />
+<div class="chain-wrap" class:palette-open={barOpen} class:two-rows={grid.rows > 1} class:pad-scoped={padScope !== null} style={padInk ? `--scope-ink: ${padInk}` : undefined}>
+<ChainPalette kind={paletteKind} bind:barOpen />
 <div
   class="chain"
   style:--chain-cols={grid.cols}
@@ -1150,13 +1147,11 @@
     height: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    /* Sixths (ADR-548, after ADR-535's thirds): a row of chips is one,
-       half the rail's Record tile, as the two rows were. The palette is
-       the first and the chain the other five; open, the palette covers
-       the first four, over the chain (ADR-549). Same row gap as the
-       rail's buttons, so the open bar ends on the seam under Record's
-       neighbour. */
-    grid-template-rows: repeat(6, minmax(0, 1fr));
+    /* Quarters (Ben, 2026-12-02, after ADR-548's sixths): the palette
+       is one row of chips at rest, the first quarter, and the chain the
+       other three; open, its four rows cover the whole section, over the
+       chain (ADR-549). */
+    grid-template-rows: repeat(4, minmax(0, 1fr));
     row-gap: var(--spacing-xs);
     column-gap: 8px;
     min-width: 0;
@@ -1170,12 +1165,6 @@
   :global([data-phone-layout]) .chain-wrap .chain {
     grid-row: 2 / span 2;
   }
-  .chain-wrap.rest-two .chain {
-    grid-row: 3 / span 4;
-  }
-  :global([data-phone-layout]) .chain-wrap.rest-two .chain {
-    grid-row: 2 / span 2;
-  }
   .chain-wrap.pad-scoped {
     outline: 2px solid var(--scope-ink, var(--track-ink, var(--phosphor)));
     outline-offset: -2px;
@@ -1183,7 +1172,7 @@
   }
   .chain {
     grid-column: 1;
-    grid-row: 2 / span 5;
+    grid-row: 2 / span 3;
     min-width: 0;
     min-height: 0;
     display: grid;

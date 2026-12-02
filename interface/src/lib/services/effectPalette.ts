@@ -75,8 +75,8 @@ const BLOCKS: readonly BlockSpec[] = [
 export const PALETTE_ROWS = 4;
 
 /**
- * Under the chevron, rows two to four: Utility, Shifter and Limiter,
- * chips like the others, each in its own family's wash.
+ * The last column: Utility beside the chevron on row 1 (Ben,
+ * 2026-12-02), Shifter and Limiter under them, chips like the others.
  */
 const TAIL: readonly { family: string; spec: SlotSpec }[] = [
 	{ family: 'utility', spec: 'utility' },
@@ -124,7 +124,7 @@ export interface PaletteExtra {
 	fx: ChainEffect | null;
 }
 
-/** The chips under the chevron, rows two to four. */
+/** The last column's chips, rows one to three: Utility shares row 1 with the chevron. */
 export function paletteTail(): PaletteExtra[] {
 	return TAIL.map(({ family, spec }) => ({ family, fx: slot(spec) }));
 }
