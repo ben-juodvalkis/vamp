@@ -128,6 +128,9 @@
 	   channel order ever changed. Height and gap come from the host too;
 	   off-device it collapses to 0 and these vanish with it. */
 	.tmh-strip {
+		/* The words' and the fader line's ink: the foreground at a little over
+		   half, still clear of the unavailable state's disabled ink. */
+		--tmh-ink: color-mix(in oklab, var(--foreground) 60%, transparent);
 		display: contents;
 	}
 	/* The bar IS the item: it takes the host row's full height (the strip
@@ -168,8 +171,10 @@
 		background: var(--background);
 		transition: width 0.08s linear;
 	}
-	/* The fader line: 2px of label ink with a 1px dark edge either side, so
-	   it reads on the empty well and on the fill alike. Moves
+	/* The fader line: 2px of the strip's dimmed ink (user, 2026-12-02: the
+	   words and line dimmer, so the strip sits quieter beside the app) with
+	   a 1px dark edge either side, so it reads on the empty well and on the
+	   fill alike. Moves
 	   only when a fader does, so no transition. `translateX(-50%)` centres it
 	   on its level; at 0% and 100% the item's overflow clips half of it. */
 	.tmh-fader {
@@ -178,7 +183,7 @@
 		bottom: 0;
 		width: 2px;
 		transform: translateX(-50%);
-		background: var(--foreground);
+		background: var(--tmh-ink);
 		box-shadow:
 			1px 0 0 var(--card),
 			-1px 0 0 var(--card);
@@ -200,7 +205,7 @@
 		white-space: nowrap;
 		pointer-events: none;
 		user-select: none;
-		color: var(--foreground);
+		color: var(--tmh-ink);
 	}
 	/* Live skin: Live's VU ramp instead of the act-monitor one, squarer
 	   corners, lighter label. The ramp spans the track, so no height maths. */
