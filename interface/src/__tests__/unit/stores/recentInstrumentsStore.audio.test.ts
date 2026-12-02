@@ -50,3 +50,31 @@ describe('recentInstrumentsStore audio picks', () => {
 		expect(presets[0].loadTarget).toBe('simpler');
 	});
 });
+
+describe('recentInstrumentsStore follows a moved recording', () => {
+	beforeEach(() => {
+		recentInstrumentsStore.clear();
+	});
+
+	it('repoints the entry in place, keeping its name and place in the list', () => {
+		recentInstrumentsStore.addSample('Take', '/temp/Samples/Recorded/take.aif', 'convert');
+		recentInstrumentsStore.addSample('Kick', '/lib/kick.wav', 'browser', 'clip');
+		recentInstrumentsStore.moveSampleFilePath(
+			'/temp/Samples/Recorded/take.aif',
+			'/saved/Samples/Recorded/take.aif'
+		);
+		const presets = recentInstrumentsStore.getAsPresets();
+		expect(presets.map((p) => p.filePath)).toEqual([
+			'/lib/kick.wav',
+			'/saved/Samples/Recorded/take.aif'
+		]);
+		expect(presets[1].name).toBe('Take');
+	});
+
+	it('leaves one entry when the new path was already in the list', () => {
+		recentInstrumentsStore.addSample('Take', '/saved/take.aif', 'convert');
+		recentInstrumentsStore.addSample('Take', '/temp/take.aif', 'convert');
+		recentInstrumentsStore.moveSampleFilePath('/temp/take.aif', '/saved/take.aif');
+		expect(recentInstrumentsStore.getAsPresets().map((p) => p.filePath)).toEqual(['/saved/take.aif']);
+	});
+});

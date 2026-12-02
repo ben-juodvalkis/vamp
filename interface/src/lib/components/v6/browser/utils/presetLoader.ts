@@ -33,6 +33,33 @@ import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.sv
 import { browserNavigationStore } from '$lib/stores/v6/browserNavigationStore.svelte';
 import { instrumentDisplayCoordinator } from '$lib/services/instrumentDisplayCoordinator.svelte';
 import { logger } from '$lib/utils/logger';
+import { v3ErrorBannerStore } from '$lib/stores/v6/v3ErrorBannerStore.svelte';
+
+/**
+ * Where a Recent sample can be loaded from now (`/api/recording-path`): its
+ * own path, the saved project's copy of a recording Live moved there, or null
+ * when it is gone. A server that cannot answer leaves the path as it was, so
+ * the load goes ahead and fails as it always did.
+ */
+export async function locateRecentSample(
+    filePath: string,
+    fetchFn: typeof fetch = fetch
+): Promise<string | null> {
+    try {
+        const res = await fetchFn(`/api/recording-path?path=${encodeURIComponent(filePath)}`, {
+            cache: 'no-store',
+        });
+        if (res.status === 404) return null;
+        if (!res.ok) return filePath;
+        const body = (await res.json()) as { ok?: boolean; path?: unknown };
+        return body.ok && typeof body.path === 'string' ? body.path : filePath;
+    } catch (err) {
+        logger.debug('locateRecentSample: no answer; loading as recorded', {
+            component: 'presetLoader', filePath, error: String(err),
+        });
+        return filePath;
+    }
+}
 
 export type PrepStatus = 'idle' | 'preparing' | 'ready';
 
@@ -309,17 +336,35 @@ export async function loadPresetWithVariant(
     // loaded so we replay it identically; legacy capture/convert entries
     // carry none and default to Simpler.
     if (preset.kind === 'sample' && preset.filePath) {
+        // A recording made in an unsaved set is moved into the saved
+        // project when the set is saved, and its temp copy deleted on the
+        // next new set: follow it there, or stop here rather than leave an
+        // empty Simpler on a new track (2026-12-02).
+        const located = await locateRecentSample(preset.filePath);
+        if (located === null) {
+            recentInstrumentsStore.removeSampleByFilePath(preset.filePath);
+            v3ErrorBannerStore.show(
+                'sample-missing',
+                preset.filePath,
+                'This recording is no longer on disk, and no saved copy was found.'
+            );
+            return;
+        }
+        if (located !== preset.filePath) {
+            recentInstrumentsStore.moveSampleFilePath(preset.filePath, located);
+            preset = { ...preset, filePath: located, path: located, fullPath: located };
+        }
         const target = preset.loadTarget ?? 'simpler';
         if (target === 'clip') {
             // Replay as an audio clip. No explicit Recent re-add: the entry
             // is already present (dedup would just bump it).
-            await loadAudioClipFromPath(preset.filePath, preset, false);
+            await loadAudioClipFromPath(located, preset, false);
         } else {
             // The loader handles its own MIDI track prep + Empty-Simpler swap
             // and bumps move-to-front via armAutoStartMarker's onResolved
             // callback (same hook the original capture used).
             showInstrumentWhenItLands();
-            const prep = await loadCaptureIntoSimpler(preset.filePath);
+            const prep = await loadCaptureIntoSimpler(located);
             if (prep) {
                 // Color from the sample's own folder (a Recent sample carries
                 // its absolute path, and a Place's is `<Place>/Samples/…`),

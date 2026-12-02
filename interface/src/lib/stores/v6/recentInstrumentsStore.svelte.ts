@@ -166,6 +166,27 @@ class RecentInstrumentsStore {
 	}
 
 	/**
+	 * Point a sample entry at where its file is now, in place: a recording
+	 * Live moved out of its temp project when the set was saved
+	 * (`/api/recording-path`). Any other entry already at `to` goes.
+	 */
+	moveSampleFilePath(from: string, to: string) {
+		if (!to || from === to) return;
+		let moved = false;
+		this._items = this._items
+			.filter((item) => !(item.kind === 'sample' && item.filePath === to))
+			.map((item) => {
+				if (item.kind !== 'sample' || item.filePath !== from) return item;
+				moved = true;
+				return { ...item, filePath: to };
+			});
+		if (moved) {
+			this.saveToStorage();
+			logger.info('Followed moved sample:', { component: 'recentInstruments', from, to });
+		}
+	}
+
+	/**
 	 * Project items to `Preset` shape so the existing browser pipeline can
 	 * render them. Sample entries carry `kind: 'sample'` + `filePath` so
 	 * the loader can branch.
