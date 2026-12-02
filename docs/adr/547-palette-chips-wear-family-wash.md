@@ -1,7 +1,7 @@
 # ADR-547: Palette chips wear a faint family wash
 
 ## Status
-**Accepted** (2026-11-18). Interface only; no Live restart.
+**Superseded** by [ADR-557](557-palette-chips-are-plain-tiles.md) (2026-12-02). Accepted 2026-11-18. Interface only; no Live restart.
 
 Amends [ADR-544](544-ink-one-visual-system.md)'s consequence "The palette's
 effect names carry no colour: a chip is found by its place and its name."

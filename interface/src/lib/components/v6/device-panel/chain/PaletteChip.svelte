@@ -43,13 +43,14 @@
 		justify-content: center;
 		padding: 2px 4px;
 		container-type: inline-size;
-		/* Not on the chain yet, so an outline where a device on it is a
-		   slab. A faint wash of its family's colour (ADR-547) tells the
-		   blocks apart; the name stays plain. */
+		/* A plain tile, the browser rail's material (2026-12-02, the user's
+		   call; a wash of its family's colour until then, ADR-547): the
+		   family is the bar over its column and the icon's colour, the
+		   name plain. */
 		border: 1px solid color-mix(in srgb, var(--chip-ink) 38%, var(--line));
 		border-radius: var(--ghost-radius, 4px);
-		background: color-mix(in srgb, var(--chip-ink) 11%, transparent);
-		color: var(--muted-foreground);
+		background: var(--card);
+		color: var(--foreground);
 		font: inherit;
 		text-align: center;
 		cursor: pointer;
@@ -97,7 +98,7 @@
 		max-width: 100%;
 		min-width: 0;
 		font-size: 0.8125rem;
-		font-weight: 600;
+		font-weight: 500;
 		letter-spacing: 0.005em;
 		line-height: 1.15;
 		white-space: nowrap;

@@ -69,7 +69,7 @@ never in a central view; a control's
 **The FX grid is gone (2026-10-26, the user's call).** The FX section is
 `ChainOverview` alone: the selected track's chain (or a scoped pad's), one
 cell per device, each drawing its tile, across the whole width; above it the palette bar (ADR-523), a fixed set of
-effect chips in family blocks, each a faint wash of its family's colour (ADR-547), the same on every track
+effect chips in family blocks, each a plain tile under its family's bar with its icon in the family's colour (ADR-557), the same on every track
 (`services/effectPalette`, `chain/PaletteChip`), one grid with no gaps,
 closed by a downward chevron (ADR-548), with Utility, Shifter and
 Limiter under it as ordinary chips (each family one column, four deep,
