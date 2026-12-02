@@ -819,11 +819,34 @@ const DEVICE_PARAMS = {
 		['Resonance', 'Res', 0, 1, 0.28, ''],
 		['LFO Amount', 'LFO', 0, 1, 0.12, '']
 	],
+	// Read off the running Live (13b28, 2026-12-01, device_dump.js): the full
+	// vector at Live's defaults, Threshold pulled down so the curve bends.
+	// It was four made-up params with Threshold first, so the chain read
+	// -18.5 as Device On and drew the Compressor switched off.
 	Compressor: [
-		['Threshold', 'Thresh', -60, 0, -18.5, 'dB'],
-		['Ratio', 'Ratio', 1, 20, 4, ':1'],
-		['Attack', 'Att', 0.01, 100, 3.2, 'ms'],
-		['Makeup', 'Gain', 0, 24, 4.5, 'dB']
+		['Device On', 'Device On', 0, 1, 1, ''], //  0
+		['Threshold', 'Threshold', 0, 1, 0.55, ''],
+		['Ratio', 'Ratio', 0, 1, 0.75, ''],
+		['Expansion Ratio', 'Expansion Ratio', 1, 2, 1.15, ''],
+		['Attack', 'Attack', 0, 1, 0.4, ''],
+		['Release', 'Release', 0, 1, 0.157, ''], //  5
+		['Auto Release On/Off', 'Auto Release On/Off', 0, 1, 0, ''],
+		['Output', 'Output', -36, 36, 0, ''],
+		['Makeup', 'Makeup', 0, 1, 0, ''],
+		['Dry/Wet', 'Dry/Wet', 0, 1, 1, ''],
+		['Model', 'Model', 0, 2, 1, ''], // 10
+		['Env Mode', 'Env Mode', 0, 1, 1, ''],
+		['Knee', 'Knee', 0, 18, 6, ''],
+		['LookAhead', 'LookAhead', 0, 2, 0, ''],
+		['S/C Listen', 'S/C Listen', 0, 1, 0, ''],
+		['S/C EQ On', 'S/C EQ On', 0, 1, 0, ''], // 15
+		['S/C EQ Type', 'S/C EQ Type', 0, 5, 3, ''],
+		['S/C EQ Freq', 'S/C EQ Freq', 0, 1, 0.158, ''],
+		['S/C EQ Q', 'S/C EQ Q', 0, 1, 0.409, ''],
+		['S/C EQ Gain', 'S/C EQ Gain', -15, 15, 0, ''],
+		['S/C On', 'S/C On', 0, 1, 0, ''], // 20
+		['S/C Gain', 'S/C Gain', 0, 1, 0.4, ''],
+		['S/C Mix', 'S/C Mix', 0, 1, 1, '']
 	],
 	// The Hybrid Reverb, read by INDEX (hybridReverbParams.ts): the full
 	// vector as the rig reported it 2026-10-02 (a Quartz on the Guitar track).
