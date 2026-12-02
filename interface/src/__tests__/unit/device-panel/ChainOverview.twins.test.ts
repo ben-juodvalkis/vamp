@@ -276,3 +276,27 @@ describe("the palette bar's rows at rest", () => {
 		expect(secondRow).toBe(0);
 	});
 });
+
+describe('a device switched off', () => {
+	// The grey itself is `.chain-cell.off`'s CSS, which jsdom does not apply.
+	it('greys its cell while Device On is 0, and takes the colour back at once when it is on', async () => {
+		const sat = device(0, 'Saturator', 'Saturator');
+		replaceTree(3, [track([sat, device(1, 'Saturator', 'Saturator')], false)]);
+		selectedTrackStore.handleTrackSelected(0);
+		fxGrid.resetForTrackChange();
+		const { container } = render(ChainOverview, { props: {} });
+		await tick();
+		const cell = () => container.querySelector<HTMLElement>('[data-device-path="tracks/0/devices/0"]')!;
+		const other = container.querySelector<HTMLElement>('[data-device-path="tracks/0/devices/1"]')!;
+		expect(cell().classList.contains('off')).toBe(false);
+
+		selectedTrackStore.setParamValue(`${sat.devicePath}/params/0`, 0);
+		await tick();
+		expect(cell().classList.contains('off')).toBe(true);
+		expect(other.classList.contains('off')).toBe(false);
+
+		selectedTrackStore.setParamValue(`${sat.devicePath}/params/0`, 1);
+		await tick();
+		expect(cell().classList.contains('off')).toBe(false);
+	});
+});
