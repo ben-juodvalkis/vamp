@@ -917,46 +917,25 @@ second emitter, `PermuteStepComponent`, translated the fat device's private
 a parameter: the fat device's "Mute Current"/"Pitch Current" params never
 fired value-changed ("Visible (Not Stored)"), which is why this is a wire.
 
-## Wah pedal and MidiWheels on MIDI tracks (WahPedalComponent, ADR-407 → ADR-445)
+## Wah pedal (WahPedalComponent, ADR-407 → ADR-445 → ADR-555)
 
 The expression pedal reaches the surface exactly like the foot pedal: the
 bridge reads it from any MIDI input (ADR-538; the rig's toe switch **CC 21**
 and sweep **CC 20** on **channel 10**, learned on the Settings page) and
 sends the two wires — no generation, no `trackPath`. `WahPedalComponent`
-owns the two wires (their addresses keep
-the `wah` name) and, since ADR-445 (2026-09-19), drives **one of two
-devices by the kind of track under the selection**:
+owns the two wires and drives **the Wah on every track, audio or MIDI**
+(ADR-555, 2026-12-01): `Wah.adg`, an Audio Effect Rack at
+`constants.devices.wah.presetPath`, the owner's shelf since ADR-498. From
+ADR-445 (2026-09-19) until then a MIDI track got a different device — the
+Expression Pedal rack, then MidiWheels' mod wheel — and a wah only through
+the Pedal view's button; the owner didn't like it. MidiWheels is now the
+on-screen wheels' alone and the pedal never finds or sweeps it. The Pedal
+central view's **Wah button** still loads a wah through `device/load`
+(landed at the head of the audio effects like the pedal's own load) and
+removes it, held, through `device/delete`.
 
-- **Audio track → the Wah** (`Wah.adg`, an Audio Effect Rack at
-  `constants.devices.wah.presetPath`, the owner's shelf since ADR-498,
-  2026-11-01) — exactly as before.
-- **MIDI track → MidiWheels** (`Vamp Devices/MidiWheels.amxd`,
-  `constants.devices.midiWheels`, since 2026-09-25): the pedal sweeps its
-  Mod Wheel parameter (CC 1) into the instrument behind it — the same
-  device the on-screen wheels load, so one per track and the last one moved
-  wins. Before, this was the **Expression Pedal** rack (`Expression
-  Pedal.adg`): one chain holding `Modwheel Sender.amxd`, Macro 1 mapped to
-  its dial, Macro 2 mapped to nothing. Both files are still on disk and
-  nothing loads them.
-- **A wah already on the selected track wins on either kind.** That is how
-  a wah goes on a synth: the Pedal central view's **Wah button** loads one
-  through the FX tiles' `device/load` — which the surface lands at the head
-  of the audio effects for this one preset, the pedal's own placement —
-  and from then on the pedal is the wah until the button (held) removes it
-  through `device/delete` and hands the pedal back to the rack. The pedal
-  never summons a wah onto a MIDI track by gesture.
-- **No `midiWheels` block** in constants → the wah everywhere, the
-  pre-ADR-445 rig. A block without a `devicePath` drives a MidiWheels that
-  is already there but cannot load one, like the wah's.
-
-Both take the same handlers through a `_PedalTarget` — the value the
-expression pedal sweeps (the wah's Macro 1, MidiWheels' Mod Wheel) and, on
-the wah only, the chain selector the toe switch steps (Macro 2;
-`toggle_index` is None on MidiWheels, so engage on a present one does
-nothing):
-
-- `/looping/v3/wah/engage` (arg-free) — the track's rack absent on
-  `song.view.selected_track` → load its preset (loads enabled); present →
+- `/looping/v3/wah/engage` (arg-free) — no wah on
+  `song.view.selected_track` → load it (loads enabled); present →
   **step Macro 2** (`toggleMacroIndex`, `parameters[2]`) to the next chain
   in the rack. The step table is `len(device.chains)` values spread evenly
   across the macro's own `[min, max]`, rounded to whole macro units — 2
@@ -968,12 +947,11 @@ nothing):
   zones, so `0, 48, 96, 127` on a four-chain rack would put two steps in one
   zone and skip a chain. A rack with < 2 chains — or a `chains` read that
   raises — falls back to the pre-stepping 0↔max flip across the 63.5
-  midpoint. A freshly loaded **wah** lands at the head of the track's audio
-  effects (ADR-094's intent) *by the load itself*: `load_into_track(...,
-  at_head=True)` selects the first audio effect and sets the track's device
-  insert mode to "left of the selection" for the call (ADR-437); **MidiWheels**
-  takes the plain load — Live puts a MIDI effect ahead of the
-  instrument on its own. Neither is ever moved afterwards — undoing the move
+  midpoint. A freshly loaded wah lands at the head of the track's audio
+  effects (ADR-094's intent; after the instrument on a MIDI track) *by the
+  load itself*: `load_into_track(..., at_head=True)` selects the first audio
+  effect and sets the track's device insert mode to "left of the selection"
+  for the call (ADR-437). It is never moved afterwards — undoing the move
   of a device Live had just loaded aborts Live (measured 2026-09-14) — and a
   hand-placed rack is never touched. **The FX grid has no WAH tile**
   (`device-panel/WahControl.svelte` was mounted nowhere and was deleted in
@@ -993,15 +971,14 @@ nothing):
   old track's macro after you navigate away. **It is also dropped on any
   track's device-list change** (`on_track_devices_changed`, fanned out from
   `LOMListeners`' add/remove callbacks in `LoopingSurface`): a wah the button
-  just put on the selected MIDI track takes the pedal over on the next frame
+  just put on the selected track takes the pedal over on the next frame
   with no track switch, and a rack the pedal loaded is found the moment Live
   shows it — pure Python state, one chain walk per structural change, and
   it fires harmlessly for every device on the startup walk.
   **Sweep-to-load**: on a track without its rack the value isn't discarded —
   it feeds two latches, one per end of the CC range, and once both have been
   seen (either order, within the rack's `sweepLoadMargin` of 0 and 127) the
-  component loads the preset at the same place the toe switch does: the wah
-  on an audio track, MidiWheels on a MIDI track. The point is
+  component loads the wah at the same place the toe switch does. The point is
   that your foot is already on the pedal mid-phrase; a full heel-to-toe
   rock is a gesture nothing else produces by accident, and a partial sweep
   — however wide — never fires. The latches are dropped on a selection or
@@ -1014,8 +991,7 @@ whole point. A standalone Max client can't know the selected track or
 where the rack landed in the chain (that state only rides the
 surface→bridge broadcast path; `osc_transport` deliberately does NOT
 last-sender-win broadcasts back to ephemeral senders — see
-`osc_transport.py` `poll`). So the component reads `selected_track` and
-`has_midi_input` itself (a raising read counts as audio, the wah) and
+`osc_transport.py` `poll`). So the component reads `selected_track` itself and
 re-finds the rack by `class_name` + `name` (mirrors `fxGridStore`'s
 match), caching the value macro for the hot sweep and re-resolving
 against the selection when a cached ref raises, the selected track
@@ -1027,19 +1003,16 @@ stacks duplicate racks (append, no dedupe).
 
 Config lives in `constants.devices.wah` (`presetPath` / `className` /
 `deviceName` / `freqMacroIndex` / `toggleMacroIndex` / `sweepLoadMargin`)
-and `constants.devices.midiWheels` (`devicePath` / `className` /
-`deviceName` / `modParamIndex` / `sweepLoadMargin`, read through
-`MidiWheelsComponent.read_midi_wheels_config`) so the devices,
-macro indices and sweep tolerance are tunable without code — verify the
+so the device, macro indices and sweep tolerance are tunable without code — verify the
 indices against a live dump (`parameters[0]` is Device On, macros follow
 at `[1..]`). Load reuses the lazy `load_into_track` closure in
-`LoopingSurface` — `(track, preset_path, at_head)`, `at_head` per rack
+`LoopingSurface` — `(track, preset_path, at_head)`, `at_head` True
 (DeviceLoad ordering / 12.3.7 gate safe). `DeviceLoadComponent` is built
 with `head_preset_paths=[WAH_FILE, wah_preset_path(...)]` (`Wah.adg` plus
 `devices.wah.presetPath` when configured; there is no checkout fallback
 since ADR-498), compared by file name, so a wire-level track load of any
 `Wah.adg`, wherever it lives, lands at the head too (`loads_at_head`). Tests:
-`tests/test_wah_pedal_component.py` (the ADR-445 block at its end) and the
+`tests/test_wah_pedal_component.py` (the ADR-555 block at its end) and the
 wire-level head tests in `tests/test_device_load_component.py`.
 
 ## Pedals (ADR-538)
@@ -1819,7 +1792,7 @@ parameter by its **short** name; Live's undo menu uses the long one,
 records the wheels into the arrangement.
 
 `MidiWheelsComponent` owns `/looping/v3/wheels/{pitch,mod}` (wire-protocol
-§2.10.5); the pedal's MIDI-track leg drives the same device. It loads
+§2.10.5); the expression pedal no longer touches it (ADR-555). It loads
 through the **"Vamp Devices"** sidebar Place (the whole `Vamp Devices/`
 folder at the repo root, which Permute and Random Start load through too).
 

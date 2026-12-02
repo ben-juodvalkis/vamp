@@ -24,13 +24,9 @@ Covers the two wah-pedal wires the Max patch emits:
   the freq cache so the sweep re-targets the current track's wah (or starts
   a fresh sweep latch on a wah-less track) with no re-engage, and drops the
   load-in-flight guard.
-- Two devices by track kind (ADR-445; MidiWheels since 2026-09-25): a MIDI
-  track (``has_midi_input``) gets MidiWheels — engage loads it (and does
-  nothing once it is there: no chains to step), freq sweeps its mod-wheel
-  parameter, a full rock loads it — and an audio track the wah, exactly as
-  before; a wah already on the track wins on either kind; no
-  ``devices.midiWheels`` block means the wah everywhere; the load closure
-  receives ``at_head`` per device (the wah's True, MidiWheels' False); a
+- The wah on every track (ADR-555): a MIDI track gets the wah exactly as
+  an audio track does — loaded at the head of its effects, swept, stepped —
+  and a MidiWheels there is never the pedal's; a
   device-list change (``on_track_devices_changed``) drops the cache, the
   load guard and a half-sweep so a button-loaded wah takes the pedal over
   without a track switch.
@@ -149,23 +145,11 @@ class StubView:
 
 class StubTrack:
     """A track slice: ``devices`` plus ``has_midi_input`` — False, an audio
-    track, unless a test says otherwise (ADR-445 picks the rack by it)."""
+    track, unless a test says otherwise (the pedal ignores it, ADR-555)."""
 
     def __init__(self, devices=None, has_midi_input=False):
         self.devices = list(devices) if devices is not None else []
         self.has_midi_input = has_midi_input
-
-
-class RaisingKindTrack(StubTrack):
-    """A track whose ``has_midi_input`` read raises — a torn-down handle."""
-
-    @property
-    def has_midi_input(self):
-        raise RuntimeError("LOM: torn-down track")
-
-    @has_midi_input.setter
-    def has_midi_input(self, _value):
-        pass
 
 
 class StubSong:
@@ -798,15 +782,13 @@ def test_disconnect_makes_handlers_noop(constants):
     assert freq.writes == []
 
 
-# --- two devices by track kind (ADR-445; MidiWheels since 2026-09-25) ------
-
-_WHEELS_PATH = "/tmp/Vamp Devices/MidiWheels.amxd"
+# --- the wah on every track (ADR-555, superseding ADR-445's MIDI leg) ------
 
 
 def _with_midi_wheels(constants):
-    """Name the MIDI-track device the way constants.json does."""
+    """A rig whose constants still name MidiWheels: the pedal ignores it."""
     constants["devices"][MIDI_WHEELS_CONFIG_KEY] = {
-        "devicePath": _WHEELS_PATH,
+        "devicePath": "/tmp/Vamp Devices/MidiWheels.amxd",
         "className": _WHEELS_CLASS_NAME,
         "deviceName": _WHEELS_DEVICE_NAME,
         "modParamIndex": 1,
@@ -823,21 +805,8 @@ def _midi_wheels(**kw):
     return StubDevice(**kw)
 
 
-def test_midi_track_engage_loads_midi_wheels_not_the_wah(constants):
+def test_midi_track_engage_loads_the_wah_at_the_head(constants):
     track = StubTrack(devices=[], has_midi_input=True)
-    song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
-
-    comp.handle_engage((), source_addr=None)
-
-    assert comp.load_calls == [(track, _WHEELS_PATH)]
-    # A MIDI effect goes where Live puts it — ahead of the instrument — so
-    # the head-of-the-audio-effects placement is the wah's alone.
-    assert comp.at_head_calls == [False]
-
-
-def test_wah_load_lands_at_the_head_of_the_effects(constants):
-    track = StubTrack(devices=[])
     song = StubSong(selected_track=track)
     comp = _make_component(song, _with_midi_wheels(constants))
 
@@ -847,7 +816,7 @@ def test_wah_load_lands_at_the_head_of_the_effects(constants):
     assert comp.at_head_calls == [True]
 
 
-def test_midi_track_full_sweep_loads_midi_wheels(constants):
+def test_midi_track_full_sweep_loads_the_wah(constants):
     track = StubTrack(devices=[], has_midi_input=True)
     song = StubSong(selected_track=track)
     comp = _make_component(song, _with_midi_wheels(constants))
@@ -856,74 +825,13 @@ def test_midi_track_full_sweep_loads_midi_wheels(constants):
     assert comp.load_calls == []
     comp.handle_freq((127.0,), source_addr=None)
 
-    assert comp.load_calls == [(track, _WHEELS_PATH)]
+    assert comp.load_calls == [(track, "/tmp/Wah.adg")]
+    assert comp.at_head_calls == [True]
 
 
-def test_midi_track_freq_sweeps_the_mod_wheel(constants):
-    rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    track = StubTrack(devices=[rack], has_midi_input=True)
-    song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
-
-    comp.handle_freq((90.0,), source_addr=None)
-    comp.handle_freq((91.0,), source_addr=None)
-
-    assert rack.parameters[1].writes == [90.0, 91.0]
-    assert comp.load_calls == []
-
-
-def test_midi_track_engage_on_present_midi_wheels_does_nothing(constants):
-    """MidiWheels has no chain selector: a toe press on a track that already
-    has it neither loads a second copy nor touches the pitch wheel."""
-    rack = _midi_wheels(toggle_value=8192.0)
-    track = StubTrack(devices=[rack], has_midi_input=True)
-    song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
-
-    for _ in range(3):
-        comp.handle_engage((), source_addr=None)
-
-    assert rack.parameters[2].writes == []
-    assert rack.parameters[1].writes == []
-    assert comp.load_calls == []
-
-
-def test_engage_still_binds_the_sweep_to_present_midi_wheels(constants):
-    rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    track = StubTrack(devices=[rack], has_midi_input=True)
-    song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
-
-    comp.handle_engage((), source_addr=None)
-    comp.handle_freq((33.0,), source_addr=None)
-
-    assert rack.parameters[1].writes == [33.0]
-
-
-def test_a_midi_wheels_the_screen_loaded_is_the_pedals_too(constants):
-    """One device per track: a MidiWheels the on-screen wheels loaded (same
-    class + name) is what the pedal finds — it never loads a second."""
-    rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    track = StubTrack(devices=[], has_midi_input=True)
-    song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
-
-    track.devices.append(rack)          # the wheels' first touch loaded it
-    comp.on_track_devices_changed(track)
-    comp.handle_freq((0.0,), source_addr=None)
-    comp.handle_freq((127.0,), source_addr=None)   # a full rock
-    comp.handle_engage((), source_addr=None)
-
-    assert comp.load_calls == []
-    assert rack.parameters[1].writes == [0.0, 127.0]
-
-
-def test_a_wah_on_a_midi_track_wins_over_the_midi_wheels(constants):
-    """Rule 1: a wah already on the track is what the pedal drives — that is
-    how a wah gets onto a synth (the Pedal view's button loads it)."""
+def test_midi_track_wah_is_swept_and_stepped(constants):
     wah = StubDevice(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    track = StubTrack(devices=[rack, wah], has_midi_input=True)
+    track = StubTrack(devices=[wah], has_midi_input=True)
     song = StubSong(selected_track=track)
     comp = _make_component(song, _with_midi_wheels(constants))
 
@@ -932,47 +840,15 @@ def test_a_wah_on_a_midi_track_wins_over_the_midi_wheels(constants):
 
     assert wah.parameters[1].writes == [40.0]
     assert wah.parameters[2].writes == [127.0]
-    assert rack.parameters[1].writes == [] and rack.parameters[2].writes == []
+    assert comp.load_calls == []
 
 
-def test_midi_track_without_a_midi_wheels_block_gets_the_wah(constants):
-    """No ``devices.midiWheels`` in constants: the pre-ADR-445 rig, the wah
-    on every track."""
-    track = StubTrack(devices=[], has_midi_input=True)
-    song = StubSong(selected_track=track)
-    comp = _make_component(song, constants)
-
-    comp.handle_engage((), source_addr=None)
-
-    assert comp.load_calls == [(track, "/tmp/Wah.adg")]
-    assert comp.at_head_calls == [True]
-
-
-def test_audio_track_ignores_the_midi_wheels_config(constants):
-    """Both gestures on an audio track still summon the wah, block or no
-    block. (Two components: a load in flight guards the sweep, as ever.)"""
-    track = StubTrack(devices=[], has_midi_input=False)
-    song = StubSong(selected_track=track)
-    constants = _with_midi_wheels(constants)
-
-    by_toe = _make_component(song, constants)
-    by_toe.handle_engage((), source_addr=None)
-    assert by_toe.load_calls == [(track, "/tmp/Wah.adg")]
-    assert by_toe.at_head_calls == [True]
-
-    by_rock = _make_component(song, constants)
-    by_rock.handle_freq((0.0,), source_addr=None)
-    by_rock.handle_freq((127.0,), source_addr=None)
-    assert by_rock.load_calls == [(track, "/tmp/Wah.adg")]
-    assert by_rock.at_head_calls == [True]
-
-
-def test_midi_wheels_on_an_audio_track_is_not_the_pedals(constants):
-    """MidiWheels is a MIDI-track thing: on an audio track the pedal looks
-    for the wah, so a stray MidiWheels there is neither swept nor
-    stepped — engage loads the wah."""
+def test_midi_wheels_is_never_the_pedals(constants):
+    """A MidiWheels the on-screen wheels loaded is theirs alone: the pedal
+    neither sweeps its mod wheel nor counts it as the track's rack — a toe
+    press loads the wah beside it."""
     rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    track = StubTrack(devices=[rack], has_midi_input=False)
+    track = StubTrack(devices=[rack], has_midi_input=True)
     song = StubSong(selected_track=track)
     comp = _make_component(song, _with_midi_wheels(constants))
 
@@ -983,67 +859,29 @@ def test_midi_wheels_on_an_audio_track_is_not_the_pedals(constants):
     assert comp.load_calls == [(track, "/tmp/Wah.adg")]
 
 
-def test_a_raising_has_midi_input_reads_as_an_audio_track(constants):
-    track = RaisingKindTrack(devices=[])
+def test_device_list_change_retargets_the_pedal_without_a_selection_change(constants):
+    """The Pedal view's Wah button loads a wah onto the track the pedal is
+    already on; the device-list change drops the half-sweep and the next
+    frame drives the wah — no track switch needed."""
+    track = StubTrack(devices=[], has_midi_input=True)
     song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
-
-    comp.handle_engage((), source_addr=None)  # must not raise
-
-    assert comp.load_calls == [(track, "/tmp/Wah.adg")]
-
-
-def test_midi_wheels_block_without_a_path_still_drives_a_present_device(constants, monkeypatch):
-    """Like the wah: no ``devicePath`` and no MidiWheels.amxd in the checkout
-    (the derived path, 2026-09-26) disables the load leg only."""
-    from components import live_library
-    monkeypatch.setattr(live_library, "m4l_devices_root", lambda: "/nonexistent/Vamp Devices")
-    constants = _with_midi_wheels(constants)
-    constants["devices"][MIDI_WHEELS_CONFIG_KEY].pop("devicePath")
-    rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    empty = StubTrack(devices=[], has_midi_input=True)
-    with_rack = StubTrack(devices=[rack], has_midi_input=True)
-    song = StubSong(selected_track=empty)
     comp = _make_component(song, constants)
 
-    comp.handle_engage((), source_addr=None)          # nothing to load
-    assert comp.load_calls == []
-
-    song.select_track(with_rack)
-    comp.handle_freq((12.0,), source_addr=None)
-    assert rack.parameters[1].writes == [12.0]
-
-
-def test_device_list_change_retargets_the_pedal_without_a_selection_change(constants):
-    """The Pedal view's Wah button loads a wah onto the synth track the pedal
-    is already sweeping; the device-list change drops the cached rack macro
-    and the next frame drives the wah (rule 1) — no track switch needed."""
-    rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    track = StubTrack(devices=[rack], has_midi_input=True)
-    song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
-
-    comp.handle_freq((10.0,), source_addr=None)
-    assert rack.parameters[1].writes == [10.0]
-
+    comp.handle_freq((10.0,), source_addr=None)        # no wah: latches only
     wah = StubDevice(freq_param=StubParam(minimum=0.0, maximum=127.0))
     track.devices.append(wah)                          # the button's load
-    comp.handle_freq((11.0,), source_addr=None)        # still cached
-    assert rack.parameters[1].writes == [10.0, 11.0]
-
     comp.on_track_devices_changed(track)               # LOMListeners fanout
     comp.handle_freq((12.0,), source_addr=None)
 
     assert wah.parameters[1].writes == [12.0]
-    assert rack.parameters[1].writes == [10.0, 11.0]
+    assert comp.load_calls == []
 
 
-def test_device_list_change_hands_the_pedal_back_when_the_wah_goes(constants):
+def test_device_list_change_drops_a_cached_wah_that_went(constants):
     wah = StubDevice(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    rack = _midi_wheels(freq_param=StubParam(minimum=0.0, maximum=127.0))
-    track = StubTrack(devices=[rack, wah], has_midi_input=True)
+    track = StubTrack(devices=[wah], has_midi_input=True)
     song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
+    comp = _make_component(song, constants)
 
     comp.handle_freq((10.0,), source_addr=None)
     assert wah.parameters[1].writes == [10.0]
@@ -1052,14 +890,14 @@ def test_device_list_change_hands_the_pedal_back_when_the_wah_goes(constants):
     comp.on_track_devices_changed(track)
     comp.handle_freq((20.0,), source_addr=None)
 
-    assert rack.parameters[1].writes == [20.0]
     assert wah.parameters[1].writes == [10.0]
+    assert comp.load_calls == []
 
 
 def test_device_list_change_drops_a_half_sweep_and_the_load_guard(constants):
     track = StubTrack(devices=[], has_midi_input=True)
     song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
+    comp = _make_component(song, constants)
 
     comp.handle_freq((0.0,), source_addr=None)         # one end latched
     comp.on_track_devices_changed(track)
@@ -1067,21 +905,21 @@ def test_device_list_change_drops_a_half_sweep_and_the_load_guard(constants):
     assert comp.load_calls == []
 
     comp.handle_freq((0.0,), source_addr=None)         # a whole rock loads
-    assert comp.load_calls == [(track, _WHEELS_PATH)]
+    assert comp.load_calls == [(track, "/tmp/Wah.adg")]
     comp.handle_freq((127.0,), source_addr=None)
     comp.handle_freq((0.0,), source_addr=None)         # guard: no second load
-    assert comp.load_calls == [(track, _WHEELS_PATH)]
+    assert comp.load_calls == [(track, "/tmp/Wah.adg")]
 
     comp.on_track_devices_changed(track)               # the walk decides now
     comp.handle_freq((127.0,), source_addr=None)
     comp.handle_freq((0.0,), source_addr=None)
-    assert comp.load_calls == [(track, _WHEELS_PATH)] * 2
+    assert comp.load_calls == [(track, "/tmp/Wah.adg")] * 2
 
 
 def test_device_list_change_after_disconnect_is_a_noop(constants):
     track = StubTrack(devices=[], has_midi_input=True)
     song = StubSong(selected_track=track)
-    comp = _make_component(song, _with_midi_wheels(constants))
+    comp = _make_component(song, constants)
     comp.disconnect()
 
     comp.on_track_devices_changed(track)               # must not raise

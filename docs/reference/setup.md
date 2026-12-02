@@ -114,16 +114,14 @@ foot switch, CC 21 / 20 wah, `pianoPedalCC` 67 on any channel). A pedal
 that does nothing: the card's dot says whether Vamp has heard it since
 starting, and `logs/bridge.log` names the inputs it opened (`MIDI inputs
 open`).
-6. What the expression pedal drives depends on the selected track
-   (ADR-445): the **Wah** (`Wah.adg`, at `devices.wah.presetPath` in your
-   `constants.local.json`; not in the checkout since ADR-498) on
-   an audio track, **MidiWheels** (`Vamp Devices/MidiWheels.amxd`,
-   the device the on-screen pitch/mod wheels drive; the pedal sweeps its
-   mod wheel) on a MIDI track. Both paths are in `config/constants.json` →
-   `devices.wah` / `devices.midiWheels`; remove the second block and every
-   track gets the wah (and the on-screen wheels do nothing). MidiWheels
-   loads through the **Vamp Devices** sidebar Place — see below. A wah already on a track wins — the Pedal central view's
-   Wah button puts one on a synth track, and holding it takes it off.
+6. The expression pedal drives the **Wah** (`Wah.adg`, at
+   `devices.wah.presetPath` in your `constants.local.json`; not in the
+   checkout since ADR-498) on every track, audio or MIDI (ADR-555). The
+   on-screen pitch/mod wheels drive **MidiWheels**
+   (`Vamp Devices/MidiWheels.amxd`, `devices.midiWheels`), which loads
+   through the **Vamp Devices** sidebar Place — see below. The Pedal
+   central view's Wah button also puts a wah on a track, and holding it
+   takes it off.
 
 Uninstall: `rm "<User Library>/Remote Scripts/Vamp"`.
 

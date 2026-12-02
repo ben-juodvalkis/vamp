@@ -383,19 +383,13 @@
         },
         "midiWheels": {
           "type": "object",
-          "description": "The MidiWheels MIDI effect (2026-09-25): the on-screen pitch/mod wheels (MidiWheelsComponent) and, on MIDI tracks, the expression pedal (WahPedalComponent) drive its parameters. Absent, the wheels do nothing and MIDI tracks get the wah.",
+          "description": "The MidiWheels MIDI effect (2026-09-25): the on-screen pitch/mod wheels (MidiWheelsComponent) drive its parameters. Absent, the wheels do nothing. The expression pedal never touches it (ADR-555).",
           "properties": {
             "devicePath": { "type": "string" },
             "className": { "type": "string" },
             "deviceName": { "type": "string" },
             "modParamIndex": { "type": "integer", "minimum": 1 },
             "pitchParamIndex": { "type": "integer", "minimum": 1 },
-            "sweepLoadMargin": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 63,
-              "description": "How close to each end of the 0-127 expression-pedal range counts as reaching that end, for the sweep-to-load gesture. 0 demands literal 0 and 127."
-            },
             "description": { "type": "string" }
           }
         }

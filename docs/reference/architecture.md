@@ -148,11 +148,9 @@ in every edition): the loop pedal (one or more, each learned, into
 the Settings page's Pedals card, saved to `logs/pedals.json` and seeded
 once from `midiPedals` (the rig's USB pedal: channel 10, CC 23 / 21 / 20;
 its piano pedal CC 67 on any channel). The surface claims no MIDI since
-then: it only answers those OSC wires. What the expression pedal drives
-depends on the kind of track under the selection (ADR-445): the wah on an
-audio track, **MidiWheels** (the on-screen wheels' device, its mod wheel)
-on a MIDI track, a wah already on the track winning on either —
-`docs/reference/toggles.md` has the rule, `surface/CLAUDE.md` the component.
+then: it only answers those OSC wires. The expression pedal drives the wah
+on every track, audio or MIDI (ADR-555; `surface/CLAUDE.md` has the
+component).
 The owner's other MIDI controllers need no Max (ADR-537): while
 `features.midiControllers` is on, the bridge opens every MIDI input itself
 (`interface/bridge/transport/MidiInputs.js`) and turns the Ableton Move's

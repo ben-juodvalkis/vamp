@@ -12,11 +12,9 @@ port (11004) → the standalone Max Utility patch → ``xbendout`` / ``ctlout``
 into Live through Max's virtual MIDI port "a". A device on the track needs
 no standalone Max, so the wheels work on any Live Suite install.
 
-The expression pedal shares the device: on a MIDI track it loads and sweeps
-the same MidiWheels (``WahPedalComponent``, which reads its target from
-``read_midi_wheels_config`` below). One device per track, whichever of the
-two touched it first; the pedal and the mod wheel both write parameter 1, so
-they can't stack and the last one moved wins.
+The expression pedal does not touch it: since ADR-555 (2026-12-01) the
+pedal drives the wah on every track (``WahPedalComponent``); from ADR-445
+until then it swept this device's mod wheel on a MIDI track.
 
 Behavior
 --------
@@ -100,11 +98,11 @@ def _int_or(value, fallback: int) -> int:
 
 
 class MidiWheelsConfig:
-    """``constants.devices.midiWheels``, coerced. Shared with the pedal."""
+    """``constants.devices.midiWheels``, coerced."""
 
     __slots__ = (
         "device_path", "class_name", "device_name", "mod_index",
-        "pitch_index", "sweep_margin_raw",
+        "pitch_index",
     )
 
     def __init__(self, cfg) -> None:
@@ -121,8 +119,6 @@ class MidiWheelsConfig:
         self.pitch_index = _int_or(
             cfg.get("pitchParamIndex"), DEFAULT_PITCH_PARAM_INDEX,
         )
-        # The pedal's sweep-to-load margin, read by WahPedalComponent.
-        self.sweep_margin_raw = cfg.get("sweepLoadMargin")
 
     def index_for(self, wheel: str) -> int:
         return self.mod_index if wheel == MOD else self.pitch_index
@@ -315,8 +311,8 @@ class MidiWheelsComponent:
 
     def on_track_devices_changed(self, track) -> None:
         """Any track's device list changed: drop the cached parameters so
-        the next write re-finds MidiWheels (a deleted one is re-loaded, a
-        pedal-loaded one is picked up). Pure Python state — this runs inside
+        the next write re-finds MidiWheels (a deleted one is re-loaded, one loaded by
+        hand is picked up). Pure Python state — this runs inside
         Live's notification."""
         if self._disconnected:
             return

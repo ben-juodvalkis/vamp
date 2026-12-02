@@ -846,41 +846,29 @@ overdubbing. A group track, the master or a return selected: nothing.
 Until 2026-10-23 hold created an armed audio track with Permute; the
 tracks panel's New Audio / New MIDI buttons do that now.
 
-### 2.10.1 Wah pedal — and MidiWheels on MIDI tracks
+### 2.10.1 Wah pedal
 
-See ADR-407 (supersedes ADR-094) and ADR-445. The expression pedal's MIDI
+See ADR-407 (supersedes ADR-094) and ADR-555. The expression pedal's MIDI
 (the rig's **CC 21** toe switch, **CC 20** expression, both on **channel
 10**; learned on the Settings page's Pedals card, seeded from
 `constants.midiPedals`) is read by the bridge from any input (ADR-538) and
 sent to the surface as the two wires below — the toe switch on either edge
 (it latches), the sweep every value — only while `features.expressionPedal`
 is on. **No generation, no `trackPath`.** They land on `WahPedalComponent`'s
-handlers, and the addresses keep their `wah` name whichever rack they land
-on.
+handlers.
 
-**Which rack (ADR-445, 2026-09-19).** The component picks the rack by the
-kind of track under `song.view.selected_track`: a **wah already on the
-track wins** on either kind; otherwise a **MIDI track** (`has_midi_input`)
-gets **MidiWheels** (`constants.devices.midiWheels` — the MIDI effect the
-on-screen wheels drive, §2.10.3; the pedal sweeps its mod wheel, CC 1, into
-the instrument behind it) and an **audio track** the **Wah**
-(`constants.devices.wah`). No `midiWheels` block → the wah everywhere.
-Until 2026-09-25 the MIDI-track target was the **Expression Pedal** rack
-(`Expression Pedal.adg`: one chain holding `Modwheel Sender.amxd`, Macro 1
-mapped to its CC 1 dial, Macro 2 mapped to nothing); MidiWheels replaced it
-so the pedal and the on-screen mod wheel share one device per track.
-The pedal never summons a wah onto a MIDI track by gesture; the Pedal
-central view's Wah button does that through `device/load` (§2.8.1, which
-lands this one preset at the head of the audio effects), and its hold
-removes the wah through `device/delete`, handing the pedal back to the
-rack or MidiWheels. The value is the wah's Macro 1 or MidiWheels' Mod Wheel
-parameter; only the wah has a chain selector (Macro 2) for engage to step —
-engage on a track that already has MidiWheels does nothing.
+**The wah on every track (ADR-555, 2026-12-01).** Audio and MIDI tracks
+alike get the **Wah** (`constants.devices.wah`). From ADR-445 (2026-09-19)
+a MIDI track got the Expression Pedal rack and later MidiWheels' mod wheel
+instead; MidiWheels is now the on-screen wheels' alone, and the pedal never
+touches it. The Pedal central view's Wah button still loads a wah through
+`device/load` (§2.8.1, which lands this one preset at the head of the audio
+effects) and its hold removes it through `device/delete`.
 
 | Address                    | Dir           | Args              | Semantics |
 | -------------------------- | ------------- | ----------------- | --------- |
-| `/looping/v3/wah/engage`   | Hardware→Surf | (none)   | CC 21 toe-switch — **either** edge across the value-64 threshold, since the switch latches (CC 82 on the legacy Max chain). **Pedal only — there is no UI sender.** (`WahControl.svelte` was mounted nowhere and was deleted in audit item 33; the Pedal view's Wah button sends `device/load`, not this.) The track's rack absent → load its preset (loads enabled): the wah at the head of the track's audio effects — placed by the load itself through the track's device insert mode (ADR-437; ADR-094's intent, never a move, since undoing the move of a just-loaded device aborts Live) — the Expression Pedal rack where Live puts a MIDI effect, ahead of the instrument; rack present → step Macro 2 (`toggleMacroIndex`, `parameters[2]`) to the next chain: `len(device.chains)` values spread evenly across the macro's `[min, max]` and rounded to whole units (2 chains → 0/127, 3 → 0/64/127, 4 → 0/42/85/127), snapping to the step nearest the macro's current value and advancing one, wrapping past the last. Fewer than 2 chains (or an unreadable `chains`) → the old 0↔max flip across the 63.5 midpoint. |
-| `/looping/v3/wah/freq`     | Hardware→Surf | `value:float`     | CC 20 expression (CC 11 on the legacy Max chain). Writes Macro 1 (`freqMacroIndex`) of the rack the **currently-selected** track gets (a selection change re-points the sweep — ADR-407 revision; so does any track's device-list change — ADR-445; no-ops while the track has no rack and the sweep is partial). `value` is the **raw** macro value clamped to `[param.min, param.max]` — a 0-127 CC lands 1:1 on the 0-127 macro, no scaling (matches `param/set` value semantics). **Sweep-to-load**: on a track without its rack the value latches instead — both ends of the CC range seen (either order, within the rack's `sweepLoadMargin` of 0 and 127) loads the preset at the same place the toe switch does: the wah on an audio track, the Expression Pedal rack on a MIDI track. A partial sweep never fires; the latches drop on a selection or device-list change. |
+| `/looping/v3/wah/engage`   | Hardware→Surf | (none)   | CC 21 toe-switch — **either** edge across the value-64 threshold, since the switch latches (CC 82 on the legacy Max chain). **Pedal only — there is no UI sender.** (`WahControl.svelte` was mounted nowhere and was deleted in audit item 33; the Pedal view's Wah button sends `device/load`, not this.) No wah on the track → load it (loads enabled) at the head of the track's audio effects (after the instrument on a MIDI track) — placed by the load itself through the track's device insert mode (ADR-437; ADR-094's intent, never a move, since undoing the move of a just-loaded device aborts Live); wah present → step Macro 2 (`toggleMacroIndex`, `parameters[2]`) to the next chain: `len(device.chains)` values spread evenly across the macro's `[min, max]` and rounded to whole units (2 chains → 0/127, 3 → 0/64/127, 4 → 0/42/85/127), snapping to the step nearest the macro's current value and advancing one, wrapping past the last. Fewer than 2 chains (or an unreadable `chains`) → the old 0↔max flip across the 63.5 midpoint. |
+| `/looping/v3/wah/freq`     | Hardware→Surf | `value:float`     | CC 20 expression (CC 11 on the legacy Max chain). Writes Macro 1 (`freqMacroIndex`) of the wah on the **currently-selected** track (a selection change re-points the sweep — ADR-407 revision; so does any track's device-list change — ADR-445; no-ops while the track has no wah and the sweep is partial). `value` is the **raw** macro value clamped to `[param.min, param.max]` — a 0-127 CC lands 1:1 on the 0-127 macro, no scaling (matches `param/set` value semantics). **Sweep-to-load**: on a track without a wah the value latches instead — both ends of the CC range seen (either order, within `sweepLoadMargin` of 0 and 127) loads the wah at the same place the toe switch does, on any track. A partial sweep never fires; the latches drop on a selection or device-list change. |
 
 **The surface owns all context** — this is why the Max side stays
 dumb. A standalone Max client has no notion of the selected track, its

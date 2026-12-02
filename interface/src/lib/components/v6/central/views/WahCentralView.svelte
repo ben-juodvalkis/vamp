@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * The Wah's view (`Wah.adg`, the `wah` slot, ADR-445). The expression
+   * The Wah's view (`Wah.adg`, the `wah` slot, ADR-445, ADR-555). The expression
    * pedal plays it; this is its one control, a slider on the macro the
    * pedal sweeps. It sat under the Guitar's Gain in the Pedal view, and
    * only while `features.expressionPedal` was on, until the FX chain
