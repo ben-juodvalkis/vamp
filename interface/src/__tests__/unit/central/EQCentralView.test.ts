@@ -85,7 +85,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe('EQCentralView: the curve is a picture', () => {
+describe('EQCentralView: the curve, dragged by its marks', () => {
 	it('draws a mark a band, the Low Cut switch and the Output knob', () => {
 		seed([channelEq()]);
 		const { container } = render(EQCentralView);
@@ -107,20 +107,22 @@ describe('EQCentralView: the curve is a picture', () => {
 		expect(parseFloat(mark('H').style.bottom)).toBeCloseTo(50, 4);
 	});
 
-	it('takes no touch and writes nothing: the gesture is the chain cell’s', async () => {
+	it('drags like the chain cell: a press takes the nearest mark to the finger', async () => {
 		seed([channelEq()]);
 		const { container } = render(EQCentralView);
-		const picture = container.querySelector<HTMLElement>('[data-eq-picture]')!;
-		expect(picture.getAttribute('role')).toBe('img');
-		expect(picture.querySelector('[inert]')?.contains(container.querySelector('[data-filter-graph]'))).toBe(true);
-		// Even an event that reached the graph inside moves no parameter.
 		const pad = graph(container);
-		for (const [x, y] of [[60, 75], [500, 125], [950, 0]]) await pressAt(pad, x, y);
-		await fireEvent.pointerDown(pad, { pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 100 });
-		await fireEvent.pointerMove(pad, { pointerId: 2, pointerType: 'touch', clientX: 460, clientY: 40 });
-		await fireEvent.pointerUp(pad, { pointerId: 2, pointerType: 'touch', clientX: 460, clientY: 40 });
-		await tick();
-		expect(writes()).toEqual([]);
+		// L, three quarters up: +12 dB on the graph's ±24, 0.9 on the shelf's ±15.
+		await pressAt(pad, 85, 50);
+		// M, at 632 Hz on the middle line: Mid Freq across its 120 Hz - 7.5 kHz, 0 dB.
+		await pressAt(pad, 500, 100);
+		// H, at the top: past the shelf's +15 dB, so its top.
+		await pressAt(pad, 950, 0);
+		const got = writes();
+		expect(got[0]).toEqual([2, expect.closeTo(0.9, 6)]);
+		expect(got[1]).toEqual([4, expect.closeTo(Math.log(20 * Math.sqrt(1000) / 120) / Math.log(62.5), 6)]);
+		expect(got[2]).toEqual([3, expect.closeTo(0.5, 6)]);
+		expect(got[3]).toEqual([5, 1]);
+		expect(got).toHaveLength(4);
 	});
 
 	it('Low Cut toggles parameter 1', async () => {

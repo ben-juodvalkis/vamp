@@ -1,7 +1,8 @@
 # ADR-510: A central view's face is laid on one column grid
 
 ## Status
-**Accepted** (2026-11-06)
+**Accepted** (2026-11-06). The Channel EQ's curve is an exception to its
+addendum's rule against repeating the chain cell's pad: [ADR-560](560-channel-eq-curve-is-played.md).
 
 ## Context
 

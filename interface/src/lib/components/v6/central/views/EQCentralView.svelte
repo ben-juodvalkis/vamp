@@ -5,13 +5,13 @@
    *
    *   EQ [the response curve, a mark per band: L · M · H]  |  Global [Output / Low Cut]
    *
-   * On the face grid (ADR-510), sections [5, 1]. The curve is a PICTURE,
-   * not a control: it takes no touch and writes nothing. The gesture that
-   * moves the three bands is the chain cell's tone pad, always beside this
-   * view (`deviceControls.eq`), and a view does not repeat what its chain
-   * cell's pad moves (ADR-510's addendum). The view's own controls are the
-   * two the pad does not carry: the Output knob, at the picture's scale,
-   * over the Low Cut switch.
+   * On the face grid (ADR-510), sections [5, 1]. The curve is played as
+   * the chain cell's tone pad is (user, 2026-12-02; until then a picture
+   * that took no touch): a press grabs the nearest of L, M and H and drags
+   * it, the shelves up and down for their gain, the mid bell up and down
+   * for its gain and across for its frequency, each landing where the
+   * finger is. Beside it, the two controls the pad does not carry: the
+   * Output knob over the Low Cut switch.
    *
    * The picture is drawn as EQ Eight's is (`FilterDotsGraph`, inert here),
    * so the two EQs read as one family: the low shelf, the mid bell and the
@@ -131,8 +131,18 @@
     !fx.isGhost && fx.device && METERED_CLASSES.get(fx.device.className) === 'spectrum' ? fx.devicePath : undefined
   );
 
-  /** The picture takes no touch: the graph's own gesture has nothing to write. */
-  const still = () => {};
+  /** A band's 0..1 for a height on the graph (y up), clamped to its span. */
+  const gainAt = (y: number, span: number) => Math.min(1, Math.max(0, 0.5 + ((y - 0.5) * GRAPH_DB) / span));
+
+  /** Dot `i` (L, M, H) to where the finger is. */
+  function move(i: number, x: number, y: number) {
+    if (i === 0) fx.sendParam(PARAM_CONFIG.lowGain, gainAt(y, SHELF_DB));
+    else if (i === 2) fx.sendParam(PARAM_CONFIG.highGain, gainAt(y, SHELF_DB));
+    else {
+      fx.sendParam(PARAM_CONFIG.midFreq, axisX(MID_HZ, axisHz(AXIS, x)));
+      fx.sendParam(PARAM_CONFIG.midGain, gainAt(y, MID_DB));
+    }
+  }
 </script>
 
 {#snippet spectrum()}<SpectrumFill devicePath={spectrumPath} ink={fx.color.primary} axis={AXIS} />{/snippet}
@@ -144,13 +154,11 @@
 <FaceGrid sections={[5, 1]}>
   <FaceSection span={5}>
   {#snippet head()}<PanelEyebrow title="EQ" color={fx.color.primary} />{/snippet}
-  <!-- A picture: inert, so no finger and no key reaches the graph inside. -->
-  <div class="eq-pad face-span-all" role="img" aria-label="Channel EQ response: low, mid and high" data-eq-picture>
-    <div class="eq-picture" inert>
-      <GraphScale axis={AXIS} span={GRAPH_DB} backdrop={spectrumPath ? spectrum : undefined}>
-        <FilterDotsGraph {dots} {curves} onMove={still} ariaLabel="Channel EQ response" />
-      </GraphScale>
-    </div>
+  <!-- The curve, dragged by its L, M and H marks. -->
+  <div class="eq-pad face-span-all" data-eq-graph>
+    <GraphScale axis={AXIS} span={GRAPH_DB} backdrop={spectrumPath ? spectrum : undefined}>
+      <FilterDotsGraph {dots} {curves} onMove={move} ariaLabel="Channel EQ: low, mid and high" />
+    </GraphScale>
   </div>
   </FaceSection>
   <FaceSeam />
@@ -191,7 +199,7 @@
 </div>
 
 <style>
-  /* the curve's picture | output over low cut */
+  /* the curve | output over low cut */
   .eq-layout {
     height: 100%;
     width: 100%;
@@ -201,12 +209,6 @@
     min-width: 0;
     min-height: 0;
     height: 100%;
-  }
-  /* The curve is looked at, not touched: the gesture is the chain cell's. */
-  .eq-picture {
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
   }
   .eq-column {
     display: flex;
