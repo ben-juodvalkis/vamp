@@ -19,7 +19,9 @@ picked no wash.
 ## Decision
 
 - A palette chip is a plain tile, the browser rail's material: the `--card`
-  fill with no wash and its name in the foreground ink at medium weight.
+  fill with no wash and its name in the muted ink at medium weight (the
+  foreground ink, tried first, made the bar's names as bright as the names
+  of the devices on the chain under it).
 - The family colour stays where ADR-548 and ADR-547 already drew it without
   a fill: the bar across the top of each family's first row, and the icon.
 - A press still deepens to the family's wash, so the chip under the finger

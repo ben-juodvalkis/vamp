@@ -45,12 +45,14 @@
 		container-type: inline-size;
 		/* A plain tile, the browser rail's material (2026-12-02, the user's
 		   call; a wash of its family's colour until then, ADR-547): the
-		   family is the bar over its column and the icon's colour, the
-		   name plain. */
+		   family is the bar over its column and the icon's colour. The
+		   name is the muted ink: a chip is on offer, and at full ink the
+		   bar's names stood as bright as the names of the devices on the
+		   chain under it. */
 		border: 1px solid color-mix(in srgb, var(--chip-ink) 38%, var(--line));
 		border-radius: var(--ghost-radius, 4px);
 		background: var(--card);
-		color: var(--foreground);
+		color: var(--muted-foreground);
 		font: inherit;
 		text-align: center;
 		cursor: pointer;
