@@ -921,7 +921,7 @@ import { logger } from '$lib/utils/logger';
 	:global([data-grammar="flat"]) .btn-well {
 		background: var(--surface-well);
 		border: 1px solid var(--button-frame);
-		color: var(--foreground);
+		color: var(--label);
 		box-shadow: none;
 	}
 	:global([data-grammar="flat"]) .btn-well:hover:not(:disabled) {
@@ -952,7 +952,7 @@ import { logger } from '$lib/utils/logger';
 	:global([data-grammar="flat"]) .clip-switch {
 		border: 1px solid var(--button-frame);
 		background: var(--surface-well);
-		color: var(--foreground);
+		color: var(--label);
 	}
 	:global([data-grammar="flat"]) .clip-switch:hover:not(:disabled) {
 		border-color: var(--button-frame);

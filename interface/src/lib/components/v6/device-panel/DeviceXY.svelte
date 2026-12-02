@@ -493,7 +493,7 @@
     letter-spacing: 0;
     font-weight: 500;
     font-size: clamp(max(var(--type-min), calc(20 * var(--fluid-px))), 8cqw, 44px);
-    color: var(--foreground);
+    color: var(--label);
   }
   :global([data-grammar="flat"]) .xy-container.ghost .center-title {
     color: var(--signal-dim);

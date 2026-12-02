@@ -606,7 +606,7 @@
     color: color-mix(in oklab, var(--slider-tint, var(--foreground)) 70%, transparent);
   }
   :global([data-grammar="flat"]) .slider-icon {
-    color: var(--foreground);
+    color: var(--label);
   }
   .slider-icon :global(svg) {
     width: 100%;
@@ -717,7 +717,7 @@
     text-transform: none;
     letter-spacing: 0;
     font-weight: 500;
-    color: var(--foreground);
+    color: var(--label);
   }
   :global([data-grammar="flat"]) .slider-label--inverse .slider-label-text,
   :global([data-grammar="flat"]) .slider-label--inverse .slider-icon {

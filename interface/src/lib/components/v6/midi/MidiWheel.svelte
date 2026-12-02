@@ -292,7 +292,7 @@
     text-transform: none;
     letter-spacing: 0;
     font-weight: var(--font-weight-medium);
-    color: var(--foreground);
+    color: var(--label);
   }
   :global([data-grammar="flat"]) .wheel-fill {
     opacity: 1;

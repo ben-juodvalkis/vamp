@@ -978,6 +978,11 @@ html, body {
   --central-display-default-border: 1px solid transparent;
 
   --foreground: #f4f4f1;
+  /* A control's name sits a step under the top ink in dark (2026-12-02):
+     at full ink and bold every name on screen stood as bright as what is
+     on, selected or a value, and glared on the wells. Light keeps the
+     foreground: ink on paper does not glow. */
+  --label: #d0d0cc;
   --fg-tertiary: #8b8b87;
   --signal-dim: #8b8b87;
 
@@ -1120,7 +1125,8 @@ html, body {
                 the layout; a mid grey with no track selected).
      --on-bg    this is on, or the chosen one of a set: paper white in dark,
                 ink black in light. Never a hue.
-     --label    a name. Plain foreground, never the amount's colour.
+     --label    a name. Plain foreground in light, a step under it in dark
+                (set in the dark block); never the amount's colour.
      --value    a discrete control's value under its name.
      --sel-track / --sel-track-fg   the selected track's name-block colour
                 and the text that reads on it: the view's title band.
