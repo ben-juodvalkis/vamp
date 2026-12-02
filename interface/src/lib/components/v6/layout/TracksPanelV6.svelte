@@ -775,7 +775,7 @@
 		min-height: 0;
 		margin-left: calc(-1 * var(--strip-gutter));
 		padding-left: var(--strip-gutter);
-		background: var(--background);
+		background: var(--panel-fill, var(--background));
 		display: grid;
 		/* Mirrors the row's last two tracks: New a strip's width w, the
 		   master min(w, sidebar). With content w + gutter + min(w, S),
@@ -833,7 +833,7 @@
 		border: 1px solid color-mix(in oklab, var(--band-ink) 55%, transparent);
 		border-left: none;
 		border-radius: 0 var(--radius-md) var(--radius-md) 0;
-		background: color-mix(in oklab, var(--band-ink) 12%, var(--card));
+		background: color-mix(in oklab, var(--band-ink) 12%, var(--piece-fill, var(--card)));
 		box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
 		cursor: pointer;
 		/* The selected glow below is a blurred box-shadow, which paints on
@@ -878,7 +878,7 @@
 		border-width: 2px;
 		border-left: none;
 		border-color: var(--band-ink);
-		background: color-mix(in oklab, var(--band-ink) 18%, var(--card));
+		background: color-mix(in oklab, var(--band-ink) 18%, var(--piece-fill, var(--card)));
 		box-shadow:
 			inset 0 1px 0 oklch(1 0 0 / 0.04),
 			0 0 12px color-mix(in oklab, var(--band-ink) 50%, transparent);

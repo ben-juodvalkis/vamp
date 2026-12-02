@@ -398,6 +398,10 @@
      column keeps its share. 8.8vw is 120.2px at 1366, so the cap binds there. */
   --sidebar-width: clamp(72px, 8.8vw, 120px);
 
+  /* The margin a section's panel keeps round its pieces (Layout.svelte's
+     .section-panel): the strips, the chain, the right column's controls. */
+  --section-inset: var(--spacing-sm);
+
   /* The page's top and bottom margins. In Safari and the home-screen web
      app iOS keeps a band at the top for its clock (the safe-area inset,
      0 off the iPad) and cuts the home-indicator band off the bottom.
@@ -1184,7 +1188,8 @@ html, body {
 /* Track strips: Live's mixer strip is GREY — the colour lives in the title
    block (see the TrackHeader override), not washed over the strip. */
 [data-grammar="flat"] .glass-card {
-  background: var(--card);
+  /* Inside a section's panel (Layout.svelte) a strip is a well in it. */
+  background: var(--piece-fill, var(--card));
   border: 1px solid transparent;
   box-shadow: none;
 }

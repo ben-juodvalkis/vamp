@@ -1243,7 +1243,9 @@
     min-height: 0;
     border: 1px solid var(--cell-line);
     border-radius: var(--cell-radius);
-    background: var(--card);
+    /* A well in the section's panel (Layout.svelte); a slab where there
+       is no panel, as on the phone. */
+    background: var(--piece-fill, var(--card));
     color: var(--cell-ink);
     cursor: pointer;
     user-select: none;

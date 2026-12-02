@@ -201,7 +201,8 @@
 	/* Flat grammar: a ControlBackground lane in a dark frame, solid RangeDefault
 	   fill, grey grip, control-text label. */
 	:global([data-grammar="flat"]) .quantize-container {
-		border: 1px solid var(--line-strong);
+		/* A well in the section's panel: the step of the ladder is its edge. */
+		border: 1px solid transparent;
 		border-radius: 2px;
 	}
 	/* The Groove view is up: the selection edge, Live's blue. */

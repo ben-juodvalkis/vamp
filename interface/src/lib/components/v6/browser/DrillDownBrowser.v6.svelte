@@ -2836,8 +2836,11 @@
 	   (Live's clip-colour chip idiom) instead of tinting the whole slab. */
 	:global([data-grammar="flat"]) .selection-button {
 		background: var(--card);
-		border: 1px solid var(--line-strong);
-		border-radius: 2px;
+		/* One rail (2026-12-02, the user's call): the tiles carry no edge
+		   and close up to a hairline of the page between them, so the
+		   rail no longer breaks where the rows beside it do. */
+		border: 1px solid transparent;
+		border-radius: 0;
 		box-shadow: none;
 		padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-sm) calc(var(--spacing-sm) + 4px);
 	}
@@ -2860,13 +2863,22 @@
 		text-transform: none;
 		letter-spacing: 0;
 	}
-	:global([data-grammar="flat"]) .selection-button:hover {
+	:global([data-grammar="flat"]) .vendor-buttons,
+	:global([data-grammar="flat"]) .button-group {
+		gap: 1px;
+	}
+	/* The phone's rail is a grid of separate tiles: they keep their edge. */
+	:global([data-grammar="flat"] [data-phone-layout]) .selection-button {
 		border-color: var(--line-strong);
+		border-radius: 2px;
+	}
+	:global([data-grammar="flat"]) .selection-button:hover {
+		border-color: transparent;
 		background: var(--popover);
 	}
 	:global([data-grammar="flat"]) .selection-button.selected {
 		background: var(--flat-selection);
-		border: 1px solid var(--line-strong);
+		border: 1px solid transparent;
 		box-shadow: none;
 	}
 	:global([data-grammar="flat"]) .selection-button.selected .category-name {

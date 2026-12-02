@@ -157,13 +157,13 @@
 		>
 			<!-- Sections 1–2: the track strips, plus the clip grid as this
 			     panel's own second row when session mode is on (one scroller
-			     — see TracksPanelV6). Two grow shares and a gap's worth of
-			     basis in that case, one share otherwise, so its inner rows
-			     land on the same height as every other section. -->
+			     — see TracksPanelV6). Two grow shares and two sections'
+			     basis plus a gap's worth in that case, one of each otherwise
+			     (`.section`), so it is as tall as the rows beside it. -->
 			<div
-				class="min-h-0 layout-row"
+				class="min-h-0 layout-row section-panel"
 				data-debug="tracks-panel"
-				style="flex: {sessionMode ? '2 1 var(--spacing-lg)' : '1 1 0'}; overflow: auto;"
+				style="flex: {sessionMode ? '2 1 calc(var(--spacing-lg) + 4 * var(--section-inset))' : '1 1 calc(2 * var(--section-inset))'}; overflow: auto;"
 			>
 				<TracksPanelV6
 					onTrackSelect={(id) => logger.debug('Track selected', { component: 'page', trackIndex: id })}
@@ -182,7 +182,7 @@
 
 			<!-- Section 4: Devices Panel (the FX chain). -->
 			<div
-				class="min-h-0 layout-row section"
+				class="min-h-0 layout-row section section-panel"
 				class:row-hidden={!showDevicesRow}
 				data-debug="devices-panel"
 				style="overflow: auto;"
@@ -205,7 +205,7 @@
 			     hidden, and nothing in session mode (2026-10-24, the user's
 			     call). The master strip that was here is the last column of
 			     the strip row now, after New Audio / New MIDI. -->
-			<div class="min-h-0 layout-row section">
+			<div class="min-h-0 layout-row section" class:section-panel={uiPrefsStore.miniSessionActive}>
 				{#if uiPrefsStore.miniSessionActive}
 					<MiniSessionGrid />
 				{/if}
@@ -222,13 +222,13 @@
 			     shortens the box desyncs it from the grid. Its footer row
 			     (level with the grid's per-track stop row) is STOP ALL's
 			     alone. -->
-			<div class="min-h-0 layout-row section" class:row-hidden={!sessionMode} style="overflow: visible;">
+			<div class="min-h-0 layout-row section section-panel scene-panel" class:row-hidden={!sessionMode} style="overflow: visible;">
 				<SceneRail />
 			</div>
 
 			<!-- Section 3: groove quantize, level with the central view. -->
 			<div
-				class="min-h-0 layout-row section flex flex-col"
+				class="min-h-0 layout-row section section-panel flex flex-col"
 				class:row-hidden={!showCentralRow}
 				style="overflow: visible;"
 			>
@@ -239,7 +239,7 @@
 
 			<!-- Section 4: the clip loop brace, level with the FX chain (the
 			     track's Utility's row from 2026-10-26 until 2026-11-05). -->
-			<div class="min-h-0 layout-row section flex flex-col" class:row-hidden={!showDevicesRow}>
+			<div class="min-h-0 layout-row section section-panel flex flex-col" class:row-hidden={!showDevicesRow}>
 				<div class="flex-1 min-h-0">
 					<RightControlsSidebar section="loop" />
 				</div>
@@ -388,7 +388,11 @@
 	}
 
 	.section {
-		flex: 1 1 0;
+		/* A padded row cannot start smaller than its padding, so every
+		   section starts from a panel's two insets, padded or not (the
+		   central view's row, the empty row beside the strips): equal
+		   starts, equal shares, level columns. */
+		flex: 1 1 calc(2 * var(--section-inset));
 	}
 
 	.layout-row {
@@ -403,6 +407,48 @@
 	   same order as each other. */
 	.stack-flipped {
 		flex-direction: column-reverse;
+	}
+
+	/* A section is one panel (2026-12-02): the central view's slab, a step
+	   up the ladder from the page, with a margin round what it holds. The
+	   pieces inside (a strip, a chain cell) are wells in it, as the central
+	   view's buttons are, and the strips' pinned columns cover with the
+	   panel's fill. The central view's row carries none: its view is the
+	   panel already. */
+	.section-panel {
+		background: var(--card);
+		border-radius: var(--radius-lg);
+		padding: var(--section-inset);
+		--piece-fill: var(--surface-well);
+		--panel-fill: var(--card);
+	}
+	/* The scene rail's panel is the tracks panel's, mirrored: the rail
+	   level with the clip grid, the panel carrying on beside the strips.
+	   The rail must keep the grid's exact box (it divides it by the scene
+	   rows), so the side that faces the strips' row has no padding (the
+	   grid has half the tracks panel's inner height, an inset less than
+	   this row's) and the fill is drawn behind, over the gap and the empty
+	   row beside the strips. */
+	.scene-panel {
+		position: relative;
+		isolation: isolate;
+		background: transparent;
+		padding-top: 0;
+	}
+	.scene-panel::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: calc(-100% - var(--spacing-lg)) 0 0 0;
+		background: var(--card);
+		border-radius: var(--radius-lg);
+	}
+	.stack-flipped > .scene-panel {
+		padding-top: var(--section-inset);
+		padding-bottom: 0;
+	}
+	.stack-flipped > .scene-panel::before {
+		inset: 0 0 calc(-100% - var(--spacing-lg)) 0;
 	}
 
 	/* `display: none`, not a zero-height collapse. A zero-height flex item

@@ -557,7 +557,8 @@
 	   colours are class-owned (--loop-region-* lifted off the inline
 	   style), so these override by specificity alone. */
 	:global([data-grammar="flat"]) .loop-container {
-		border: 1px solid var(--line-strong);
+		/* A well in the section's panel: the step of the ladder is its edge. */
+		border: 1px solid transparent;
 		border-radius: 2px;
 	}
 	:global([data-grammar="flat"]) .loop-region {
