@@ -63,12 +63,14 @@ type BlockSpec = { family: string; rows: readonly (readonly SlotSpec[])[] };
 const BLOCKS: readonly BlockSpec[] = [
 	{ family: 'midi', rows: [['random'], ['arpeggiator'], [{ file: 'MidiWheels', kind: 'midi-effect' }], ['chord']] },
 	{ family: 'tone', rows: [['filter'], ['eq'], ['toneShaper'], ['eq8']] },
-	{ family: 'dynamics', rows: [['squash'], ['ott'], ['gate'], ['compressor']] },
+	{ family: 'dynamics', rows: [['squash'], ['ott'], ['gate'], ['limiter']] },
 	{ family: 'distortion', rows: [['drum'], ['saturator'], ['roar'], ['redux']] },
 	{ family: 'guitar', rows: [['guitar'], ['bass'], ['pedal'], ['wah']] },
-	{ family: 'modulation', rows: [['tremolo'], ['chorus'], ['smudge'], ['phaser']] },
-	{ family: 'glitch', rows: [['variation'], ['glitchLoop'], ['pitchHack'], ['octave']] },
-	{ family: 'time', rows: [['echo'], ['reverb'], ['comb'], ['grainDelay']] }
+	{ family: 'modulation', rows: [['tremolo'], ['chorus'], ['phaser'], ['smudge']] },
+	// Two columns headed by the time effects, the glitches under them
+	// (Ben, 2026-12-02): `family` here names the column.
+	{ family: 'echo', rows: [['echo'], ['comb'], ['variation'], ['pitchHack']] },
+	{ family: 'reverb', rows: [['reverb'], ['grainDelay'], ['glitchLoop'], ['octave']] }
 ];
 
 /** How many rows of chips the open bar shows. */
@@ -76,13 +78,33 @@ export const PALETTE_ROWS = 4;
 
 /**
  * The last column: Utility beside the chevron on row 1 (Ben,
- * 2026-12-02), Shifter and Limiter under them, chips like the others.
+ * 2026-12-02), Shifter under them, chips like the others.
  */
 const TAIL: readonly { family: string; spec: SlotSpec }[] = [
 	{ family: 'utility', spec: 'utility' },
-	{ family: 'distortion', spec: 'shifter' },
-	{ family: 'dynamics', spec: 'limiter' }
+	{ family: 'distortion', spec: 'shifter' }
 ];
+
+/**
+ * Each chip's own family, for its colour: a column can mix families
+ * (Reverb's holds glitches), so a chip is not coloured by its column.
+ */
+const CHIP_FAMILY: Record<string, string> = {
+	random: 'midi', arpeggiator: 'midi', chord: 'midi', MidiWheels: 'midi',
+	filter: 'tone', eq: 'tone', toneShaper: 'tone', eq8: 'tone',
+	squash: 'dynamics', ott: 'dynamics', gate: 'dynamics', compressor: 'dynamics', limiter: 'dynamics',
+	drum: 'distortion', saturator: 'distortion', roar: 'distortion', redux: 'distortion', shifter: 'distortion',
+	guitar: 'guitar', bass: 'guitar', pedal: 'guitar', wah: 'guitar',
+	tremolo: 'modulation', chorus: 'modulation', smudge: 'modulation', phaser: 'modulation',
+	variation: 'glitch', glitchLoop: 'glitch', pitchHack: 'glitch', octave: 'glitch',
+	echo: 'time', reverb: 'time', comb: 'time', grainDelay: 'time', delay: 'time',
+	utility: 'utility'
+};
+
+/** A palette chip's family (`midi`, `tone`, … `time`, `utility`), by its type or, for a file, its name. */
+export function chipFamily(effect: Pick<ChainEffect, 'name' | 'preset'>): string | undefined {
+	return CHIP_FAMILY[effect.preset ?? ''] ?? CHIP_FAMILY[effect.name];
+}
 
 const MIDI_KEYS = new Set(['arpeggiator', 'chance', 'velocity', 'chord', 'random', 'randomOctave']);
 
@@ -124,7 +146,7 @@ export interface PaletteExtra {
 	fx: ChainEffect | null;
 }
 
-/** The last column's chips, rows one to three: Utility shares row 1 with the chevron. */
+/** The last column's chips, from row 1: Utility shares row 1 with the chevron. */
 export function paletteTail(): PaletteExtra[] {
 	return TAIL.map(({ family, spec }) => ({ family, fx: slot(spec) }));
 }

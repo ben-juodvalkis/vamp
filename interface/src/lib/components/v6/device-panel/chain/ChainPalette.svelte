@@ -12,7 +12,7 @@
   import { addEffectToChain, type ChainEffect } from '$lib/services/chainEffects.svelte';
   import { drag as dragGesture } from '$lib/actions/drag';
   import { press } from '$lib/actions/press';
-  import { fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail, type PaletteKind } from '$lib/services/effectPalette';
+  import { chipFamily, fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail, type PaletteKind } from '$lib/services/effectPalette';
   import { shouldRestoreOnRelease } from '../../tracks/TrackStrip/utils/momentaryPress';
   import { swallowNextClick } from '$lib/utils/swallowNextClick';
   import { DEVICE_FAMILY_INKS, type DeviceFamily } from '$lib/config/devicePresets';
@@ -163,15 +163,16 @@
     return { blocks: out, template, tail: col, tailChips };
   });
   /** A chip's ink: its device's family colour, as the cell it would become wears it. */
-  /* A chip's faint wash is its palette block's family colour (ADR-547):
-     the raw table, since a preset's scheme answers with the track's ink. */
+  /* A chip's colour is its own family's (ADR-547), not its column's,
+     since a column can mix them: the raw table, since a preset's scheme
+     answers with the track's ink. */
   const BLOCK_FAMILY: Record<string, DeviceFamily> = {
     midi: 'pitchSeq', guitar: 'guitar', tone: 'filter', dynamics: 'dynamics',
     distortion: 'distortion', modulation: 'modulation', glitch: 'glitch', time: 'timeSpace',
     utility: 'utility'
   };
-  function chipInk(blockFamily: string): string | undefined {
-    const family = BLOCK_FAMILY[blockFamily];
+  function chipInk(fx: ChainEffect, column: string): string | undefined {
+    const family = BLOCK_FAMILY[chipFamily(fx) ?? column];
     return family ? DEVICE_FAMILY_INKS[family].primary : undefined;
   }
 </script>
@@ -239,14 +240,14 @@
     {#each block.rows.slice(0, shownRows) as row, r (r)}
       {#each Array.from({ length: block.cols }, (_, i) => row[i] ?? null) as fx, i (i)}
         <div class="palette-slot" class:rest-extra={!isOpen && r > 0} class:blank={!fx} class:family-head={r === 0} style:grid-column={start + i} style:grid-row={r + 1} data-family={block.family} data-chip-id={fx ? `${r + 1}:${start + i}` : undefined}>
-          {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(block.family)} passive hot={hotChip === `${r + 1}:${start + i}`} />{/if}
+          {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(fx, block.family)} passive hot={hotChip === `${r + 1}:${start + i}`} />{/if}
         </div>
       {/each}
     {/each}
   {/each}
   {#each placed.tailChips.filter((c) => c.row > 1 && c.row <= shownRows) as { family, fx, row } (row)}
     <div class="palette-slot" class:rest-extra={!isOpen} class:blank={!fx} style:grid-column={placed.tail} style:grid-row={row} data-family={family} data-chip-id={fx ? `${row}:${placed.tail}` : undefined}>
-      {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(family)} passive hot={hotChip === `${row}:${placed.tail}`} />{/if}
+      {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(fx, family)} passive hot={hotChip === `${row}:${placed.tail}`} />{/if}
     </div>
   {/each}
   <!-- The last column's first row: Utility, a little narrower, and the
@@ -254,7 +255,7 @@
   <div class="palette-slot tail-head" style:grid-column={placed.tail} style:grid-row="1">
     {#each placed.tailChips.filter((c) => c.row === 1) as { family, fx } (family)}
       <div class="palette-slot family-head" class:blank={!fx} data-family={family} data-chip-id={fx ? `1:${placed.tail}` : undefined}>
-        {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(family)} passive hot={hotChip === `1:${placed.tail}`} />{/if}
+        {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(fx, family)} passive hot={hotChip === `1:${placed.tail}`} />{/if}
       </div>
     {/each}
     <button
