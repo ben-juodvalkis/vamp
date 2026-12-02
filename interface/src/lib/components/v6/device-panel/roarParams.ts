@@ -6,11 +6,19 @@
  * property `routing_mode_index` (PropertyComponent's allowlist).
  */
 
-/** Indices the chain cell uses. */
+/** Indices the chain cell and the preset tiles use. */
 export const ROAR = {
 	drive: 1, //       0..1 = -24..+24 dB, linear in dB (0.5 = 0.0 dB)
+	tone: 2, //        0..1, its zero in the middle (a preset saves -1..1)
+	shaper1On: 9,
+	shaper1Amt: 11, // 0..1, as a preset saves it
 	dryWet: 87 //      0..1 = 0..100 %
 } as const;
+
+/** `Input_ToneAmount` as a preset saves it, -1..1, onto Live's 0..1 rail. */
+export function roarToneFromPreset(amount: number): number {
+	return Math.min(1, Math.max(0, (amount + 1) / 2));
+}
 
 /** Live's `routing_mode_list`, in index order (read off the rig). */
 export const ROAR_ROUTINGS = ['Single', 'Serial', 'Parallel', 'Multi Band', 'Mid Side', 'Feedback', 'Delay'] as const;
@@ -43,6 +51,11 @@ export function roarStageNames(routing: number | undefined): [string, string, st
 export const ROAR_SHAPERS = [
 	'Soft Sine', 'Digital Clip', 'Bit Crusher', 'Diode Clipper', 'Tube Preamp', 'Half Wave Rectifier',
 	'Full Wave Rectifier', 'Polynomial', 'Fractal', 'Tri Fold', 'Noise Injection', 'Shards'
+] as const;
+/** The shaper types as a tab names them, in `ROAR_SHAPERS`' order: the word that tells them apart. */
+export const ROAR_SHAPER_TABS = [
+	'Sine', 'Digital', 'Bit Crush', 'Diode', 'Tube', 'Half Wave',
+	'Full Wave', 'Poly', 'Fractal', 'Tri Fold', 'Noise', 'Shards'
 ] as const;
 /** `Flt N Type`, 0..8. */
 export const ROAR_FILTERS = ['LP', 'BP', 'HP', 'Notch', 'Peak', 'Morph', 'Comb', 'Resampling', 'Dispersion'] as const;

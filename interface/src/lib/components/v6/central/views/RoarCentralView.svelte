@@ -2,11 +2,13 @@
   /**
    * RoarCentralView — Roar's view (slot `roar`, ADR-515).
    *
-   * The band is one face (ADR-513): Input's tone, the routing, the first
-   * stage, the feedback and the compressor. Full screen (ADR-511) is the
-   * board: every stage, the feedback, the four modulation sources, as
-   * Live's expanded Roar shows them (`roar/RoarPages.svelte`). Drive and
-   * Dry/Wet are the chain cell's XY, so the face leaves them out.
+   * The band is one face (ADR-513): Input's Drive and Tone frequency, the
+   * first stage (its shaper and filter types as tabs, the filter a pad),
+   * the feedback as a pad, and Global's Comp, Output and Dry/Wet. Full
+   * screen (ADR-511) is the board: every stage, the routing, the feedback,
+   * the four modulation sources, as Live's expanded Roar shows them
+   * (`roar/RoarPages.svelte`). Tone and Stage 1's shaper Amount are the
+   * chain cell's XY, so the face leaves them out.
    *
    * Parameters bind by Live's name (`usePanelParams`); the routing mode is
    * the device property `routing_mode_index`. A ghost draws the face's

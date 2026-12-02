@@ -30,9 +30,9 @@
    * Roar's pages (ADR-515): the band's one face (`face`) and the full
    * screen's tiles, each laid on the face grid (ADR-510) and bound by
    * Live's parameter names through `usePanelParams`, read off the running
-   * Roar (`roarParams.ts`). The chain cell's XY moves Drive and Dry/Wet, so
-   * the face leaves them out (ADR-510); the board, where everything is,
-   * has them in Input and Global.
+   * Roar (`roarParams.ts`). The chain cell's XY moves the Input's Tone and
+   * Stage 1's shaper Amount, so the face leaves them out (ADR-510); the
+   * board, where everything is, has them in Input and the stage.
    *
    * The routing mode decides which stages run (Live 12 manual, 29.33.1):
    * a stage the mode does not use ghosts, Blend shows only where the mode
@@ -48,12 +48,14 @@
   import FaceSeam from '../../FaceSeam.svelte';
   import BoardTile from '../../BoardTile.svelte';
   import ChoicePicker from '../../ChoicePicker.svelte';
+  import ScrubTabs from '../../../device-panel/ScrubTabs.svelte';
   import PanelEyebrow from '../panel/PanelEyebrow.svelte';
   import type { PanelParams } from '../panel/usePanelParams.svelte';
   import type { DeviceColorScheme } from '$lib/config/devicePresets';
   import {
     ROAR_ROUTINGS,
     ROAR_SHAPERS,
+    ROAR_SHAPER_TABS,
     ROAR_FILTERS,
     ROAR_FB_MODES,
     ROAR_RATE_MODES,
@@ -167,42 +169,101 @@
   </div>
 {/snippet}
 
-<!-- The routing on the band: its pick, one touch row across the section,
-     over what the mode adds: Blend between two stages, across both
-     columns, or Multi Band's two crossovers, a column each. All the size
-     of the stage's knobs beside them, so a mode never resizes one. -->
-{#snippet routingTile()}
-  <div class="face-span-all band-rows">
-    <div class="span-2-cell">{@render routingPick()}</div>
-    {#if multiBand}
-      {@render knob('Low Mid X-Over', 'Low', 'm')}
-      {@render knob('Mid High X-Over', 'High', 'm')}
-    {:else}
-      <div class="span-2-cell tall">{@render knob('Blend', 'Blend', 'm', !blend)}</div>
-    {/if}
-  </div>
-{/snippet}
 
-<!-- One stage on the band, as Live lays it: the shaper's half on the
-     left, the filter's on the right. One touch row of each half's type
-     with its switch beside it (2026-11-08; the switches were a row of
-     their own at the foot, two slabs under the knobs), then the six knobs
-     under it, medium, a whole name each. The board's stage adds its
-     pictures (`stageBoard`). -->
+<!-- Stage 1 on the band (user, 2026-12-02): each half's type as a scrub
+     tab over its controls, every type at once instead of a list to open.
+     The shaper's twelve, four by three, over Bias and Level (its Amount is
+     the chain cell's Y); the filter's nine, three by three, over a pad of
+     Freq across and Res up; beside the pad its Pre switch (lit, the filter
+     runs ahead of the shaper) over Peak's gain or Morph's shape.
+     A pick turns its half on, as a touch on the pad turns the filter on;
+     a half that is off dims, and the board has its switch. -->
 {#snippet stage(n: number)}
   {@const type = step(`Flt ${n} Type`)}
   {@const extra = roarFilterExtra(type)}
+  {@const shaperType = `Shaper ${n} Type`}
+  {@const filterType = `Flt ${n} Type`}
   <div class="face-span-all stage-grid" data-roar-stage-grid={n}>
-    <div class="span-2-cell">{@render pick(`Shaper ${n} Type`, ROAR_SHAPERS, `${names[n - 1]} shaper`, 'Shaper')}</div>
-    {@render sw(`Shaper ${n} On`, 'Shaper')}
-    <div class="span-2-cell">{@render pick(`Flt ${n} Type`, ROAR_FILTERS, `${names[n - 1]} filter`, 'Filter')}</div>
-    {@render sw(`Flt ${n} On`, 'Filter')}
-    {@render knob(`Shaper ${n} Amt`, 'Amount', 'm')}
-    {@render knob(`Shaper ${n} Bias`, 'Bias', 'm')}
-    {@render knob(`Shaper ${n} Level`, 'Level', 'm')}
-    {@render knob(`Flt ${n} Freq`, 'Freq', 'm')}
-    {@render knob(`Flt ${n} Res`, 'Res', 'm', !roarFilterHasRes(type))}
-    {#if extra}{@render knob(`Flt ${n} ${extra}`, extra, 'm')}{:else}<div class="cell"></div>{/if}
+    <div class="tabs-cell" data-param={shaperType}>
+      <ScrubTabs
+        options={ROAR_SHAPER_TABS}
+        selected={params.has(shaperType) ? step(shaperType) : -1}
+        onSelect={(i) => params.write(shaperType, lo(shaperType) + i, `Shaper ${n} On`)}
+        cols={4}
+        rows={3}
+        ghost={!params.has(shaperType) || !isOn(`Shaper ${n} On`)}
+        label={(_, i) => ROAR_SHAPERS[i]}
+        groupLabel={`${names[n - 1]} shaper`}
+        name="roar-shaper"
+      >
+        {#snippet item(option)}{option}{/snippet}
+      </ScrubTabs>
+    </div>
+    <div class="tabs-cell" data-param={filterType}>
+      <ScrubTabs
+        options={ROAR_FILTERS}
+        selected={params.has(filterType) ? type : -1}
+        onSelect={(i) => params.write(filterType, lo(filterType) + i, `Flt ${n} On`)}
+        cols={3}
+        rows={3}
+        ghost={!params.has(filterType) || !isOn(`Flt ${n} On`)}
+        label={(option) => option}
+        groupLabel={`${names[n - 1]} filter`}
+        name="roar-filter"
+      />
+    </div>
+    <div class="pair-cell">
+      {@render knob(`Shaper ${n} Bias`, 'Bias', 'm')}
+      {@render knob(`Shaper ${n} Level`, 'Level', 'm')}
+    </div>
+    <div class="pad-cell" data-roar-filter-pad={n}>
+      {@render filterPad(n, type)}
+    </div>
+    <div class="stack">
+      {@render sw(`Flt ${n} Pre On`, 'Pre')}
+      {#if extra}<div class="grow">{@render knob(`Flt ${n} ${extra}`, extra, 'm')}</div>{/if}
+    </div>
+  </div>
+{/snippet}
+
+<!-- A stage's filter as a pad: Freq across, Res up, its response drawn
+     behind the dot. A touch turns the filter on. -->
+{#snippet filterPad(n: number, type: number)}
+  <DeviceXY
+    xValue={params.raw(`Flt ${n} Freq`) ?? 0.97}
+    yValue={params.raw(`Flt ${n} Res`) ?? 0.1}
+    showCurve
+    curveType={roarFilterCurve(type, params.raw(`Flt ${n} Morph`) ?? 0)}
+    curveFreqRange={ROAR_FILTER_FREQ_RANGE}
+    isGhost={!isOn(`Flt ${n} On`) || !params.has(`Flt ${n} Freq`)}
+    color={ink}
+    onInteraction={(x, y) => {
+      params.write(`Flt ${n} Freq`, x, `Flt ${n} On`);
+      if (roarFilterHasRes(type)) params.write(`Flt ${n} Res`, y, `Flt ${n} On`);
+    }}
+  />
+{/snippet}
+
+<!-- The feedback as a pad (user, 2026-12-02): its time across, in whatever
+     its mode sets (milliseconds, a division, a note), its amount up. -->
+{#snippet feedbackPad()}
+  {@const timeParam = roarFeedbackTimeParam(step('FB Time Mode'))}
+  <div class="pad-fill" data-roar-feedback-pad>
+    <DeviceXY
+      xValue={params.unit(timeParam) ?? 0.5}
+      yValue={params.raw('Feedback') ?? 0}
+      isGhost={!params.has('Feedback')}
+      color={ink}
+      rateLabel={params.display(timeParam)}
+      rateWhileDragging
+      onInteraction={(x, y) => {
+        const l = lo(timeParam);
+        const h = hi(timeParam);
+        const raw = l + x * (h - l);
+        params.write(timeParam, h - l > 1 && Number.isInteger(l) && Number.isInteger(h) ? Math.round(raw) : raw);
+        params.write('Feedback', y);
+      }}
+    />
   </div>
 {/snippet}
 
@@ -236,19 +297,7 @@
         {@render sw(`Flt ${n} Pre On`, 'Pre')}
       </div>
       <div class="picture" data-roar-filter-pad={n}>
-        <DeviceXY
-          xValue={params.raw(`Flt ${n} Freq`) ?? 0.97}
-          yValue={params.raw(`Flt ${n} Res`) ?? 0.1}
-          showCurve
-          curveType={roarFilterCurve(type, params.raw(`Flt ${n} Morph`) ?? 0)}
-          curveFreqRange={ROAR_FILTER_FREQ_RANGE}
-          isGhost={!fOn || !params.has(`Flt ${n} Freq`)}
-          color={ink}
-          onInteraction={(x, y) => {
-            params.write(`Flt ${n} Freq`, x, `Flt ${n} On`);
-            if (roarFilterHasRes(type)) params.write(`Flt ${n} Res`, y, `Flt ${n} On`);
-          }}
-        />
+        {@render filterPad(n, type)}
       </div>
       <div class="half-knobs">
         {@render knob(`Flt ${n} Freq`, 'Freq', 'm')}
@@ -279,30 +328,15 @@
 
 <div class="roar-page" data-roar-page={page}>
 {#if page === 'face'}
-  <!-- The band (ADR-513: one face): Input's tone, the routing, the first
-       stage, the feedback and the compressor. Twelve columns, on two rows
-       (ADR-544): one touch row along the top, a section's switch or pick
-       (Color, the routing, the stage's two types and their switches), and
-       its knobs under it on one line, every knob the one size (medium; the
-       columns hold it at about 65px with its whole name). Feedback and
-       Global have no touch row on the band, so each stacks its two knobs
-       over the whole height. Eleven columns until then, Input's two knobs
-       small over Color at the foot and Blend large: three sizes on one
-       face. On an iPad mini the twelve columns are about 57px, which cuts
-       "Amount" (eleven held it); the 12.9-inch's 73px hold every name. -->
-  <FaceGrid sections={[2, 2, 6, 1, 1]}>
-    <FaceSection span={2}>
+  <!-- The band (ADR-513: one face; user, 2026-12-02): Input's Drive and
+       Tone frequency, Stage 1, the feedback as a pad, and the output. The
+       chain cell's XY moves Tone and Stage 1's shaper Amount, so the face
+       leaves those two out; the routing is the board's. Every knob the
+       one size (medium). -->
+  <FaceGrid sections={[1, 6, 2, 1]}>
+    <FaceSection span={1}>
       {#snippet head()}<PanelEyebrow title="Input" color={ink.primary} />{/snippet}
-      <div class="face-span-all band-rows">
-        <div class="span-2-cell">{@render sw('Color On', 'Color')}</div>
-        {@render knob('Tone Amt', 'Tone', 'm')}
-        {@render knob('Tone Freq', 'Freq', 'm')}
-      </div>
-    </FaceSection>
-    <FaceSeam ink={ink.primary} />
-    <FaceSection span={2}>
-      {#snippet head()}<PanelEyebrow title="Routing" color={ink.primary} />{/snippet}
-      {@render routingTile()}
+      <div class="stack">{@render knob('Drive', 'Drive', 'm')}{@render knob('Tone Freq', 'Tone', 'm')}</div>
     </FaceSection>
     <FaceSeam ink={ink.primary} />
     <FaceSection span={6}>
@@ -310,17 +344,14 @@
       {@render stage(1)}
     </FaceSection>
     <FaceSeam ink={ink.primary} />
-    <FaceSection span={1}>
+    <FaceSection span={2}>
       {#snippet head()}<PanelEyebrow title="Feedback" color={ink.primary} />{/snippet}
-      <div class="stack">
-        {@render knob('Feedback', 'Amount', 'm')}
-        {@render knob(roarFeedbackTimeParam(step('FB Time Mode')), step('FB Time Mode') === 4 ? 'Note' : 'Time', 'm')}
-      </div>
+      {@render feedbackPad()}
     </FaceSection>
     <FaceSeam ink={ink.primary} />
     <FaceSection span={1}>
       {#snippet head()}<PanelEyebrow title="Global" color={ink.primary} />{/snippet}
-      <div class="stack">{@render knob('Comp Amt', 'Comp', 'm')}{@render knob('Output', 'Output', 'm')}</div>
+      <div class="stack">{@render knob('Comp Amt', 'Comp', 'm')}{@render knob('Output', 'Output', 'm')}{@render knob('Dry/Wet', 'Dry/Wet', 'm')}</div>
     </FaceSection>
   </FaceGrid>
 {:else if page === 'input'}
@@ -458,38 +489,50 @@
     height: var(--height-touch);
     font-size: 0.8125rem;
   }
-  /* A stage on the band: the types with their switches, then the knobs,
-     two rows on the section's columns. */
+  /* Stage 1 on the band: the two type tabs, three rows of options each,
+     over the shaper's knobs and the filter's pad, on the section's columns. */
   .stage-grid {
     display: grid;
     grid-template-columns: subgrid;
-    grid-template-rows: var(--height-touch) minmax(0, 1fr);
-    row-gap: var(--spacing-sm);
+    grid-template-rows: minmax(0, 6rem) minmax(0, 1fr);
+    row-gap: var(--central-gap);
     min-height: 0;
   }
-  /* Input and the routing on the band, on the stage's two rows: a touch
-     row (Color, the routing's pick) over the knobs. */
-  .band-rows {
-    display: grid;
-    grid-template-columns: subgrid;
-    grid-template-rows: var(--height-touch) minmax(0, 1fr);
-    row-gap: var(--spacing-sm);
-    min-height: 0;
-  }
-  .band-rows > :global(*) {
+  .tabs-cell {
+    grid-column: span 3;
+    display: flex;
     min-width: 0;
     min-height: 0;
   }
-  /* Blend, alone across the routing's two columns: one column's worth of
-     cell in their middle, so it draws the size the knobs on single
-     columns beside it do. */
-  .span-2-cell.tall {
-    align-items: stretch;
-    justify-content: center;
+  .tabs-cell > :global(*) {
+    flex: 1 1 0;
+    min-width: 0;
   }
-  .span-2-cell.tall > :global(*) {
-    flex: 0 0 calc((100% - var(--face-gutter)) / 2);
+  /* Bias and Level across the shaper's three columns, a half each. */
+  .pair-cell {
+    grid-column: span 3;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    min-height: 0;
+  }
+  .pad-cell {
+    grid-column: span 2;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+  }
+  .pad-cell > :global(*),
+  .pad-fill > :global(*) {
+    flex: 1 1 0;
+    min-width: 0;
     height: 100%;
+  }
+  .pad-fill {
+    grid-column: 1 / -1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
   }
   .stage-grid > :global(*) {
     min-width: 0;

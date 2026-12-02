@@ -5,6 +5,7 @@ import {
 	ROAR_SHAPERS,
 	ROAR_FILTERS,
 	roarDriveFromGain,
+	roarToneFromPreset,
 	roarFeedbackTimeParam,
 	roarFilterExtra,
 	roarFilterHasRes,
@@ -37,13 +38,19 @@ describe('Roar, as Live reports it', () => {
 		expect(roarDriveFromGain(0)).toBe(0);
 	});
 
-	it("a Roar preset's tile starts at its Drive and Dry/Wet", () => {
-		// Bass Smasher's saved values (Core Library, 2026-11-07).
-		const got = presetControl({ className: 'Roar', params: { Input_InputGain: 3.26802778, Output_DryWet: 0.8828125 } }, 'Bass Smasher');
+	it("a Roar preset's tile starts at its Tone and Stage 1 shaper Amount", () => {
+		// Bass Smasher's saved values (Core Library, read 2026-12-02).
+		const got = presetControl({ className: 'Roar', params: { Input_ToneAmount: -0.4603174329, Stage1_Shaper_Amount: 0.4682539701 } }, 'Bass Smasher');
 		expect(got?.control.kind).toBe('xy');
-		expect(got!.values[ROAR.drive]).toBeCloseTo((20 * Math.log10(3.26802778) + 24) / 48, 6);
-		expect(got!.values[ROAR.dryWet]).toBe(0.8828125);
-		expect(presetControl({ className: 'Roar', params: { Output_DryWet: 1 } }, 'Roar')).toBeNull();
+		expect(got!.values[ROAR.tone]).toBeCloseTo((1 - 0.4603174329) / 2, 6);
+		expect(got!.values[ROAR.shaper1Amt]).toBe(0.4682539701);
+		expect(presetControl({ className: 'Roar', params: { Input_ToneAmount: 0 } }, 'Roar')).toBeNull();
+	});
+
+	it('Tone reads a preset\'s -1..1 onto the rail, its zero in the middle', () => {
+		expect(roarToneFromPreset(0)).toBe(0.5);
+		expect(roarToneFromPreset(-1)).toBe(0);
+		expect(roarToneFromPreset(1)).toBe(1);
 	});
 });
 

@@ -51,7 +51,7 @@ import {
 import { GLITCH_LOOP_PARAMS } from './glitchLoopParams';
 import { OCTAVE_MIX_MAX, OCTAVE_MIX_PARAM } from './octaveParams';
 import { MB_BELOW_RATIO_MID, ratioFromSlider, sliderFromRatio } from './multibandParams';
-import { ROAR, roarDriveFromGain } from './roarParams';
+import { ROAR, roarToneFromPreset } from './roarParams';
 import type { CurveType } from './FilterCurve.svelte';
 import {
 	CHORUS_RATE_HZ,
@@ -477,25 +477,27 @@ export const DEVICE_CONTROLS: Readonly<Partial<Record<string, DeviceControl>>> =
 		},
 		fromPreset: (s) => all({ 1: clamp01((s.params.PreDrive + 36) / 72), 10: clamp01((s.params.PostDrive + 36) / 36), 11: s.params.DryWet })
 	},
-	// Measured: Roar (2026-11-07). Drive across (1, 0..1 = -24..+24 dB,
-	// linear in dB), Dry/Wet up (87, 0..1). A preset saves Drive as
-	// `Input_InputGain`, a linear factor (Basic Mid Side 1.41254 = +3 dB →
-	// 0.5625), and Dry/Wet as `Output_DryWet`, as is.
+	// Measured: Roar (2026-11-07). The Input's Tone across (2, 0..1, its zero
+	// in the middle), Stage 1's shaper Amount up (11, 0..1), which turns the
+	// shaper on (9) when it is off (user, 2026-12-02; Drive and Dry/Wet are
+	// knobs on the view now). A preset saves Tone as `Input_ToneAmount`,
+	// -1..1, and the Amount as `Stage1_Shaper_Amount`, as is (Core Library).
 	roar: {
 		control: {
 			kind: 'xy',
 			title: 'Roar',
 			picture: 'shaper',
-			read: (g) => ({ x: g(ROAR.drive) ?? 0.5, y: g(ROAR.dryWet) ?? 1 }),
-			write: (x, y) => [
-				[ROAR.drive, x],
-				[ROAR.dryWet, y]
+			read: (g) => ({ x: g(ROAR.tone) ?? 0.5, y: g(ROAR.shaper1Amt) ?? 0 }),
+			write: (x, y, g) => [
+				...((g(ROAR.shaper1On) ?? 1) < 0.5 ? ([[ROAR.shaper1On, 1]] as const) : []),
+				[ROAR.tone, x],
+				[ROAR.shaper1Amt, y]
 			]
 		},
 		fromPreset: (s) =>
-			s.params.Input_InputGain === undefined || s.params.Output_DryWet === undefined
+			s.params.Input_ToneAmount === undefined || s.params.Stage1_Shaper_Amount === undefined
 				? null
-				: { [ROAR.drive]: roarDriveFromGain(s.params.Input_InputGain), [ROAR.dryWet]: s.params.Output_DryWet }
+				: { [ROAR.tone]: roarToneFromPreset(s.params.Input_ToneAmount), [ROAR.shaper1Amt]: s.params.Stage1_Shaper_Amount }
 	},
 	// Measured: Pedal (2026-10-26). Gain is Drive (2), 0..1 as saved; 9 is
 	// Dry/Wet 0..1. One axis moves both, Drive and Mix together, as the

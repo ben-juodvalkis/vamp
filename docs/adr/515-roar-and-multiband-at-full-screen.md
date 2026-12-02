@@ -1,7 +1,8 @@
 # ADR-515: Roar, and Roar and Multiband Dynamics at full screen
 
 ## Status
-**Accepted** (2026-11-07). Builds on ADR-511 (the full-screen icon),
+**Accepted** (2026-11-07); its band and chain cell amended by
+[ADR-559](559-roar-band-tabs-and-tone-cell.md). Builds on ADR-511 (the full-screen icon),
 ADR-512/513 (an instrument's board) and ADR-514 (pictures as Live draws
 them). Its caption clause ("a knob's caption stands beside it ... or at
 most 5.5rem tall") is superseded by ADR-516: beside only in a cell at
