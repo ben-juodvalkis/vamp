@@ -1283,13 +1283,14 @@
   /* Off reads as off at a glance (Ben, 2026-12-01): the whole cell drops to
      grey — face, control, picture and the bar's own marks — and the face
      fades. On the children, not the cell, so the cell's frame keeps the
-     blue hand and the drop bars keep their ink, and an appointed cell's
-     bar keeps the track's band. No transition: switching
+     blue hand and the drop bars keep their ink. The bar goes grey even on
+     the cell whose view is open: its band is the track's colour, and off
+     wins over selected (Ben, the same day). No transition: switching
      back on brings the colour back at once. */
   .chain-cell.off > .cell-control,
   .chain-cell.off > .cell-face,
   .chain-cell.off > .mark,
-  .chain-cell.off:not(.appointed) > :global(.cell-size) {
+  .chain-cell.off > :global(.cell-size) {
     filter: grayscale(1);
   }
   /* Lighter than a ghost's fade: the grey already says off, and the face

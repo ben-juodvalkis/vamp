@@ -299,4 +299,19 @@ describe('a device switched off', () => {
 		await tick();
 		expect(cell().classList.contains('off')).toBe(false);
 	});
+
+	it('stays off while it is the selected cell, so its bar greys too', async () => {
+		const sat = device(0, 'Saturator', 'Saturator');
+		replaceTree(3, [track([sat], false)]);
+		selectedTrackStore.handleTrackSelected(0);
+		fxGrid.resetForTrackChange();
+		fxChainStore.observeAppointed(sat.devicePath);
+		const { container } = render(ChainOverview, { props: {} });
+		await tick();
+		selectedTrackStore.setParamValue(`${sat.devicePath}/params/0`, 0);
+		await tick();
+		const cell = container.querySelector<HTMLElement>(`[data-device-path="${sat.devicePath}"]`)!;
+		expect(cell.classList.contains('appointed')).toBe(true);
+		expect(cell.classList.contains('off')).toBe(true);
+	});
 });
