@@ -59,7 +59,7 @@ const sendMock = send as unknown as ReturnType<typeof vi.fn>;
 // palette for audio, `vendors.devices` / `vendors.brands` for instruments,
 // ADR-545). Keeping them inline makes test failures self-explanatory
 // if the palette changes.
-const COLOR_DRUM_RACK = 0xf97096;
+const COLOR_DRUM_RACK = 0xfa7a45;
 const COLOR_DRIFT = 0x3be59d;
 const COLOR_COLLISION = 0x06bfa0;
 const COLOR_MELD = 0xad8dfd;
