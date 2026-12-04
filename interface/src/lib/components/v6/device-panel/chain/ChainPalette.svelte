@@ -3,7 +3,7 @@
    * The chain's palette bar (ADR-523, ADR-547..549): a fixed set of effect
    * chips in family blocks above the chain, the same on every track of a
    * kind, closed by the chevron. Lives in `ChainOverview`'s grid: the bar
-   * on its first row (or two at rest, `restRows`), and, while latched open,
+   * on its first row, and, while latched open,
    * `.palette-catch` over the chain so a touch there only closes it.
    */
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -12,7 +12,7 @@
   import { addEffectToChain, type ChainEffect } from '$lib/services/chainEffects.svelte';
   import { drag as dragGesture } from '$lib/actions/drag';
   import { press } from '$lib/actions/press';
-  import { fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail, type PaletteKind } from '$lib/services/effectPalette';
+  import { chipFamily, fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail, type PaletteKind } from '$lib/services/effectPalette';
   import { shouldRestoreOnRelease } from '../../tracks/TrackStrip/utils/momentaryPress';
   import { swallowNextClick } from '$lib/utils/swallowNextClick';
   import { DEVICE_FAMILY_INKS, type DeviceFamily } from '$lib/config/devicePresets';
@@ -20,13 +20,11 @@
   interface Props {
     /** Which effects: by the kind of track (or a pad's chain). */
     kind: PaletteKind;
-    /** Rows of chips at rest: two while the chain is one row, one once it wraps. */
-    restRows: number;
     /** Out: the bar is open over the chain, latched or held. */
     barOpen?: boolean;
   }
 
-  let { kind, restRows, barOpen = $bindable(false) }: Props = $props();
+  let { kind, barOpen = $bindable(false) }: Props = $props();
 
   /*
    * The palette bar (the user, 2026-11-11; `services/effectPalette`): ghost
@@ -122,10 +120,8 @@
   $effect.pre(() => {
     barOpen = isOpen;
   });
-  /* At rest the bar shows two rows of chips while the chain fits one row,
-   * and one once the chain wraps to two (Ben, 2026-11-20). The phone keeps
-   * its one fixed row (CSS hides the second there). */
-  const shownRows = $derived(isOpen ? PALETTE_ROWS : restRows);
+  /* At rest the bar shows its first row of chips alone (Ben, 2026-12-02). */
+  const shownRows = $derived(isOpen ? PALETTE_ROWS : 1);
   const chipById = $derived.by(() => {
     const map = new Map<string, ChainEffect>();
     for (const { block, start } of placed.blocks) {
@@ -162,19 +158,21 @@
       return { block, start };
     });
     const template = `repeat(${col}, minmax(0, 1fr))`;
-    const tailChips = paletteTail().map((chip, i) => ({ ...chip, row: i + 2 }));
+    // Utility shares row 1 with the chevron; the rest go under them.
+    const tailChips = paletteTail().map((chip, i) => ({ ...chip, row: i + 1 }));
     return { blocks: out, template, tail: col, tailChips };
   });
   /** A chip's ink: its device's family colour, as the cell it would become wears it. */
-  /* A chip's faint wash is its palette block's family colour (ADR-547):
-     the raw table, since a preset's scheme answers with the track's ink. */
+  /* A chip's colour is its own family's (ADR-547), not its column's,
+     since a column can mix them: the raw table, since a preset's scheme
+     answers with the track's ink. */
   const BLOCK_FAMILY: Record<string, DeviceFamily> = {
     midi: 'pitchSeq', guitar: 'guitar', tone: 'filter', dynamics: 'dynamics',
     distortion: 'distortion', modulation: 'modulation', glitch: 'glitch', time: 'timeSpace',
     utility: 'utility'
   };
-  function chipInk(blockFamily: string): string | undefined {
-    const family = BLOCK_FAMILY[blockFamily];
+  function chipInk(fx: ChainEffect, column: string): string | undefined {
+    const family = BLOCK_FAMILY[chipFamily(fx) ?? column];
     return family ? DEVICE_FAMILY_INKS[family].primary : undefined;
   }
 </script>
@@ -185,7 +183,6 @@
 <div
   class="palette"
   class:open={isOpen}
-  class:rest-two={restRows === 2}
   bind:this={paletteEl}
   bind:clientWidth={paletteWidth}
   style:grid-template-columns={placed.template}
@@ -243,19 +240,24 @@
     {#each block.rows.slice(0, shownRows) as row, r (r)}
       {#each Array.from({ length: block.cols }, (_, i) => row[i] ?? null) as fx, i (i)}
         <div class="palette-slot" class:rest-extra={!isOpen && r > 0} class:blank={!fx} class:family-head={r === 0} style:grid-column={start + i} style:grid-row={r + 1} data-family={block.family} data-chip-id={fx ? `${r + 1}:${start + i}` : undefined}>
-          {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(block.family)} passive hot={hotChip === `${r + 1}:${start + i}`} />{/if}
+          {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(fx, block.family)} passive hot={hotChip === `${r + 1}:${start + i}`} />{/if}
         </div>
       {/each}
     {/each}
   {/each}
-  {#if shownRows > 1}
-    {#each placed.tailChips.filter((c) => c.row <= shownRows) as { family, fx, row } (row)}
-      <div class="palette-slot" class:rest-extra={!isOpen} class:blank={!fx} style:grid-column={placed.tail} style:grid-row={row} data-family={family} data-chip-id={fx ? `${row}:${placed.tail}` : undefined}>
-        {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(family)} passive hot={hotChip === `${row}:${placed.tail}`} />{/if}
+  {#each placed.tailChips.filter((c) => c.row > 1 && c.row <= shownRows) as { family, fx, row } (row)}
+    <div class="palette-slot" class:rest-extra={!isOpen} class:blank={!fx} style:grid-column={placed.tail} style:grid-row={row} data-family={family} data-chip-id={fx ? `${row}:${placed.tail}` : undefined}>
+      {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(fx, family)} passive hot={hotChip === `${row}:${placed.tail}`} />{/if}
+    </div>
+  {/each}
+  <!-- The last column's first row: Utility, a little narrower, and the
+       chevron beside it (Ben, 2026-12-02). -->
+  <div class="palette-slot tail-head" style:grid-column={placed.tail} style:grid-row="1">
+    {#each placed.tailChips.filter((c) => c.row === 1) as { family, fx } (family)}
+      <div class="palette-slot family-head" class:blank={!fx} data-family={family} data-chip-id={fx ? `1:${placed.tail}` : undefined}>
+        {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(fx, family)} passive hot={hotChip === `1:${placed.tail}`} />{/if}
       </div>
     {/each}
-  {/if}
-  <div class="palette-slot" style:grid-column={placed.tail} style:grid-row="1">
     <button
       type="button"
       class="chain-add palette-add"
@@ -279,19 +281,6 @@
 {/if}
 
 <style>
-  /* Two rows of chips at rest: the bar takes two sixths (the chain the
-     other four), and an open bar still covers four, over the chain's first
-     two rows. */
-  .palette.rest-two {
-    grid-row: 1 / span 2;
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
-
-  :global([data-phone-layout]) .palette.rest-two {
-    grid-row: 1;
-    grid-template-rows: minmax(0, 1fr);
-  }
-
   :global([data-phone-layout]) .palette-slot.rest-extra {
     display: none;
   }
@@ -345,6 +334,7 @@
      the bar is open (on has no hue, ADR-544). */
   .palette-add .chain-add-plus :global(svg) {
     height: min(70%, 32px);
+    max-width: 80%;
   }
   .palette-add.open {
     border-style: solid;
@@ -392,8 +382,12 @@
   .palette .chain-add {
     border-radius: 0;
   }
-  /* Four rows and the three gaps they replace, so the bar ends on the
-     section's fourth sixth. */
+  /* Utility and the chevron share the last column: the chevron about a
+     third of it. */
+  .palette-slot.tail-head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.5fr);
+  }
+  /* Four rows and the three gaps they replace: the whole section. */
   /* Open, the bar lies OVER the chain (ADR-549): the chain keeps its five
      sixths and never moves, held or latched. The bar is opaque and casts
      a shadow on the chain's cells under it. */
@@ -418,7 +412,7 @@
      bar and presses nothing under it. */
   .palette-catch {
     grid-column: 1;
-    grid-row: 2 / span 5;
+    grid-row: 2 / span 3;
     position: relative;
     z-index: 2;
   }

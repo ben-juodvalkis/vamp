@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { afterEach, beforeEach } from 'vitest';
-import { fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail } from '$lib/services/effectPalette';
+import { chipFamily, fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail } from '$lib/services/effectPalette';
 import { _setEffectsFolderForTests } from '$lib/services/effectSources.svelte';
 
 const names = (row: ({ name: string } | null)[]) => row.map((e) => e?.name ?? null);
@@ -8,11 +8,11 @@ const names = (row: ({ name: string } | null)[]) => row.map((e) => e?.name ?? nu
 describe('effectPalette', () => {
 	it('is one layout on every MIDI track', () => {
 		expect(paletteBlocks('kit')).toEqual(paletteBlocks('instrument'));
-		expect(paletteBlocks('kit').map((b) => b.family)).toEqual(['midi', 'tone', 'dynamics', 'distortion', 'guitar', 'modulation', 'glitch', 'time']);
+		expect(paletteBlocks('kit').map((b) => b.family)).toEqual(['midi', 'tone', 'dynamics', 'distortion', 'guitar', 'modulation', 'echo', 'reverb']);
 	});
 
 	it('drops only the MIDI block on an audio track, the rest in the same order', () => {
-		expect(paletteBlocks('audio').map((b) => b.family)).toEqual(['tone', 'dynamics', 'distortion', 'guitar', 'modulation', 'glitch', 'time']);
+		expect(paletteBlocks('audio').map((b) => b.family)).toEqual(['tone', 'dynamics', 'distortion', 'guitar', 'modulation', 'echo', 'reverb']);
 		expect(paletteBlocks('audio')).toEqual(paletteBlocks('kit').slice(1));
 	});
 
@@ -21,9 +21,9 @@ describe('effectPalette', () => {
 		const midi = paletteBlocks('kit')[0];
 		expect(midi.rows.map(names)).toEqual([['Random'], ['Arpeggiator'], [null], ['Chord']]);
 		expect(midi.rows[0][0]).toMatchObject({ kind: 'midi-effect', preset: 'random', fullPath: 'default:random' });
-		const time = paletteBlocks('kit').find((b) => b.family === 'time')!;
-		// Comb is a file in the effects folder, absent here.
-		expect(time.rows.map(names)).toEqual([['Echo'], ['Reverb'], [null], ['Grain Delay']]);
+		const echo = paletteBlocks('kit').find((b) => b.family === 'echo')!;
+		// Comb and Pitch Hack are files in the effects folder, absent here.
+		expect(echo.rows.map((r) => r[0] && paletteLabel(r[0]))).toEqual(['Echo', null, 'Stutter', null]);
 	});
 
 	it('is eight columns, four rows deep, the closed bar its first row', () => {
@@ -70,14 +70,22 @@ describe('effectPalette', () => {
 		expect(paletteLabel(shifter.fx!)).toBe('Shifter');
 	});
 
-	it('puts Utility, Shifter and Limiter under the chevron, Blur with modulation, Pedal with the guitar', () => {
-		expect(paletteTail().map((t) => t.family)).toEqual(['utility', 'distortion', 'dynamics']);
-		expect(paletteTail().map((t) => paletteLabel(t.fx!))).toEqual(['Utility', 'Shifter', 'Limiter']);
+	it('puts Utility and Shifter in the chevron\'s column, Limiter with Glue, Blur with modulation, Pedal with the guitar', () => {
+		expect(paletteTail().map((t) => t.family)).toEqual(['utility', 'distortion']);
+		expect(paletteTail().map((t) => paletteLabel(t.fx!))).toEqual(['Utility', 'Shifter']);
+		const dyn = paletteBlocks('kit').find((b) => b.family === 'dynamics')!;
+		expect(dyn.rows.map((r) => r[0] && paletteLabel(r[0]))).toEqual(['Glue', 'Multi\u00adband', 'Gate', 'Limiter']);
 		const mod = paletteBlocks('kit').find((b) => b.family === 'modulation')!;
 		// Blur is a file in the effects folder, absent here: its slot stays.
-		expect(mod.rows.map((r) => r[0] && paletteLabel(r[0]))).toEqual(['Trem', 'Chorus', null, 'Phaser']);
+		expect(mod.rows.map((r) => r[0] && paletteLabel(r[0]))).toEqual(['Trem', 'Chorus', 'Phaser', null]);
 		const guitar = paletteBlocks('kit').find((b) => b.family === 'guitar')!;
 		expect(paletteLabel(guitar.rows[2][0]!)).toBe('Pedal');
 		expect(paletteLabel({ name: 'Saturator', preset: 'saturator' })).toBe('Saturator');
+	});
+
+	it('colours a chip by its own family, not its column\'s', () => {
+		const echo = paletteBlocks('kit').find((b) => b.family === 'echo')!;
+		expect(echo.rows.map((r) => r[0] && chipFamily(r[0]))).toEqual(['time', null, 'glitch', null]);
+		expect(chipFamily({ name: 'MidiWheels' })).toBe('midi');
 	});
 });

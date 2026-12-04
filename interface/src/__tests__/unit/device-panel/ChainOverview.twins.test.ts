@@ -264,10 +264,10 @@ describe("the palette bar's rows at rest", () => {
 		return { twoRowChain: wrap.classList.contains('two-rows'), secondRow };
 	}
 
-	it('shows two rows of chips while the chain is one row', async () => {
+	it('shows one row of chips while the chain is one row', async () => {
 		const { twoRowChain, secondRow } = await renderWith(1);
 		expect(twoRowChain).toBe(false);
-		expect(secondRow).toBeGreaterThan(0);
+		expect(secondRow).toBe(0);
 	});
 
 	it('shows one row of chips once the chain wraps to two', async () => {
