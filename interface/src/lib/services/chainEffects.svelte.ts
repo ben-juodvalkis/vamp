@@ -24,6 +24,7 @@ import { v3ErrorBannerStore } from '$lib/stores/v6/v3ErrorBannerStore.svelte';
 import { DEVICE_PRESETS } from '$lib/config/devicePresets';
 import { effectSource } from '$lib/services/effectSources.svelte';
 import { MIDI_EFFECT_KINDS, type ItemKind } from '$lib/utils/placeKinds';
+import { setTrackName } from '$lib/services/trackCommands';
 import { logger } from '$lib/utils/logger';
 
 export interface ChainEffect {
@@ -87,12 +88,34 @@ export async function addEffectToChain(effect: ChainEffect): Promise<void> {
 			if (!trackHoldScope.active) fxChainStore.observeAppointed(landingEffects.ghostPath(target || trackPath, landing));
 		}
 		await addPresetToChain(trackPath, target, file, source, rel);
+		renameForAmp(effect.preset, trackPath, target);
 	} catch (err) {
 		if (landing) landingEffects.cancel(landing);
 		cancelView();
 		logger.error('Effect load failed', { component: 'chainEffects', err });
 		reportFailure(effect.name, err);
 	}
+}
+
+/** The track name a Guitar or Bass chip gives an audio track. */
+const AMP_TRACK_NAMES: Record<string, string> = { guitar: 'Guitar', bass: 'Bass' };
+
+/**
+ * A Guitar or Bass chip names its track for the instrument (the palette
+ * tiles did, before the chain's chips replaced them): an audio track only,
+ * so a MIDI track keeps its name, and never for a pad's chain.
+ */
+function renameForAmp(preset: string | undefined, trackPath: string, target: string): void {
+	const name = preset ? AMP_TRACK_NAMES[preset] : undefined;
+	if (!name || target) return;
+	if (!isAudioTrack(trackPath)) return;
+	setTrackName(trackPath, name);
+}
+
+function isAudioTrack(trackPath: string): boolean {
+	if (trackPath === selectedTrackStore.selectedTrackPath) return selectedTrackStore.trackType === 'audio';
+	const track = v3Store.tracks.get(trackPath);
+	return !!track && !track.isFoldable && !track.hasMidiInput && !!track.hasAudioInput;
 }
 
 function reportFailure(what: string, err: unknown): void {

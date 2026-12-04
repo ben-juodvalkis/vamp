@@ -77,4 +77,22 @@ describe('adding an effect to the chain', () => {
 		expect(landingEffects.all().map((l) => l.before)).toEqual([0, 1]);
 		landingEffects.clear();
 	});
+
+	it('names an audio track for a Guitar or Bass chip', async () => {
+		track.type = 'audio';
+		await addEffectToChain({ name: 'Guitar', fullPath: 'default:guitar', source: '', rel: '', kind: 'audio-effect', preset: 'guitar' });
+		expect(send).toHaveBeenCalledWith(expect.stringContaining('track/name'), ['tracks/0', 'Guitar']);
+		send.mockClear();
+		await addEffectToChain({ name: 'Bass Amp', fullPath: 'default:bass', source: '', rel: '', kind: 'audio-effect', preset: 'bass' });
+		expect(send).toHaveBeenCalledWith(expect.stringContaining('track/name'), ['tracks/0', 'Bass']);
+		landingEffects.clear();
+	});
+
+	it('leaves a MIDI track\'s name, and names nothing for another effect', async () => {
+		await addEffectToChain({ name: 'Guitar', fullPath: 'default:guitar', source: '', rel: '', kind: 'audio-effect', preset: 'guitar' });
+		track.type = 'audio';
+		await addEffectToChain({ name: 'Reverb', fullPath: 'default:reverb', source: 'native:Hybrid', rel: 'Reverb', kind: 'audio-effect', preset: 'reverb' });
+		expect(send).not.toHaveBeenCalledWith(expect.stringContaining('track/name'), expect.anything());
+		landingEffects.clear();
+	});
 });
