@@ -841,6 +841,14 @@ export const TOURS = {
 				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },
 				steps: [selectTrack(0), { wait: 400 }, { drag: '.clip-editor .note >> nth=0', by: [0, 120], keep: true }]
 			},
+			// Even and Level down the roll's right edge (ADR-561): Even
+			// pulled most of the way up, mid-gesture, the clip's velocities
+			// drawn toward their average.
+			{
+				name: 'clip-notes-velocity-even',
+				description: 'Note editor, the Even slider pulled up mid-gesture: every velocity drawn toward the average',
+				steps: [{ click: '[data-central-expand]' }, { wait: 400 }, { drag: '[data-velocity-slider="even"]', by: [0, -150], keep: true }]
+			},
 			{
 				name: 'clip-notes-unfolded',
 				description: 'Note editor, Fold off',

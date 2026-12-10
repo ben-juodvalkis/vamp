@@ -71,6 +71,7 @@
 	import LoopBraces from './clipEditor/LoopBraces.svelte';
 	import Waveform from './clipEditor/Waveform.svelte';
 	import EditToolbar from './clipEditor/EditToolbar.svelte';
+	import VelocitySliders from './clipEditor/VelocitySliders.svelte';
 	import { portal } from '$lib/actions/portal';
 
 	interface Props {
@@ -86,6 +87,7 @@
 	const PITCH_AXIS_W = 44; // piano-key gutter width (px): a note's name at 11px, a finger wide
 	const DRUM_PITCH_AXIS_W = 96; // wide enough for a pad's name
 	const TIME_AXIS_H = 22; // bar/beat ruler height (px)
+	const VELOCITY_COL_W = 112; // Even + Level down the roll's right edge (ADR-561)
 	// A note dragged up or down this far sweeps the whole velocity range.
 	const VELOCITY_DRAG_PX = 240;
 
@@ -199,6 +201,10 @@
 	}
 	let soloSet = $derived(new Set(soloPitches));
 	let shownNotes = $derived(soloPitches.length > 0 ? notes.filter((n) => soloSet.has(n.pitch)) : notes);
+	// What the velocity sliders act on, said under them.
+	let velocityScope = $derived(
+		soloPitches.length === 0 ? 'All notes' : soloPitches.map((p) => padLabels.get(p) ?? pitchName(p)).join(' · ')
+	);
 
 	let viewPitchWindow = $derived.by((): PitchWindow => {
 		if (isMidi && soloPitches.length > 0) return { ...pitchWindow, lanes: soloPitches };
@@ -815,6 +821,7 @@
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 		<div
 			class="canvas-wrap"
+			style:right={isMidi ? `${VELOCITY_COL_W}px` : undefined}
 			bind:this={containerRef}
 			role="application"
 			aria-label="Clip editor"
@@ -983,6 +990,12 @@
 
 		</div>
 
+		{#if isMidi}
+			<div class="velocity-host" style="top: {TIME_AXIS_H}px; width: {VELOCITY_COL_W - 8}px;">
+				<VelocitySliders notes={shownNotes} {clipPath} scopeLabel={velocityScope} />
+			</div>
+		{/if}
+
 		{#if isMidi && toolbarTarget}
 			<div class="toolbar-host" use:portal={toolbarTarget}>
 				<EditToolbar
@@ -1003,6 +1016,13 @@
 		position: relative;
 		overflow: hidden;
 		background: var(--surface-well);
+	}
+
+	/* Even and Level down the roll's right edge, level with its lanes. */
+	.velocity-host {
+		position: absolute;
+		right: 0;
+		bottom: 0;
 	}
 
 	/* Nothing of its own: the toolbar fills the strip's slot. */
