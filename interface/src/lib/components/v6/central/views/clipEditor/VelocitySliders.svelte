@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * The note editor's velocity column (ADR-561): two spring-loaded boxes
-	 * down the roll's right edge, each a drag from wherever the finger
+	 * down the roll's right edge, Even over Level, each a drag from wherever the finger
 	 * lands, back to the middle when it lifts.
 	 *  - Even: up draws every velocity toward their average (the top of a
 	 *    full sweep is every note at it), down pushes them apart.
@@ -160,7 +160,8 @@
 	.vel-boxes {
 		flex: 1 1 0;
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		/* Even over Level, each the column's whole width. */
+		grid-template-rows: repeat(2, minmax(0, 1fr));
 		gap: var(--spacing-xs);
 		min-height: 0;
 	}
