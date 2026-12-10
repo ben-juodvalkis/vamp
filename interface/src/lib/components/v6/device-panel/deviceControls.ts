@@ -149,6 +149,18 @@ const macroSlider = (title: string, macro = 1, icon?: ControlGlyphName): SliderC
 	read: (g) => clamp01((g(macro) ?? 0) / 127),
 	write: (t) => [[macro, clamp01(t) * 127]]
 });
+/**
+ * The amp racks' tone stacks, rack macros 0..127 resting at Live's 63.5
+ * (device_dump on the rig's set, 2026-12-10: Bass Amp's 2 toneBass,
+ * 3 toneMid, 4 toneTreble; the Guitar's 6 Bass, 7 Mid, 8 Treble). The racks
+ * in that set carry them; the `.adg` files on the effects shelf were saved
+ * before them and do not.
+ */
+export const AMP_TONE = {
+	bass: { bass: 2, mid: 3, treble: 4 },
+	guitar: { bass: 6, mid: 7, treble: 8 }
+} as const;
+export const AMP_TONE_REST = 63.5;
 /** A rack preset's macro: `MacroControls.<n>` is `parameters[n + 1]`, value for value (measured on the Guitar rack). */
 const macroFromPreset = (s: SavedPreset) => (s.params['MacroControls.0'] === undefined ? null : { 1: s.params['MacroControls.0'] });
 

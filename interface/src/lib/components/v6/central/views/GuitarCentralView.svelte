@@ -21,6 +21,10 @@
    * section) and took the view's own ink off: the amounts are the selected
    * track's, as the slot's scheme hands it over.
    *
+   * Since 2026-12-10 a fourth section, Tone: the rack's Bass, Mid and
+   * Treble (macros 6, 7, 8 on the rig's set, `AMP_TONE.guitar`; the Amp
+   * Switch that was macro 6 is gone) as three knobs centred on 63.5.
+   *
    * NO {#if device} gate - always renders, handles its own state.
    */
 
@@ -31,6 +35,8 @@
   import FaceSection from '../FaceSection.svelte';
   import FaceSeam from '../FaceSeam.svelte';
   import PanelEyebrow from './panel/PanelEyebrow.svelte';
+  import ParamColumn from './fx/ParamColumn.svelte';
+  import { AMP_TONE, AMP_TONE_REST } from '$lib/components/v6/device-panel/deviceControls';
 
   const guitar = useFxGridSlot('guitar');
 
@@ -41,10 +47,17 @@
   const MACRO_MAX = 127;
   const gtrValue = (macro: number) => (guitar.paramValue(macro) ?? 0) / MACRO_MAX;
   const sendGtr = (macro: number, normalized: number) => guitar.sendParam(macro, normalized * MACRO_MAX);
+
+  // The amp's tone stack, three knobs centred on the rack's 63.5 (user, 2026-12-10).
+  const TONE = [
+    { index: AMP_TONE.guitar.bass, title: 'Bass', rest: AMP_TONE_REST, max: MACRO_MAX, center: AMP_TONE_REST },
+    { index: AMP_TONE.guitar.mid, title: 'Mid', rest: AMP_TONE_REST, max: MACRO_MAX, center: AMP_TONE_REST },
+    { index: AMP_TONE.guitar.treble, title: 'Treble', rest: AMP_TONE_REST, max: MACRO_MAX, center: AMP_TONE_REST }
+  ];
 </script>
 
 <div class="guitar-layout" data-view="guitar">
-  <FaceGrid sections={[1, 2, 2]}>
+  <FaceGrid sections={[1, 2, 2, 3]}>
     <FaceSection span={1}>
       {#snippet head()}<PanelEyebrow title="Amp" color={guitarInk.primary} />{/snippet}
       <div class="gain" class:slot-ghost={guitar.isGhost}>
@@ -92,6 +105,12 @@
           }}
         />
       </div>
+    </FaceSection>
+    <FaceSeam ink={guitarInk.primary} />
+
+    <FaceSection span={3}>
+      {#snippet head()}<PanelEyebrow title="Tone" color={guitarInk.primary} />{/snippet}
+      <ParamColumn fx={guitar} ink={guitarInk} boxes={TONE} face="knob" knobSize="l" span={3} />
     </FaceSection>
   </FaceGrid>
 </div>

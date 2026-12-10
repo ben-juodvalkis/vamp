@@ -295,7 +295,7 @@ const VIEW_ONLY_DEVICES = [
 	['tone-shaper', { name: "Ben's Adaptive Tone Shaper", className: 'MxDeviceAudioEffect', params: [['Device On', 'Device On', 0, 1, 1, '']] }],
 	['blur', { name: 'Blur', className: 'MxDeviceAudioEffect', params: [['Device On', 'Device On', 0, 1, 1, '']] }],
 	['wah', { name: 'Wah', className: 'AudioEffectGroupDevice', params: [['Device On', 'Device On', 0, 1, 1, '']] }],
-	['bass', { name: 'Bass Amp', className: 'AudioEffectGroupDevice', params: [['Device On', 'Device On', 0, 1, 1, '']] }],
+	['bass', { name: 'Bass Amp', className: 'AudioEffectGroupDevice', params: [['Device On', 'Device On', 0, 1, 1, ''], ['Mix', 'Macro 1', 0, 127, 127, '100 %'], ['toneBass', 'Macro 2', 0, 127, 63.4, '0.50'], ['toneMid', 'Macro 3', 0, 127, 38.1, '0.30'], ['toneTreble', 'Macro 4', 0, 127, 66.3, '0.52']] }],
 	['pedal', { name: 'Pedal', className: 'Pedal', params: [['Device On', 'Device On', 0, 1, 1, ''], ['Type', 'Type', 0, 2, 0, ''], ['Drive', 'Drive', 0, 1, 0.6, ''], ['Output', 'Output', -20, 20, 0, ''], ['Bass', 'Bass', -1, 1, 0, ''], ['Mid', 'Mid', -1, 1, 0, ''], ['Treble', 'Treble', -1, 1, 0, ''], ['Mid Freq', 'Mid Freq', 0, 2, 1, ''], ['Sub', 'Sub', 0, 1, 0, ''], ['Dry/Wet', 'Dry/Wet', 0, 1, 1, '']] }]
 ];
 
