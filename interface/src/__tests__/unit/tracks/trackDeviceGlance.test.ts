@@ -123,7 +123,7 @@ describe('trackDeviceGlance', () => {
 		expect(trackDeviceGlance('tracks/2').kind).toBe('empty');
 	});
 
-	it('falls back to the chain head on an audio track, and resolves its view type', () => {
+	it('names the chain head on an audio track, and opens the device its glyph draws', () => {
 		replaceTree(1, [
 			track('tracks/1', 'audio', [
 				device('tracks/1/devices/0', 'Auto Filter', 'AutoFilter2'),
@@ -137,12 +137,40 @@ describe('trackDeviceGlance', () => {
 		expect(glance.kind).toBe('device');
 		expect(glance.name).toBe('Auto Filter');
 		expect(glance.instrumentType).toBeNull();
-		// The Auto Filter's own central view — `filter` in the registry.
-		expect(glance.deviceViewType).toBe('filter');
+		// The tap opens what the band draws: the Bass Amp further down,
+		// not the filter at the head (user, 2026-12-10).
+		expect(glance.deviceViewType).toBe('bass');
 		// An audio track gets a glyph, and the glyph is the GUITAR three
 		// devices down the chain, not the filter at its head.
 		expect(glance.mode).toBe('glyph');
 		expect(glance.glyph).toBe('guitar');
+	});
+
+	it('opens the Guitar view on the guitar track, whose chain starts with Permute', () => {
+		// The rig's track 4 (device_dump 2026-12-10): Permute, Guitar, Echo.
+		replaceTree(1, [
+			track('tracks/3', 'audio', [
+				device('tracks/3/devices/0', 'Permute', 'MxDeviceAudioEffect'),
+				device('tracks/3/devices/1', 'Guitar', 'AudioEffectGroupDevice'),
+				device('tracks/3/devices/2', 'Echo', 'Echo')
+			])
+		]);
+
+		const glance = trackDeviceGlance('tracks/3');
+
+		expect(glance.glyph).toBe('guitar');
+		expect(glance.deviceViewType).toBe('guitar');
+	});
+
+	it("keeps the head's view when the drawn device has none (a Vocal rack after a filter)", () => {
+		replaceTree(1, [
+			track('tracks/1', 'audio', [
+				device('tracks/1/devices/0', 'Auto Filter', 'AutoFilter2'),
+				device('tracks/1/devices/1', 'Vocal', 'AudioEffectGroupDevice')
+			])
+		]);
+
+		expect(trackDeviceGlance('tracks/1').deviceViewType).toBe('filter');
 	});
 
 	it("opens Blur's own view for a Blur at the chain head", () => {

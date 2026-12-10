@@ -104,8 +104,8 @@ afterEach(() => {
 	delete (document as { elementFromPoint?: unknown }).elementFromPoint;
 });
 
-describe('TrackStrip — a tap on the device band opens the chain head\'s view', () => {
-	it('on an audio track: the Guitar chain opens its Auto Filter', async () => {
+describe('TrackStrip — a tap on the device band opens the view of the device it draws', () => {
+	it('on an audio track: the amp its glyph draws, not the Auto Filter at the head', async () => {
 		replaceTree(1, [
 			track('audio', [
 				device(`${TRACK}/devices/0`, 'Auto Filter', 'AutoFilter2'),
@@ -118,7 +118,7 @@ describe('TrackStrip — a tap on the device band opens the chain head\'s view',
 		tapDeviceBand(container);
 
 		await vi.waitFor(() => expect(centralDisplayStore.view.type).toBe('device'));
-		expect(centralDisplayStore.view.subType).toBe('filter');
+		expect(centralDisplayStore.view.subType).toBe('bass');
 		expect(send).toHaveBeenCalledWith('/looping/v3/track/select', [TRACK]);
 		// Anything riding along must be what a device view can read: the
 		// views that take a `color` override dereference `.primary` on it,

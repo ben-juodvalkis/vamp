@@ -84,8 +84,10 @@ export interface TrackDeviceGlance {
 	/** The head's device path. */
 	headPath: string | null;
 	/**
-	 * The registry key of the head's central view when it is a plain
-	 * device with one (`filter`, `delay`, …), else null. Null is not a
+	 * The registry key of the central view of the device the band draws
+	 * (a guitar, bass or vocal device anywhere in the chain, else the
+	 * head) when it is a plain device with one (`filter`, `delay`, …),
+	 * else null. Null is not a
 	 * failure: a plug-in the rig has no view for is still named and
 	 * still selects its track — the tap just falls back to the view
 	 * selecting an audio track always gives (see `TrackStrip`).
@@ -268,6 +270,11 @@ export function trackDeviceGlance(trackPath: string): TrackDeviceGlance {
 		};
 	}
 
+	// The tap opens the device the band draws (user, 2026-12-10): the
+	// Guitar track's chain starts with Permute, so opening the head showed
+	// Permute's view under the guitar's mark. A drawn device with no view
+	// (the Vocal rack) leaves the tap on the head's.
+	const shown = glyphDevice(devices, head);
 	return {
 		kind: 'device',
 		name: head.name,
@@ -275,9 +282,9 @@ export function trackDeviceGlance(trackPath: string): TrackDeviceGlance {
 		instrumentViewType: null,
 		instrument: null,
 		headPath,
-		deviceViewType: deviceViewTypeFor(head),
+		deviceViewType: deviceViewTypeFor(shown) ?? deviceViewTypeFor(head),
 		mode: 'glyph',
-		glyph: glyphFor(glyphDevice(devices, head))
+		glyph: glyphFor(shown)
 	};
 }
 
