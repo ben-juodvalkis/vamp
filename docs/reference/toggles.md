@@ -30,7 +30,7 @@ testable free functions in
 | Helper | Condition | Gates |
 |---|---|---|
 | `compose_auto_arm_gate(settings, presence)` | `auto_arm` **AND** `server_present()` | arm-follows-selection |
-| `compose_capture_gate(settings)` | `auto_capture` (default seeded from `is_ipad_present()`) | auto-record + save-as |
+| `compose_capture_gate(settings, presence)` | `auto_capture` (default seeded from `is_ipad_present()`) **AND** `server_present()` (ADR-565) | auto-record + save-as |
 
 Gates are **pulled at the moment a behavior would fire** (never cached),
 so flipping a switch or quitting the server takes effect immediately.
@@ -47,7 +47,7 @@ so flipping a switch or quitting the server takes effect immediately.
 | **UI track create/prepare → arm** — loading a preset onto a new track arms it | track prepare/create | `auto_arm` only | `TrackPrepareComponent` |
 | **Move volume-knob** — Ableton Move encoder sets selected-track volume | `volume_relative` msg | `move_volume_knob` only | `SelectedTrackComponent` |
 | **Move drum-chain knob** — second Move encoder sets the selected drum-pad chain's volume on the selected track's drum rack (ADR-412) | `drum_chain/volume_relative` msg | `move_volume_knob` only | `SelectedTrackComponent` |
-| **Auto-record on play** — arm arrangement record when transport starts | transport start | `auto_capture` (default: ipad→on, dev→off) | `PerformanceCaptureComponent` |
+| **Auto-record on play** — arm arrangement record when transport starts | transport start | `auto_capture` (default: ipad→on, dev→off) **AND** server present | `PerformanceCaptureComponent` |
 | **Save-as on stop** — pop Live's Save As dialog when transport stops, only for a take of `minSaveTakeMs` (30 s) or more | transport stop | `auto_capture` (default: ipad→on, dev→off) | `PerformanceCaptureComponent` → bridge |
 | **Start-marker rewind on stop** — park the Arrangement start marker one bar before `song.last_event_time` (floored to a bar line) so the next Play continues the take instead of restarting at bar 1 | transport stop | ownership (`_armed_by_us`) — this component armed the take | `PerformanceCaptureComponent` |
 | **The key follows the loops** — `KeyDetectComponent` re-runs the ADR-446 key analysis whenever what is playing changes (a launch, a stop, a delete, a finished take, a moved loop, a note edit — `PlayheadComponent`'s change hook) and writes per `follow_decision`: a key the loops' notes are outside of is replaced; a fitting key stays after a stop or an edit and moves after a new loop on a sure answer, or a plausible one when the key is not Follow's own (ADR-447). | one coalesced pass ~300 ms after a launch, stop or take, ~1.5 s after note changes | `key_follow` only (default **on**; a key picked from the interface, or changed inside Live with no redo waiting, turns it off) | `KeyDetectComponent` |
@@ -56,11 +56,13 @@ so flipping a switch or quitting the server takes effect immediately.
 | **Metronome pattern auto-pick** — the Skaka Metronome Rack's pattern follows the tempo and meter (16th below 110, 8th below 130, quarter otherwise, 6/4 in 3/4 or 6/4 above 160; both bounds exclusive) | tempo or meter change | macro 1 on **Auto** (picker state 0) — the four pattern cells force instead | `skaka_pattern_pick.js` inside the rack's **Skaka Metronome Picker** (M4L), NOT the surface or the interface |
 
 Note the deliberate split on `auto_arm`: only **arm-follows-selection**
-also requires the server to be up. The foot pedal, UI prepare, and
+also requires the server to be up (as auto-record does, ADR-565). The foot pedal, UI prepare, and
 move-knob are hardware/explicit performance gestures — they honor the
 manual `auto_arm` switch but not server presence.
 
-The three capture behaviors gate on the single `auto_capture` toggle. Its
+The three capture behaviors gate on the `auto_capture` toggle, and Play
+arms only while the server is up (ADR-565): quit Vamp and Play records
+nothing; relaunch it and auto-record returns with the toggle unchanged. Its
 **default** is the launch mode — seeded from `is_ipad_present()` on the
 first heartbeat (ipad→on, dev→off), so out of the box they fire under
 `npm run ipad` and stay silent under `npm run dev`, as before. But the

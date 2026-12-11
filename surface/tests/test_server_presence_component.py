@@ -250,12 +250,11 @@ def test_on_first_mode_callback_error_does_not_break_heartbeat(clock):
     assert c.is_ipad_present() is True
 
 
-# --- composed capture gate (auto_capture toggle) --------------------------
+# --- composed capture gate (auto_capture toggle AND presence, ADR-565) ----
 #
-# The gate moved off ServerPresence onto SessionSettings.auto_capture
-# (2026-07-06 capture toggle). The ipad/dev distinction now lives in that
-# toggle's *default seed* (exercised in test_session_settings_component.py),
-# not in this gate — so here we just verify the gate reads the toggle.
+# The ipad/dev distinction lives in the toggle's *default seed* (exercised in
+# test_session_settings_component.py); here the gate ANDs the toggle with the
+# Vamp server's heartbeat.
 
 
 class _FakeCaptureSetting:
@@ -266,17 +265,35 @@ class _FakeCaptureSetting:
         return self._on
 
 
-def test_capture_gate_true_when_setting_on():
-    assert compose_capture_gate(_FakeCaptureSetting(True)) is True
+class _Present:
+    def __init__(self, present: bool):
+        self._present = present
+
+    def server_present(self) -> bool:
+        return self._present
+
+
+def test_capture_gate_true_when_setting_on_and_server_up():
+    assert compose_capture_gate(_FakeCaptureSetting(True), _Present(True)) is True
 
 
 def test_capture_gate_false_when_setting_off():
-    assert compose_capture_gate(_FakeCaptureSetting(False)) is False
+    assert compose_capture_gate(_FakeCaptureSetting(False), _Present(True)) is False
+
+
+def test_capture_gate_false_when_server_gone():
+    """Vamp quit → no auto-record even with the toggle on."""
+    assert compose_capture_gate(_FakeCaptureSetting(True), _Present(False)) is False
 
 
 def test_capture_gate_false_when_settings_none():
     """Teardown guard: dropped settings never captures."""
-    assert compose_capture_gate(None) is False
+    assert compose_capture_gate(None, _Present(True)) is False
+
+
+def test_capture_gate_false_when_presence_none():
+    """Teardown guard: dropped presence never captures."""
+    assert compose_capture_gate(_FakeCaptureSetting(True), None) is False
 
 
 # --- composed gate (LoopingSurface._should_auto_arm_in_performance) --------

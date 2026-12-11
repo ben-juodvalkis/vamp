@@ -73,6 +73,17 @@ class FakeCaptureGate:
         return self.on
 
 
+class FakePresence:
+    """Stands in for ServerPresenceComponent: is the Vamp server's
+    heartbeat live? (ADR-565)"""
+
+    def __init__(self, present: bool = True):
+        self.present = present
+
+    def server_present(self) -> bool:
+        return self.present
+
+
 class EmitRecorder:
     def __init__(self):
         self.calls = []
@@ -114,7 +125,7 @@ def _make(song, emit, ipad=True):
     # min_save_take_s=0: these tests stop instantly; the 30 s minimum has
     # its own tests below.
     return PerformanceCaptureComponent(
-        song=song, emit=emit, session_settings=FakeCaptureGate(ipad),
+        song=song, emit=emit, session_settings=FakeCaptureGate(ipad), server_presence=FakePresence(),
         min_save_take_s=0.0,
     )
 
@@ -175,7 +186,7 @@ def test_presence_lapse_mid_take_still_disarms_and_saves(song, emit):
     cleanup + save-as must still fire (ownership, not gate)."""
     gate = FakeCaptureGate(on=True)
     comp = PerformanceCaptureComponent(
-        song=song, emit=emit, session_settings=gate, min_save_take_s=0.0,
+        song=song, emit=emit, session_settings=gate, server_presence=FakePresence(), min_save_take_s=0.0,
     )
     song.set_playing(True)
     assert song.record_mode == 1  # armed while gate on
@@ -190,12 +201,59 @@ def test_presence_lapse_mid_take_still_disarms_and_saves(song, emit):
     ]
 
 
+def test_play_with_vamp_server_gone_does_not_arm(song, emit):
+    """Toggle on but Vamp quit (heartbeat lapsed) → Play records nothing,
+    Stop offers nothing (ADR-565)."""
+    presence = FakePresence(present=False)
+    PerformanceCaptureComponent(
+        song=song, emit=emit, session_settings=FakeCaptureGate(on=True),
+        server_presence=presence, min_save_take_s=0.0,
+    )
+    song.set_playing(True)
+    assert song.record_mode == 0
+    song.set_playing(False)
+    assert emit.calls == []
+    # Vamp relaunched: the next Play arms again with no toggle change.
+    presence.present = True
+    song.set_playing(True)
+    assert song.record_mode == 1
+
+
+def test_no_presence_component_does_not_arm(song, emit):
+    """Teardown guard: a dropped presence component never arms."""
+    PerformanceCaptureComponent(
+        song=song, emit=emit, session_settings=FakeCaptureGate(on=True),
+        server_presence=None,
+    )
+    song.set_playing(True)
+    assert song.record_mode == 0
+
+
+def test_vamp_quit_mid_take_still_disarms_and_saves(song, emit):
+    """Armed with Vamp up, Vamp quits, user stops: record is still
+    disarmed (ownership, not gate). The save request is still emitted;
+    with no bridge it goes nowhere."""
+    presence = FakePresence(present=True)
+    PerformanceCaptureComponent(
+        song=song, emit=emit, session_settings=FakeCaptureGate(on=True),
+        server_presence=presence, min_save_take_s=0.0,
+    )
+    song.set_playing(True)
+    assert song.record_mode == 1
+    presence.present = False
+    song.set_playing(False)
+    assert song.record_mode == 0
+    assert emit.calls == [
+        (V3_SESSION_SAVE_AS_REQUEST_ADDRESS, [120, 4, 4]),
+    ]
+
+
 def test_play_while_gate_off_then_on_at_stop_does_nothing(song, emit):
     """Never armed (gate off at Play) → Stop is a no-op even if the gate
     is on by then. Cleanup keys off _armed_by_us, not the live gate."""
     gate = FakeCaptureGate(on=False)
     comp = PerformanceCaptureComponent(
-        song=song, emit=emit, session_settings=gate,
+        song=song, emit=emit, session_settings=gate, server_presence=FakePresence(),
     )
     song.set_playing(True)  # gate off → no arm
     assert song.record_mode == 0
@@ -215,7 +273,7 @@ def test_play_while_gate_off_then_on_at_stop_does_nothing(song, emit):
 
 def _make_deferred(song, emit, sched, ipad=True):
     return PerformanceCaptureComponent(
-        song=song, emit=emit, session_settings=FakeCaptureGate(ipad),
+        song=song, emit=emit, session_settings=FakeCaptureGate(ipad), server_presence=FakePresence(),
         schedule_delayed=sched, min_save_take_s=0.0,
     )
 
@@ -430,7 +488,7 @@ class FakeClock:
 
 def _make_timed(song, emit, clock, min_s=30.0):
     return PerformanceCaptureComponent(
-        song=song, emit=emit, session_settings=FakeCaptureGate(True),
+        song=song, emit=emit, session_settings=FakeCaptureGate(True), server_presence=FakePresence(),
         min_save_take_s=min_s, clock=clock,
     )
 
