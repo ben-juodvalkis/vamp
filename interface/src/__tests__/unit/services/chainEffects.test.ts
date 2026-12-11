@@ -23,6 +23,8 @@ import { addEffectToChain, fitsSelectedTrack } from '$lib/services/chainEffects.
 import { _setEffectsFolderForTests } from '$lib/services/effectSources.svelte';
 import { trackHoldScope } from '$lib/stores/v6/trackHoldScope.svelte';
 import { landingEffects } from '$lib/stores/v6/landingEffects.svelte';
+import { SvelteMap } from 'svelte/reactivity';
+import { replaceTree, type TrackRecord } from '$lib/stores/v3/normalized.svelte';
 
 const SHELF = { name: 'Audio-Midi Effects', source: 'place:Audio-Midi Effects', devices: { Guitar: 'Guitar/Guitar.adg', 'Bass Amp': 'Guitar/Bass Amp.adg' } };
 
@@ -60,6 +62,8 @@ describe('adding an effect to the chain', () => {
 	});
 
 	it('goes onto a held strip\'s track, the chain on screen, not the selected one', async () => {
+		// A hold scopes only a track the set has.
+		replaceTree(1, [0, 1, 2, 3].map((i) => ({ trackPath: `tracks/${i}`, name: `T${i}`, devices: new SvelteMap(), slots: new SvelteMap() }) as unknown as TrackRecord));
 		trackHoldScope.press('tracks/3', 1);
 		await addEffectToChain({ name: 'Reverb', fullPath: 'default:reverb', source: 'native:Hybrid', rel: 'Reverb', kind: 'audio-effect', preset: 'reverb' });
 		expect(send).toHaveBeenCalledWith(expect.stringContaining('device/load'), ['tracks/3', '', '', 'native:Hybrid', 'Reverb']);

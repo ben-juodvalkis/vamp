@@ -21,6 +21,14 @@
  * while another finger is mid-edit keeps the scope until that finger
  * lifts too, so a drag never changes target halfway through.
  *
+ * A HOLD NEVER OUTLIVES ITS FINGER. Everything else loads onto the
+ * selected track, so a hold that sticks sends every effect to the wrong
+ * track until the page reloads (2026-12-04, then again: a strip's own
+ * release never arrived). So the store lets go by itself, whatever the
+ * strip does: the pointer's up or cancel on the window releases its hold;
+ * the last finger leaving the glass, the page hidden or the window blurred
+ * drops every hold; a held track no longer in the set holds nothing.
+ *
  * View state, deliberately not on the surface: each client keeps its own.
  */
 
@@ -48,10 +56,23 @@ function pressedTracks(): string[] {
 	return out;
 }
 
-/** Every held track, primary first: the pressed ones, else the pinned ones. */
+/**
+ * Every held track, primary first: the pressed ones, else the pinned ones.
+ * Only tracks the set still has: a hold left over from a track that was
+ * deleted, or from the set before this one, scopes nothing.
+ */
 function heldTracks(): string[] {
 	const pressed = pressedTracks();
-	return pressed.length ? pressed : (pinned ?? []);
+	const tracks = pressed.length ? pressed : (pinned ?? []);
+	return tracks.filter((path) => v3Store.tracks.has(path));
+}
+
+/** Drop every hold, pin and finger: nothing is on the glass. */
+function releaseAll(): void {
+	holds.clear();
+	glassPointers.clear();
+	followerLocal.clear();
+	pinned = null;
 }
 
 /**
@@ -206,22 +227,27 @@ export const trackHoldScope = {
 		glassPointers.add(pointerId);
 	},
 
+	/**
+	 * A finger left the glass. Its hold ends here, whether or not the
+	 * strip ever reports the release (the pin rule still applies: a hold
+	 * lifted mid-edit keeps its scope until the editing finger lifts).
+	 */
 	pointerUp(pointerId: number): void {
+		this.release(pointerId);
 		glassPointers.delete(pointerId);
 		if (!anyEditingPointer()) dropPin();
 	},
 
+	/** No finger is on the glass any more, or the page lost focus: nothing is held. */
+	releaseAll,
+
 	clearPointers(): void {
-		glassPointers.clear();
-		dropPin();
+		releaseAll();
 	},
 
 	/** Drop every hold and pin (tests, teardown). */
 	clear(): void {
-		holds.clear();
-		glassPointers.clear();
-		followerLocal.clear();
-		pinned = null;
+		releaseAll();
 	}
 };
 
@@ -231,5 +257,15 @@ if (typeof window !== 'undefined') {
 	window.addEventListener('pointerdown', (e) => trackHoldScope.pointerDown(e.pointerId), true);
 	window.addEventListener('pointerup', (e) => trackHoldScope.pointerUp(e.pointerId), true);
 	window.addEventListener('pointercancel', (e) => trackHoldScope.pointerUp(e.pointerId), true);
-	window.addEventListener('blur', () => trackHoldScope.clearPointers());
+	window.addEventListener('blur', () => trackHoldScope.releaseAll());
+	// The touch list is the glass itself: no touches left means no finger
+	// can be holding anything, even if a pointer's own up went missing.
+	const lastFinger = (e: TouchEvent) => {
+		if (e.touches.length === 0) trackHoldScope.releaseAll();
+	};
+	window.addEventListener('touchend', lastFinger, true);
+	window.addEventListener('touchcancel', lastFinger, true);
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'hidden') trackHoldScope.releaseAll();
+	});
 }

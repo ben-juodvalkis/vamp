@@ -127,6 +127,63 @@ describe('trackHoldScope — the store', () => {
 	});
 });
 
+describe('trackHoldScope — a hold never outlives its finger', () => {
+	it('the finger leaving the glass ends its hold, even if the strip never reports it', () => {
+		trackHoldScope.pointerDown(1);
+		trackHoldScope.press('tracks/3', 1);
+		trackHoldScope.pointerUp(1); // the window's up; no strip release follows
+		expect(trackHoldScope.active).toBe(false);
+		expect(trackHoldScope.scopeKey()).toBe('');
+	});
+
+	it('a cancelled pointer ends its hold the same way', () => {
+		trackHoldScope.pointerDown(4);
+		trackHoldScope.press('tracks/2', 4);
+		trackHoldScope.pointerUp(4); // pointercancel is routed here too
+		expect(trackHoldScope.heldTracks()).toEqual([]);
+	});
+
+	it('no finger left on the glass drops every hold and pin', () => {
+		trackHoldScope.pointerDown(1);
+		trackHoldScope.press('tracks/1', 1);
+		trackHoldScope.pointerDown(9);
+		trackHoldScope.release(1); // pinned by the editing finger
+		expect(trackHoldScope.scopeKey()).toBe('tracks/1');
+		trackHoldScope.releaseAll();
+		expect(trackHoldScope.active).toBe(false);
+	});
+
+	it('the last touch ending on the window drops a hold whose up went missing', () => {
+		trackHoldScope.press('tracks/3', 7);
+		window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [] }));
+		expect(trackHoldScope.active).toBe(false);
+	});
+
+	it('a touch ending while another finger stays keeps the hold', () => {
+		trackHoldScope.press('tracks/3', 7);
+		window.dispatchEvent(Object.assign(new Event('touchend'), { touches: [{}] }));
+		expect(trackHoldScope.primary).toBe('tracks/3');
+	});
+
+	it('the window losing focus drops every hold', () => {
+		trackHoldScope.press('tracks/3', 7);
+		window.dispatchEvent(new Event('blur'));
+		expect(trackHoldScope.active).toBe(false);
+	});
+
+	it('a held track the set no longer has holds nothing, and the grid is the selected track\'s', () => {
+		trackHoldScope.press('tracks/7', 1);
+		expect(trackHoldScope.active).toBe(false);
+		expect(trackHoldScope.scopeKey()).toBe('');
+	});
+
+	it('a hold from the previous set that names a track this set lacks scopes nothing', () => {
+		trackHoldScope.press('tracks/3', 1);
+		replaceTree(2, [mkTrack(0), mkTrack(1), mkTrack(2)]);
+		expect(trackHoldScope.scopeKey()).toBe('');
+	});
+});
+
 describe('track hold — the FX grid', () => {
 	it('a slot resolves against the held track\'s devices', () => {
 		expect(fxGrid.getSlot('reverb', '').device).toBeNull();

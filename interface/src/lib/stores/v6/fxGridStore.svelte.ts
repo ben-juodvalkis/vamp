@@ -23,6 +23,7 @@ import { fxChainStore } from './fxChainStore.svelte';
 import { effectSource } from '$lib/services/effectSources.svelte';
 import { v3ErrorBannerStore } from './v3ErrorBannerStore.svelte';
 import { writeParam } from '$lib/services/paramWrite';
+import { logger } from '$lib/utils/logger';
 import {
 	armSpeculative,
 	consumeSpeculative,
@@ -529,10 +530,18 @@ export class FXGridState {
 		// lands on the track as it always has.
 		// A held track's scope (track hold) loads onto THAT track, at its top
 		// level, and never renames it: its type is not the selected track's.
+		// Logged with its reason, so a load that lands on the wrong track
+		// says which rule sent it there.
 		if (isTrackScopeKey(scope)) {
+			logger.info('[fxGrid] effect load', { device: slotKey, track: scope, why: 'held strip' });
 			await send('/looping/v3/device/load', deviceLoadArgs(scope, '', load));
 			return;
 		}
+		logger.info('[fxGrid] effect load', {
+			device: slotKey,
+			track: selectedTrackStore.selectedTrackPath,
+			why: scope ? `selected track, pad ${scope}` : 'selected track'
+		});
 		await send('/looping/v3/device/load', deviceLoadArgs(selectedTrackStore.selectedTrackPath, scope, load));
 		if (scope) return; // a pad's effect never renames the track
 
