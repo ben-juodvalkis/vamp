@@ -6,9 +6,16 @@ import {
 } from '$lib/components/v6/central/views/clipEditor/velocityShape';
 
 const set = [
-	{ noteId: 1, velocity: 40 },
-	{ noteId: 2, velocity: 80 },
-	{ noteId: 3, velocity: 120 }
+	{ noteId: 1, pitch: 36, velocity: 40 },
+	{ noteId: 2, pitch: 36, velocity: 80 },
+	{ noteId: 3, pitch: 36, velocity: 120 }
+];
+// A kit: kicks loud, hats soft.
+const kit = [
+	{ noteId: 1, pitch: 36, velocity: 100 },
+	{ noteId: 2, pitch: 36, velocity: 120 },
+	{ noteId: 3, pitch: 42, velocity: 20 },
+	{ noteId: 4, pitch: 42, velocity: 60 }
 ];
 const vels = (ms: { velocity: number }[]) => ms.map((m) => m.velocity);
 
@@ -29,6 +36,27 @@ describe('Even', () => {
 	});
 	it('keeps each note its id', () => {
 		expect(evenedVelocities(set, 1).map((m) => m.noteId)).toEqual([1, 2, 3]);
+	});
+});
+
+describe('Even, per pitch (a Drum Rack)', () => {
+	it('draws each pad toward its own average, never the kit\'s', () => {
+		expect(vels(evenedVelocities(kit, 1, true))).toEqual([110, 110, 40, 40]);
+		expect(vels(evenedVelocities(kit, 0.5, true))).toEqual([105, 115, 30, 50]);
+	});
+	it('spreads each pad about its own average', () => {
+		expect(vels(evenedVelocities(kit, -0.5, true))).toEqual([95, 125, 10, 70]);
+	});
+	it('without it, every note goes to the one average', () => {
+		expect(vels(evenedVelocities(kit, 1))).toEqual([75, 75, 75, 75]);
+	});
+	it('keeps each note its id and pitch', () => {
+		expect(evenedVelocities(kit, 1, true).map((m) => [m.noteId, m.pitch])).toEqual([
+			[1, 36],
+			[2, 36],
+			[3, 42],
+			[4, 42]
+		]);
 	});
 });
 

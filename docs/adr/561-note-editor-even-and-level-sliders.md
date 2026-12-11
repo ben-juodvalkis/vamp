@@ -19,7 +19,10 @@ A column of two boxes down the roll's right edge, level with its lanes:
 
 - **Even**: up draws each velocity toward the shown notes' average (a
   200px sweep puts every note at it); down pushes each away from it (the
-  same sweep doubles every note's distance from the average).
+  same sweep doubles every note's distance from the average). On a Drum
+  Rack's clip the average is each pitch's own (2026-12-11, Ben's call):
+  every pad is its own sound, so a kick evens toward the other kicks and
+  never toward the hats. Off a Drum Rack it stays one average for all.
 - **Level**: up louder, down softer, every note by the same steps (one
   step per 2px), held to 1..127.
 

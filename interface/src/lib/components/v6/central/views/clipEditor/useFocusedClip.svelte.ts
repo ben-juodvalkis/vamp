@@ -246,6 +246,8 @@ export function useFocusedClip() {
 		get clipType() { return clipType; },
 		get isAudio() { return isAudio; },
 		get isMidi() { return isMidi; },
+		/** The clip's track plays a Drum Rack: each pitch is its own sound. */
+		get isDrumRack() { return drumRackPath !== undefined; },
 		get padLabels() { return padLabels; },
 		get padColors() { return padColors; },
 		get wavFilePath() { return wavFilePath; },

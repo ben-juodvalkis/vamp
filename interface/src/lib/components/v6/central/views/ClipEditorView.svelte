@@ -992,7 +992,7 @@
 
 		{#if isMidi}
 			<div class="velocity-host" style="top: {TIME_AXIS_H}px; width: {VELOCITY_COL_W - 8}px;">
-				<VelocitySliders notes={shownNotes} {clipPath} scopeLabel={velocityScope} />
+				<VelocitySliders notes={shownNotes} {clipPath} scopeLabel={velocityScope} perPitch={clip.isDrumRack} />
 			</div>
 		{/if}
 

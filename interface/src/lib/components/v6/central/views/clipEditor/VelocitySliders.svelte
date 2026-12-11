@@ -4,7 +4,9 @@
 	 * down the roll's right edge, Even over Level, each a drag from wherever the finger
 	 * lands, back to the middle when it lifts.
 	 *  - Even: up draws every velocity toward their average (the top of a
-	 *    full sweep is every note at it), down pushes them apart.
+	 *    full sweep is every note at it), down pushes them apart. On a Drum
+	 *    Rack the average is each pad's own (each pitch's), anywhere else
+	 *    every shown note's.
 	 *  - Level: up louder, down softer, every note by the same steps.
 	 * They act on the notes the roll shows: the soloed row's, or with none
 	 * soloed the whole clip's, as Quantize does. The notes move under the
@@ -25,9 +27,11 @@
 		clipPath: string | null;
 		/** What they act on, said at the column's foot ("All", a row's name). */
 		scopeLabel: string;
+		/** A Drum Rack's clip: Even works each pitch toward its own average. */
+		perPitch?: boolean;
 	}
 
-	let { notes, clipPath, scopeLabel }: Props = $props();
+	let { notes, clipPath, scopeLabel, perPitch = false }: Props = $props();
 
 	const beginGesture = createGestures();
 
@@ -58,13 +62,13 @@
 			y: event.clientY,
 			pos: 0,
 			amount: 0,
-			members: notes.filter((n) => n.noteId >= 0).map((n) => ({ noteId: n.noteId, velocity: n.velocity }))
+			members: notes.filter((n) => n.noteId >= 0).map((n) => ({ noteId: n.noteId, pitch: n.pitch, velocity: n.velocity }))
 		};
 		beginGesture(move, end);
 	}
 
 	function shaped(kind: Kind, members: VelocityMember[], amount: number): VelocityMember[] {
-		return kind === 'even' ? evenedVelocities(members, amount) : leveledVelocities(members, amount);
+		return kind === 'even' ? evenedVelocities(members, amount, perPitch) : leveledVelocities(members, amount);
 	}
 
 	function move(event: PointerEvent) {
@@ -143,7 +147,7 @@
 
 <div class="vel-col">
 	<div class="vel-boxes">
-		{@render box('even', 'Even', 'Even: up draws the velocities toward their average, down spreads them')}
+		{@render box('even', 'Even', perPitch ? 'Even: up draws each pad\'s velocities toward that pad\'s average, down spreads them' : 'Even: up draws the velocities toward their average, down spreads them')}
 		{@render box('level', 'Level', 'Level: up louder, down softer, every note alike')}
 	</div>
 	<span class="vel-scope" title="What the velocity sliders act on">{scopeLabel}</span>
