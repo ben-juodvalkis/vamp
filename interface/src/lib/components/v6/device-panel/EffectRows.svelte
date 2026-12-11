@@ -8,14 +8,16 @@
 	 * loaded one is live. One of each type per track; a second copy, a rack
 	 * or a plug-in is the chain's, a tap away on the Chain button.
 	 *
-	 * Laid out by Ben in the Effect rows planner (2026-12-11): fourteen
-	 * units across, an effect one or two of them wide, and Utility a column
-	 * of its own at the right, both rows tall. The top row's first two
+	 * Laid out by Ben in the Effect rows planner (2026-12-11): twelve
+	 * units across, an effect one or two of them wide, Utility one of them
+	 * at the top row's right end. The top row's first two
 	 * places follow the track: Guitar and Bass on an audio track, Random
 	 * and Arp on a MIDI one.
 	 *
-	 * The name bar at each place's foot is its switch, as on the chain's
-	 * cells: a tap turns a loaded effect on and off, and loads a ghost.
+	 * Each place names itself inside its control, at the foot, as plain
+	 * text (Ben, 2026-12-11): it is no switch. Device On is the central
+	 * view's power button (ADR-564). A place is drawn in its family's ink,
+	 * the palette chips' (dynamics gold, tone azure, …), not the track's.
 	 */
 	import type { Component } from 'svelte';
 	import { setContext } from 'svelte';
@@ -36,6 +38,8 @@
 	import GlitchControl from './GlitchControl.svelte';
 	import SquashControl from './SquashControl.svelte';
 	import ControlTile from './ControlTile.svelte';
+	import TileInk from './TileInk.svelte';
+	import { effectInkHex } from '$lib/services/effectPalette';
 	import { EFFECT_ROWS, LABELS, LEAD, ROW_UNITS, type RowPlace } from './effectRowsLayout';
 
 	interface Props {
@@ -85,16 +89,6 @@
 		if (!device) return false;
 		return (selectedTrackStore.paramValueArmed(selectedTrackStore.paramPath(device, 0)) ?? 1) > 0;
 	}
-
-	function headTap(type: DeviceTypeKey) {
-		const slot = slotOf(type);
-		if (slot.device) {
-			const path = selectedTrackStore.paramPath(slot.device, 0);
-			selectedTrackStore.setParamValue(path, isOn(type) ? 0 : 1);
-		} else if (slot.state === 'ghost') {
-			selectedTrackStore.loadFxGridDevice(type, scopeKey);
-		}
-	}
 </script>
 
 <div
@@ -113,24 +107,21 @@
 			class:ghost={slot.state === 'ghost'}
 			class:loading={slot.state === 'loading'}
 			class:off={!!slot.device && !isOn(place.type)}
-			style:grid-row="{place.row} / span {place.rows ?? 1}"
+			style:grid-row={place.row}
 			style:grid-column="{place.col} / span {place.span}"
+			style:--family-ink={effectInkHex(place.type)}
 			data-effect={place.type}
 		>
-			<div class="face" role="presentation">
-				{#if tile}
-					<tile.Tile device={slot.device} position={tile.position} />
-				{:else}
-					<ControlTile type={place.type} device={slot.device} />
-				{/if}
-			</div>
-			<div
-				class="head"
-				role="button"
-				tabindex="-1"
-				aria-label="{slot.device ? (isOn(place.type) ? 'Turn off' : 'Turn on') : 'Load'} {place.label ?? place.type}"
-				use:press={{ onPress: () => headTap(place.type), touchAction: 'none' }}
-			>
+			<TileInk ink={effectInkHex(place.type)} narrow={place.span === 1}>
+				<div class="face" role="presentation">
+					{#if tile}
+						<tile.Tile device={slot.device} position={tile.position} />
+					{:else}
+						<ControlTile type={place.type} device={slot.device} />
+					{/if}
+				</div>
+			</TileInk>
+			<div class="name-tag">
 				<span class="name" lang="en">{place.label}</span>
 			</div>
 		</div>
@@ -139,7 +130,7 @@
 		<button
 			type="button"
 			class="chain-button"
-			style:grid-column="{ROW_UNITS + 1}"
+			style:grid-column={ROW_UNITS}
 			use:press={{ onPress: onShowChain, touchAction: 'none' }}
 			aria-label="Show the whole chain"
 			data-debug="effect-rows-chain"
@@ -153,13 +144,13 @@
 </div>
 
 <style>
-	/* Fourteen units across and Utility's column after them; two rows, the
-	   Chain button a short band over Utility. */
+	/* Twelve units across, two rows; the Chain button a short band over
+	   Utility, at the top row's right end. */
 	.effect-rows {
 		position: relative;
 		isolation: isolate;
 		display: grid;
-		grid-template-columns: repeat(calc(var(--row-units) + 1), minmax(0, 1fr));
+		grid-template-columns: repeat(var(--row-units), minmax(0, 1fr));
 		grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--spacing-xs) 8px;
 		height: 100%;
@@ -170,7 +161,7 @@
 		outline-offset: -2px;
 		border-radius: var(--cell-radius);
 	}
-	/* A place is a chain cell: a panel with its face over a name bar. */
+	/* A place is a chain cell's panel, its name inside the face. */
 	.place {
 		position: relative;
 		display: flex;
@@ -193,34 +184,33 @@
 		min-width: 0;
 		min-height: 0;
 	}
-	.head {
-		flex: none;
+	/* The name sits inside the control, at its foot, and takes no touch. */
+	.name-tag {
+		position: absolute;
+		left: 50%;
+		bottom: 4px;
+		transform: translateX(-50%);
+		z-index: 4;
+		max-width: calc(100% - 8px);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		height: calc(var(--strip-band-h, 56px) / 2);
-		padding-inline: 6px;
-		background: color-mix(in oklab, var(--amount, var(--track-ink)) 20%, transparent);
-		cursor: pointer;
+		padding: 0 4px;
+		pointer-events: none;
 	}
 	.name {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 0.8125rem;
+		font-size: 0.6875rem;
 		font-weight: 600;
 		color: var(--label, var(--foreground));
 	}
-	/* A ghost: dashed, its bar bare and its name grey, as a landing cell. */
+	/* A ghost: dashed, its name grey, as a landing cell. */
 	.place.ghost,
 	.place.loading {
 		border-style: dashed;
-	}
-	.place.ghost .head,
-	.place.loading .head,
-	.place.off .head {
-		background: transparent;
 	}
 	.place.ghost .name,
 	.place.loading .name,

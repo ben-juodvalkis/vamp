@@ -2,7 +2,7 @@
  * The FX section's two fixed rows (ADR-563): which effect sits where.
  * Laid out by Ben in the Effect rows planner, 2026-12-11. A place is a
  * `DEVICE_PRESETS` key, a 1-based row and column, and a width in units;
- * Utility stands in its own column after the units, both rows tall.
+ * Utility is a place like the others, one row tall.
  */
 import type { DeviceTypeKey } from '$lib/config/fxGridLayout';
 
@@ -11,13 +11,11 @@ export interface RowPlace {
 	row: number;
 	col: number;
 	span: number;
-	/** Rows tall; 1 unless it is Utility's column. */
-	rows?: number;
 	label?: string;
 }
 
-/** Units across a row; Utility's column is one more. */
-export const ROW_UNITS = 14;
+/** Units across a row, Utility's place included. */
+export const ROW_UNITS = 12;
 
 /** The top row's first two places follow the track. */
 export const LEAD: { audio: DeviceTypeKey[]; midi: DeviceTypeKey[] } = {
@@ -60,28 +58,27 @@ function row(r: number, from: number, items: [DeviceTypeKey, number][]): RowPlac
 	});
 }
 
-/** Every place but the lead pair (columns 1–2 of the top row). */
+/** Every place but the lead pair (columns 1–2 of the top row). Ben's layout of 2026-12-11, 17:01. */
 export const EFFECT_ROWS: RowPlace[] = [
 	...row(1, 3, [
-		['ott', 1],
 		['squash', 1],
+		['ott', 1],
 		['eq', 2],
 		['filter', 2],
-		['drum', 1],
 		['pedal', 1],
-		['roar', 2],
-		['tremolo', 2]
+		['drum', 1],
+		['roar', 1],
+		['utility', 1]
 	]),
 	...row(2, 1, [
+		['tremolo', 2],
 		['chorus', 1],
-		['smudge', 1],
 		['glitchLoop', 1],
 		['variation', 1],
-		['pitchHack', 2],
+		['pitchHack', 1],
 		['octave', 1],
-		['grainDelay', 2],
+		['grainDelay', 1],
 		['echo', 2],
 		['reverb', 2]
-	]),
-	{ type: 'utility', row: 1, col: ROW_UNITS + 1, span: 1, rows: 2, label: LABELS.utility }
+	])
 ];

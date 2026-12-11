@@ -115,7 +115,7 @@
 
 <!-- A knob bound by name. A parameter whose range is integers wider than a
      switch (a synced division, a note, a count of sixteenths) steps. -->
-{#snippet knob(param: string, title: string, size: 's' | 'm' | 'l' | 'xl' = 'm', ghost = false)}
+{#snippet knob(param: string, title: string, size: 's' | 'm' | 'l' | 'xl' = 'm', ghost = false, face: 'knob' | 'slider' = 'knob')}
   {@const l = lo(param)}
   {@const h = hi(param)}
   {@const bipolar = BIPOLAR.test(param) || (l < 0 && h > 0)}
@@ -124,7 +124,7 @@
     <DeviceSlider
       value={params.raw(param) ?? l}
       {title}
-      face="knob"
+      {face}
       knobSize={size}
       min={l}
       max={h}
@@ -331,12 +331,16 @@
   <!-- The band (ADR-513: one face; user, 2026-12-02): Input's Drive and
        Tone frequency, Stage 1, the feedback as a pad, and the output. The
        chain cell's XY moves Tone and Stage 1's shaper Amount, so the face
-       leaves those two out; the routing is the board's. Every knob the
+       left those two out; the effect rows draw Roar one unit wide, its
+       Amount alone, so Tone is back as a slider beside Drive and Freq
+       (Ben, 2026-12-11). The routing is the board's. Every knob the
        one size (medium). -->
-  <FaceGrid sections={[1, 6, 2, 1]}>
-    <FaceSection span={1}>
+  <FaceGrid sections={[2, 6, 2, 1]}>
+    <FaceSection span={2}>
       {#snippet head()}<PanelEyebrow title="Input" color={ink.primary} />{/snippet}
-      <div class="stack">{@render knob('Drive', 'Drive', 'm')}{@render knob('Tone Freq', 'Tone', 'm')}</div>
+      <div class="stack">{@render knob('Drive', 'Drive', 'm')}{@render knob('Tone Freq', 'Freq', 'm')}</div>
+      <!-- Tone's amount, the X the rows' one-unit place leaves out: a slider (Ben, 2026-12-11). -->
+      {@render knob('Tone Amt', 'Tone', 'm', false, 'slider')}
     </FaceSection>
     <FaceSeam ink={ink.primary} />
     <FaceSection span={6}>

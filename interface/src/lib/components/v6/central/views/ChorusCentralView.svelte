@@ -20,7 +20,9 @@
    *
    * Rate and Dry/Wet are the chain cell's pad (the `chorus` control,
    * deviceControls, ADR-479), drawn above this view, so the view does not
-   * draw the same pad again (user, 2026-11-06).
+   * draw the same pad again (user, 2026-11-06). The effect rows draw Chorus
+   * one unit wide, its Dry/Wet alone (`ySlider`), so Rate is a slider here,
+   * leading the Depth section (Ben, 2026-12-11).
    *
    * Live 12 manual §29.8: Width belongs to Chorus and Ensemble, Shape and
    * Offset to Vibrato, Time and Taps to Chorus alone; Feedback is disabled
@@ -46,7 +48,7 @@
 
   const chorus = useFxGridSlot('chorus');
 
-  const CHORUS = { mode: 1, shape: 2, amount: 4, feedback: 5, fbInvert: 6, offset: 7, delay: 8, taps: 9, hpOn: 10, hpFreq: 11, width: 12, warmth: 13, output: 14 } as const;
+  const CHORUS = { mode: 1, shape: 2, rate: 3, amount: 4, feedback: 5, fbInvert: 6, offset: 7, delay: 8, taps: 9, hpOn: 10, hpFreq: 11, width: 12, warmth: 13, output: 14 } as const;
   const MODES = ['Chorus', 'Ensemble', 'Vibrato'] as const;
   const DELAYS = ['Auto', '7 ms', '10 ms', '20 ms', '35 ms', '50 ms'] as const;
   /** Live's Taps toggles, 1 | 2 (Delay Taps 0 | 1). */
@@ -107,11 +109,11 @@
   </div>
 {/snippet}
 
-<!-- One face grid (ADR-510), eight columns of ~109px at 1366 x 1024:
-     Mode 1 · Delay 1 · Depth 2 · Space 2 · Output 2. Two lines from the
+<!-- One face grid (ADR-510), nine columns at 1366 x 1024:
+     Mode 1 · Delay 1 · Depth 3 (Rate, Amount, Feedback) · Space 2 · Output 2. Two lines from the
      Delay on: a touch row (Taps, FB Invert, High Pass), then the controls. -->
 <div class="face-root" data-view="chorus">
-<FaceGrid sections={[1, 1, 2, 2, 2]}>
+<FaceGrid sections={[1, 1, 3, 2, 2]}>
   <FaceSection span={1}>
     {#snippet head()}<PanelEyebrow title="Mode" color={chorus.color.primary} />{/snippet}
     <ScrubTabs
@@ -162,8 +164,23 @@
   </FaceSection>
   <FaceSeam />
 
-  <FaceSection span={2}>
+  <FaceSection span={3}>
     {#snippet head()}<PanelEyebrow title="Depth" color={chorus.color.primary} />{/snippet}
+    <!-- Rate, the X the rows' one-unit place leaves out: a slider (a value box, ADR-477). -->
+    <div class="cell">
+      <div class="switch-row" aria-hidden="true"></div>
+      <div class="knob-cell" class:slot-ghost={chorus.isGhost}>
+        <DeviceSlider
+          value={chorus.paramValue(CHORUS.rate) ?? 0.5}
+          title="Rate"
+          orientation="vertical"
+          isGhost={chorus.isGhost}
+          color={chorus.color}
+          readout={chorus.paramDisplay(CHORUS.rate)}
+          onInteraction={(v) => chorus.sendParam(CHORUS.rate, v)}
+        />
+      </div>
+    </div>
     {@render knobColumn(AMOUNT)}
     {#if vibrato}
       {@render knobColumn(SHAPE)}

@@ -14,6 +14,7 @@
 	import { getContext, type Snippet } from 'svelte';
 	import DevicePicture from './DevicePicture.svelte';
 	import { PICTURE_CONTEXT } from './devicePictures';
+	import { readTileNamed } from '$lib/components/v6/device-panel/tileInk';
 
 	interface Props {
 		control: Control;
@@ -70,7 +71,9 @@
 	// Over a picture the title would sit on it (user, 2026-10-26: "the label
 	// doesn't clash with the icon"); where pictures draw, the device is named
 	// above the control already (the chain cell's head, the tile's name band).
-	const title = $derived(titled && !picture ? control.title : '');
+	// The effect rows name each place inside it (ADR-563).
+	const named = readTileNamed();
+	const title = $derived(titled && !picture && !named ? control.title : '');
 	const mark = $derived(icon ?? (pictured && control.kind !== 'eq' ? control.icon : undefined));
 	/** The slider's filled region as a clip-path, as `DeviceSlider` clips its inverse label: from the floor, or from `center`. */
 	function fillClip(level: number, center?: number): string {

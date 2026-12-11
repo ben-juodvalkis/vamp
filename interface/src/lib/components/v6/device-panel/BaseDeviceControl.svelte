@@ -6,7 +6,7 @@ import { logger } from '$lib/utils/logger';
   import type { Snippet } from 'svelte';
   import type { PositionKey, DeviceTypeKey } from '$lib/config/fxGridLayout';
   import { slotRegistry } from '$lib/stores/v6/slotRegistry.svelte';
-  import { DEVICE_PRESETS } from '$lib/config/devicePresets';
+  import { DEVICE_PRESETS, schemeFromInk } from '$lib/config/devicePresets';
   import { deviceInk } from '$lib/utils/formatters/trackFormatters';
   import { paintModeReactive } from '$lib/utils/paintMode.svelte';
   import { selectedAmountScheme } from '$lib/utils/selectedTrackInk';
@@ -18,6 +18,7 @@ import { logger } from '$lib/utils/logger';
   import { landingEffects } from '$lib/stores/v6/landingEffects.svelte';
   import { readLanding } from './landingScope';
   import { fxChainStore } from '$lib/stores/v6/fxChainStore.svelte';
+  import { readTileInk } from './tileInk';
 
   interface Props {
     // Either position (for grid devices) OR slotKey (for virtual devices - backward compat)
@@ -75,7 +76,11 @@ import { logger } from '$lib/utils/logger';
   // the snippet-provided color, and both setView payloads all derive from
   // this — deviceInk-normalized so tiles match view interiors. trackTint
   // devices (utility/gain) wear the focused track's ink instead.
+  // The effect rows draw each tile in its family's ink (ADR-563).
+  const tileInk = readTileInk();
   let color = $derived.by(() => {
+    const own = tileInk();
+    if (own) return schemeFromInk(deviceInk(own, paintModeReactive()));
     // Every scheme is the amount ink now (ADR-544); a trackTint device
     // takes it directly, not the paler name-block ink.
     if (DEVICE_PRESETS[deviceType]?.trackTint && !noTrackTint) return selectedAmountScheme();

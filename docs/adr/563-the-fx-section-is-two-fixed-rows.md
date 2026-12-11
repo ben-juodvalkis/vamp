@@ -16,29 +16,38 @@ old FX grid (ADR-438) had fixed places but small ghost tiles.
 The FX section opens on two rows of effects in fixed places, filling the
 top third: Ben's layout from the Effect rows planner (2026-12-11).
 
-- 14 units across, each effect one or two units wide, and **Utility**
-  in a column of its own on the right, both rows tall.
+- 12 units across, each effect one or two units wide; **Utility** is one
+  of them, at the top row's right end (a column of its own, both rows
+  tall, until Ben's second pass the same day).
 - The top row's first two places follow the track: **Guitar, Bass** on an
   audio track, **Random, Arp** on a MIDI track.
-- Top: Multiband, Glue, EQ (2), Filter (2), Drum, Pedal, Roar (2),
-  Trem (2). Bottom: Chorus, Blur, Glitch, Stutter, Pitch Hack (2),
-  Pitch Shift, Grain (2), Echo (2), Reverb (2). One unit is left empty
-  at the end of the bottom row.
+- Top: Glue, Multiband, EQ (2), Filter (2), Pedal, Drum, Roar, Utility.
+  Bottom: Trem (2), Chorus, Glitch, Stutter, Pitch Hack, Pitch Shift,
+  Grain, Echo (2), Reverb (2). Blur is the chain's only. Both rows full.
+- **A place's width picks its face**: two units wide draws the device's
+  control (an XY where it has one); one unit wide draws a slider, and an
+  XY there is its Y alone (`deviceControls.ySlider`), the X left where it
+  is. Arp keeps Gate, Drum and Chorus their Dry/Wet, Roar its Amount,
+  Grain its Feedback; the device views of Chorus (Rate), Grain (Pitch)
+  and Roar (Tone) draw the X as a slider, and Arp's and Drum's already
+  drew theirs (Rate, Transients) as knobs.
+- Each place is drawn in its family's ink, the palette chips' (dynamics
+  gold, tone azure, …), not the track's (ADR-544 keeps the track's ink
+  everywhere else), and names itself inside its control, at the foot.
 - Each place is a chain cell's face (the device's tile from
-  `deviceControls`) over a name bar. A quiet effect is a ghost, and the
-  first drag on its control loads it (ADR-167). A tap on the name bar
-  turns a loaded effect on or off (as a chain cell's header does) and
-  loads a ghost at its rest values.
+  `deviceControls`). A quiet effect is a ghost, and the first drag on its
+  control loads it (ADR-167). The name takes no touch: Device On is the
+  device view's power button (ADR-564).
 - **One of each type per track.** Each place shows the first device of
   its type (`getFxGridSlot`). A second copy, a rack, a plug-in, reordering
   and anything outside the rows belong to the chain. **Chain**, a short
-  button at the top of Utility's column, shows the chain; **Rows**, at
+  button over the top of Utility's place, shows the chain; **Rows**, at
   the chain's bottom right, comes back.
 - A held or latched drum pad scopes the rows as it scopes the chain
   (`fxScope`): frame and chip in the pad's ink, and loads land on the pad.
 - The table is `device-panel/effectRowsLayout.ts`; the component is
   `device-panel/EffectRows.svelte`, mounted by `layout/DevicesPanelV6`.
-  The phone keeps the chain (`PhoneTrackTab`): fifteen columns need the
+  The phone keeps the chain (`PhoneTrackTab`): twelve units need the
   iPad's width.
 
 ## Consequences
