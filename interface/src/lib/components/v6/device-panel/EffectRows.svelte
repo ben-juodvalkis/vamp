@@ -40,7 +40,7 @@
 	import ControlTile from './ControlTile.svelte';
 	import TileInk from './TileInk.svelte';
 	import { effectInkHex } from '$lib/services/effectPalette';
-	import { EFFECT_ROWS, LABELS, LEAD, ROW_UNITS, type RowPlace } from './effectRowsLayout';
+	import { EFFECT_ROWS, LABELS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
 
 	interface Props {
 		/** Show the whole chain in place of the rows. */
@@ -130,7 +130,8 @@
 		<button
 			type="button"
 			class="chain-button"
-			style:grid-column={ROW_UNITS}
+			style:grid-column={UTILITY_PLACE.col}
+			style:grid-row={UTILITY_PLACE.row}
 			use:press={{ onPress: onShowChain, touchAction: 'none' }}
 			aria-label="Show the whole chain"
 			data-debug="effect-rows-chain"
@@ -144,8 +145,8 @@
 </div>
 
 <style>
-	/* Twelve units across, two rows; the Chain button a short band over
-	   Utility, at the top row's right end. */
+	/* Eleven units across, two rows; the Chain button a short band over
+	   Utility, wherever its place is. */
 	.effect-rows {
 		position: relative;
 		isolation: isolate;
@@ -224,7 +225,6 @@
 	}
 	/* The Chain button sits on Utility's top edge, over its face. */
 	.chain-button {
-		grid-row: 1;
 		align-self: start;
 		z-index: 2;
 		height: calc(var(--strip-band-h, 56px) / 2);

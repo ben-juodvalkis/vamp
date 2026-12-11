@@ -16,20 +16,22 @@ old FX grid (ADR-438) had fixed places but small ghost tiles.
 The FX section opens on two rows of effects in fixed places, filling the
 top third: Ben's layout from the Effect rows planner (2026-12-11).
 
-- 12 units across, each effect one or two units wide; **Utility** is one
-  of them, at the top row's right end (a column of its own, both rows
-  tall, until Ben's second pass the same day).
+- 11 units across, each effect one or two units wide; **Utility** is one
+  of them, at the bottom row's right end (a column of its own, both rows
+  tall, in the first pass; the top row's end in the second; 12 units
+  until the third, the same day).
 - The top row's first two places follow the track: **Guitar, Bass** on an
   audio track, **Random, Arp** on a MIDI track.
-- Top: Glue, Multiband, EQ (2), Filter (2), Pedal, Drum, Roar, Utility.
-  Bottom: Trem (2), Chorus, Glitch, Stutter, Pitch Hack, Pitch Shift,
-  Grain, Echo (2), Reverb (2). Blur is the chain's only. Both rows full.
+- Top: Glue, Multiband, EQ (2), Filter (2), Pedal, Drum, Roar.
+  Bottom: Trem (2), Chorus, Stutter, Pitch Hack, Pitch Shift, Echo (2),
+  Reverb (2), Utility. Blur, Glitch and Grain are the chain's only. Both
+  rows full.
 - **A place's width picks its face**: two units wide draws the device's
   control (an XY where it has one); one unit wide draws a slider, and an
   XY there is its Y alone (`deviceControls.ySlider`), the X left where it
-  is. Arp keeps Gate, Drum and Chorus their Dry/Wet, Roar its Amount,
-  Grain its Feedback; the device views of Chorus (Rate), Grain (Pitch)
-  and Roar (Tone) draw the X as a slider, and Arp's and Drum's already
+  is. Arp keeps Gate, Drum and Chorus their Dry/Wet, Roar its Amount;
+  the device views of Chorus (Rate), Grain (Pitch) and Roar (Tone) draw
+  the X as a slider, and Arp's and Drum's already
   drew theirs (Rate, Transients) as knobs.
 - Each place is drawn in its family's ink, the palette chips' (dynamics
   gold, tone azure, …), not the track's (ADR-544 keeps the track's ink
@@ -47,7 +49,7 @@ top third: Ben's layout from the Effect rows planner (2026-12-11).
   (`fxScope`): frame and chip in the pad's ink, and loads land on the pad.
 - The table is `device-panel/effectRowsLayout.ts`; the component is
   `device-panel/EffectRows.svelte`, mounted by `layout/DevicesPanelV6`.
-  The phone keeps the chain (`PhoneTrackTab`): twelve units need the
+  The phone keeps the chain (`PhoneTrackTab`): eleven units need the
   iPad's width.
 
 ## Consequences

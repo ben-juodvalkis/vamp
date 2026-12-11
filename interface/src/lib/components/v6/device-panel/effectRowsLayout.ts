@@ -2,7 +2,8 @@
  * The FX section's two fixed rows (ADR-563): which effect sits where.
  * Laid out by Ben in the Effect rows planner, 2026-12-11. A place is a
  * `DEVICE_PRESETS` key, a 1-based row and column, and a width in units;
- * Utility is a place like the others, one row tall.
+ * Utility is a place like the others, one row tall, at the bottom row's
+ * right end.
  */
 import type { DeviceTypeKey } from '$lib/config/fxGridLayout';
 
@@ -15,7 +16,7 @@ export interface RowPlace {
 }
 
 /** Units across a row, Utility's place included. */
-export const ROW_UNITS = 12;
+export const ROW_UNITS = 11;
 
 /** The top row's first two places follow the track. */
 export const LEAD: { audio: DeviceTypeKey[]; midi: DeviceTypeKey[] } = {
@@ -58,7 +59,7 @@ function row(r: number, from: number, items: [DeviceTypeKey, number][]): RowPlac
 	});
 }
 
-/** Every place but the lead pair (columns 1–2 of the top row). Ben's layout of 2026-12-11, 17:01. */
+/** Every place but the lead pair (columns 1–2 of the top row). Ben's layout of 2026-12-11, 17:17. */
 export const EFFECT_ROWS: RowPlace[] = [
 	...row(1, 3, [
 		['squash', 1],
@@ -67,18 +68,19 @@ export const EFFECT_ROWS: RowPlace[] = [
 		['filter', 2],
 		['pedal', 1],
 		['drum', 1],
-		['roar', 1],
-		['utility', 1]
+		['roar', 1]
 	]),
 	...row(2, 1, [
 		['tremolo', 2],
 		['chorus', 1],
-		['glitchLoop', 1],
 		['variation', 1],
 		['pitchHack', 1],
 		['octave', 1],
-		['grainDelay', 1],
 		['echo', 2],
-		['reverb', 2]
+		['reverb', 2],
+		['utility', 1]
 	])
 ];
+
+/** Utility's place, which the Chain button sits on. */
+export const UTILITY_PLACE = EFFECT_ROWS.find((p) => p.type === 'utility')!;

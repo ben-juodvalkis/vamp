@@ -11,8 +11,8 @@ describe('effect rows (ADR-563)', () => {
 		for (const p of EFFECT_ROWS) expect(p.col + p.span - 1, p.type).toBeLessThanOrEqual(ROW_UNITS);
 	});
 
-	it('puts Utility at the top row\'s right end, one row tall', () => {
-		expect(EFFECT_ROWS.find((p) => p.type === 'utility')).toMatchObject({ row: 1, col: ROW_UNITS, span: 1 });
+	it('puts Utility at the bottom row\'s right end, one row tall', () => {
+		expect(EFFECT_ROWS.find((p) => p.type === 'utility')).toMatchObject({ row: 2, col: ROW_UNITS, span: 1 });
 	});
 
 	it('places no two effects on one cell', () => {
