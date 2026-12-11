@@ -36,7 +36,7 @@
     "trackReorderDebounceMs": 100,
     "routingSettleDelayMs": 100,
     "serverPresence": {
-      "_description": "Bridge → Python surface liveness heartbeat. The bridge sends /looping/v3/server/heartbeat every heartbeatIntervalMs while `npm run dev`/`ipad` is running; the surface's ServerPresenceComponent treats a gap longer than graceWindowMs as 'server gone' and gates performance-only behaviors (arm-follows-selection) off. graceWindowMs should tolerate ~2 missed beats + UDP jitter.",
+      "_description": "Bridge → Python surface liveness heartbeat. The bridge sends /looping/v3/server/heartbeat every heartbeatIntervalMs while `npm run dev`/`ipad` is running; the surface's ServerPresenceComponent treats a gap longer than graceWindowMs as 'server gone' and gates performance-only behaviors (arm-follows-selection, auto-record: ADR-565) off. graceWindowMs should tolerate ~2 missed beats + UDP jitter.",
       "heartbeatIntervalMs": 2000,
       "graceWindowMs": 6000
     },

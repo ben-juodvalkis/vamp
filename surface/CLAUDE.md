@@ -851,9 +851,12 @@ ownership check as the rest of Stop cleanup, so it only fires for takes this
 component armed — an empty Arrangement (`last_event_time <= 0`) leaves the
 marker alone.
 
-**Gate: the `auto_capture` toggle, not the launch mode directly.**
-`compose_capture_gate(session_settings)` reads
-`SessionSettings.should_auto_capture()`. That toggle's *default* is
+**Gate: the `auto_capture` toggle AND the server being up (ADR-565).**
+`compose_capture_gate(session_settings, server_presence)` reads
+`SessionSettings.should_auto_capture()` and `server_present()`, as
+`compose_auto_arm_gate` does: with Vamp (or the dev/ipad script) quit, the
+heartbeat lapses after the ~6 s grace window and Play no longer arms record;
+relaunching restores it without touching the toggle. That toggle's *default* is
 launch-mode-derived — `SessionSettingsComponent.seed_auto_capture_default`
 is called from `ServerPresenceComponent`'s `on_first_mode` callback when
 the first heartbeat reveals `mode` (ipad→on, dev→off) — but it is then

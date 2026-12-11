@@ -729,6 +729,7 @@ class LoopingSurface(ControlSurface):
             song=self.song,
             emit=self._transport.send,
             session_settings=self._session_settings_component,
+            server_presence=self._server_presence_component,
             # record_mode writes can't run inline in the is_playing
             # notification (Live: "Changes cannot be triggered by
             # notifications") — defer them to the next tick.

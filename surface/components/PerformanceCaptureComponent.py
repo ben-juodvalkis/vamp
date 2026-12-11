@@ -41,9 +41,10 @@ Two Live-side caveats, both from the LOM's own docstrings:
   play against), but it is why the rewind is exactly one bar and never
   more.
 
-The gate is ``compose_capture_gate(session_settings)`` — i.e. the
-``auto_capture`` toggle (``SessionSettings.should_auto_capture()``) with a
-None-guard for the teardown window. That toggle *defaults* to
+The gate is ``compose_capture_gate(session_settings, server_presence)`` —
+the ``auto_capture`` toggle (``SessionSettings.should_auto_capture()``) AND
+the Vamp server being up (ADR-565), with None-guards for the teardown
+window. That toggle *defaults* to
 ``is_ipad_present()`` at surface construction (ipad→on, dev→off) but is then
 user-overridable, so this behavior is no longer hard-wired to ipad mode. The
 gate is pulled fresh (not cached), but only on the **Play edge**: it decides
@@ -125,6 +126,8 @@ class PerformanceCaptureComponent:
         session_settings: ``SessionSettingsComponent`` — the ``auto_capture``
             toggle is the gate (default launch-mode-derived, then
             user-overridable). See ``compose_capture_gate``.
+        server_presence: ``ServerPresenceComponent`` — Play arms only
+            while the Vamp server's heartbeat is live (ADR-565).
 
     Lifecycle:
         ``__init__`` attaches the ``is_playing`` listener and seeds the
@@ -140,6 +143,7 @@ class PerformanceCaptureComponent:
         song,
         emit: Callable[..., None],
         session_settings,
+        server_presence=None,
         schedule_delayed: Optional[Callable[[int, Callable[[], None]], None]] = None,
         min_save_take_s: float = DEFAULT_MIN_SAVE_TAKE_SECONDS,
         clock: Callable[[], float] = time.monotonic,
@@ -147,6 +151,7 @@ class PerformanceCaptureComponent:
         self._song = song
         self._emit = emit
         self._session_settings = session_settings
+        self._server_presence = server_presence
         # Live forbids mutating the song from inside a notification callback
         # ("Changes cannot be triggered by notifications. You will need to
         # defer your response."). is_playing fires as a notification, so the
@@ -212,9 +217,9 @@ class PerformanceCaptureComponent:
 
         if playing:
             # Rising edge: the gate decides whether to START a capture.
-            # Pulled fresh here (the auto_capture toggle, whose default is
-            # launch-mode-derived but user-overridable).
-            if compose_capture_gate(self._session_settings):
+            # Pulled fresh here: the auto_capture toggle AND the Vamp
+            # server's heartbeat being live (ADR-565).
+            if compose_capture_gate(self._session_settings, self._server_presence):
                 self._arm_record()
         else:
             # Falling edge: CLEANUP is ownership-based, not gate-based. If

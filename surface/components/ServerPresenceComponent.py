@@ -101,35 +101,33 @@ def compose_key_follow_gate(session_settings, server_presence) -> bool:
     return server_presence.server_present()
 
 
-def compose_capture_gate(session_settings) -> bool:
+def compose_capture_gate(session_settings, server_presence) -> bool:
     """Gate for the performance-capture behaviors (auto-record + save-as).
 
     The behaviors run iff the user-facing ``auto_capture`` toggle is on
-    (``SessionSettings.should_auto_capture()``). That toggle is the *sole*
-    gate: its **default** is launch-mode-derived (``is_ipad_present()`` at
-    surface construction — ipad→on, dev→off), but once seeded the user can
-    override it either way. So this is not an AND of mode-and-setting the way
-    ``compose_auto_arm_gate`` ANDs setting-and-presence — forcing the toggle
-    on under ``npm run dev`` genuinely enables capture, and forcing it off
-    under ``npm run ipad`` genuinely disables it.
+    (``SessionSettings.should_auto_capture()``) **and** the Vamp server is
+    present (``ServerPresenceComponent.server_present()``), the same AND
+    ``compose_auto_arm_gate`` uses (ADR-565). Quitting Vamp for Mac (or the
+    dev/ipad script) stops the heartbeat; once the grace window lapses Play
+    no longer arms arrangement record. Relaunching restores it with no
+    toggle change. The toggle's **default** is launch-mode-derived
+    (``is_ipad_present()`` — ipad→on, dev→off) and stays user-overridable
+    while the server runs.
 
-    Historical note: this gate was ``is_ipad_present()`` directly (2026-07-06,
-    the original iPad-only capture feature). The mode check moved into the
-    toggle's *default seed* (2026-07-06, capture toggle) so the behavior
-    became user-overridable while keeping the same out-of-the-box defaults.
+    Either arg being ``None`` — the teardown window where a component may
+    already be dropped — reads as False: never capture against a half-freed
+    object graph.
 
-    ``session_settings`` being ``None`` — the teardown window where the
-    component may already be dropped — reads as False: never capture against
-    a half-freed object graph.
-
-    Free function (not a method) so the None-guard + predicate are
+    Free function (not a method) so the None-guards + predicate are
     unit-testable without importing ``LoopingSurface`` (which pulls in Live's
     ``ableton.v3.control_surface`` and can't load under test), mirroring
     ``compose_auto_arm_gate``.
     """
-    if session_settings is None:
+    if session_settings is None or not session_settings.should_auto_capture():
         return False
-    return session_settings.should_auto_capture()
+    if server_presence is None:
+        return False
+    return server_presence.server_present()
 
 
 class ServerPresenceComponent:
