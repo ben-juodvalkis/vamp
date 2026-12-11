@@ -42,9 +42,11 @@ top third: Ben's layout from the Effect rows planner (2026-12-11).
   device view's power button (ADR-564).
 - **One of each type per track.** Each place shows the first device of
   its type (`getFxGridSlot`). A second copy, a rack, a plug-in, reordering
-  and anything outside the rows belong to the chain. **Chain**, a short
-  button over the top of Utility's place, shows the chain; **Rows**, at
-  the chain's bottom right, comes back.
+  and anything outside the rows belong to the chain. The rows have no
+  way to the chain for now: their **Chain** button (over the top of
+  Utility's place) is hidden, Ben's call the same day, because it read as
+  part of Utility. `EffectRows` still draws it when handed `onShowChain`,
+  and the chain's **Rows** button comes back.
 - A held or latched drum pad scopes the rows as it scopes the chain
   (`fxScope`): frame and chip in the pad's ink, and loads land on the pad.
 - The table is `device-panel/effectRowsLayout.ts`; the component is

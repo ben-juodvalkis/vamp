@@ -5,8 +5,9 @@
 	import { press } from '$lib/actions/press';
 	usePadHand();
 
-	// The FX section is the two fixed rows (ADR-563); the whole chain, with
-	// its palette, racks and second copies, is a tap away and back.
+	// The FX section is the two fixed rows (ADR-563). The rows' Chain button
+	// is hidden (Ben, 2026-12-11): EffectRows draws it only when handed
+	// `onShowChain`, so passing it again brings the chain back.
 	let showChain = $state(false);
 </script>
 
@@ -21,7 +22,7 @@
 			data-debug="chain-rows-back"
 		>Rows</button>
 	{:else}
-		<EffectRows onShowChain={() => (showChain = true)} />
+		<EffectRows />
 	{/if}
 </div>
 
