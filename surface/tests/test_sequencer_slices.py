@@ -10,7 +10,7 @@ import random
 import pytest
 
 from components.sequencer_slices import KIND_SLICE, draw, vary
-from test_sequencer_component import FakeClip, FakeSlot, FakeSong, FakeTrack, build, thin_permute
+from test_sequencer_component import FakeClip, FakeNote, FakeSlot, FakeSong, FakeTrack, build, thin_permute
 
 GRID = {4: 4.0, 7: 1.0, 9: 0.5, 11: 0.25}
 BAR = 4
@@ -435,6 +435,7 @@ def coarse(song, comp, clip, start, end):
 
 def octave_rig(slices, steps, **values):
     song, comp, clip, track, dev, rec = rig(slices, is_midi=False)
+    comp._lookahead = True  # as on the rig
     clip.pitch_coarse = 2
     for i in steps:
         dev.param("Slice Octave %d" % i).value = 1.0
@@ -459,12 +460,28 @@ def test_an_octave_belongs_to_the_step_and_a_rest_has_none():
     assert [p for _, p in coarse(song, comp, clip, 4.1, 7.8)] == [14, 2]
 
 
-def test_an_octave_step_over_a_pitch_step_is_one_octave():
+def test_an_octave_step_over_a_pitch_step_is_two_octaves():
+    # The pitch step holds beat 0-1 of each bar, the octave step 0.5-1.
     song, comp, clip = octave_rig([1, 2, 3, 4, 5, 6, 7, 8], [2], Pitch_Rate=5.0, Pitch_Length=4.0, Pitch_1=1.0)
-    changes = coarse(song, comp, clip, 4.0, 7.5)
-    assert [p for _, p in changes] == [14, 2]
-    assert changes[1][0] == pytest.approx(5.0, abs=0.1)
+    assert [p for _, p in coarse(song, comp, clip, 4.0, 7.5)] == [14, 26, 2]
 
+
+def test_two_octaves_on_notes_come_back_exactly_and_never_through_none():
+    song, comp, clip, _t, dev, _r = rig()
+    clip.notes = {1: FakeNote(1, 60), 2: FakeNote(2, 110)}  # the second has room for 17
+    seen = []
+    for name in ("Slice Octave 2", "Pitch 1"):
+        dev.param(name).value = 1.0
+    dev.param("Pitch Rate").value, dev.param("Pitch Length").value = 5.0, 4.0
+    comp.rescan()
+    t = 4.0
+    while t < 7.5:
+        run(song, comp, clip, t, t + 0.01)
+        now = (clip.notes[1].pitch, clip.notes[2].pitch)
+        if not seen or seen[-1] != now:
+            seen.append(now)
+        t += 0.022
+    assert seen == [(72, 122), (84, 127), (60, 110)]
 
 def test_stopping_on_an_octave_step_gives_the_pitch_back():
     song, comp, clip = octave_rig([1, 2, 3, 4, 5, 6, 7, 8], range(1, 9))

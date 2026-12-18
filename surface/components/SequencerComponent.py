@@ -218,6 +218,8 @@ from .DrumPadChainComponent import PadChainWatcher
 from .drum_vm_resolve import find_track_drum_rack
 from .LOMListeners import _safe_int_id
 from .listener_bag import ListenerBag
+from .sequencer_mute import GATE_HEARTBEAT_S, V3_PERMUTE_GATE_ADDRESS, MuteMixin  # noqa: F401  (address re-exported)
+from .sequencer_pitch import PitchMixin
 from .sequencer_slices import (
     KIND_SLICE,
     SLICE_OCTAVE_ROLES,
@@ -227,7 +229,6 @@ from .sequencer_slices import (
 )
 from .sequencer_temperature import (  # noqa: F401  (BASE_MODEL_FIELDS re-exported)
     BASE_MODEL_FIELDS,
-    MIDI_PITCH_MAX,
     TemperatureMixin,
     note_id,
     note_pitch,
@@ -241,27 +242,6 @@ _LOM_ERRORS = LOM_ERRORS
 
 V3_PERMUTE_STEP_ADDRESS = "/looping/v3/permute/step"
 SEQUENCER_STATS_ADDRESS = "/looping/probe/sequencer_stats"
-
-#: Private Surf→M4L wire, the mirror of ``/looping/permute/step``'s
-#: M4L→Surf: the mute lane's state for one track, sent straight to a Max
-#: device's own ``udpreceive`` rather than through the bridge (the route
-#: ``owner/Max Patches/foot-trigger.js`` already uses inbound). Args are
-#: ``(trackIndex:int, open:int 0|1)``.
-#:
-#: It exists because every other way this engine silences something is a
-#: LOM write, and Live records **one undo step per parameter write**: a
-#: mute lane at a 1/16 rate fills the undo stack with the engine's own
-#: bookkeeping. A device that gates what it *plays* costs nothing there —
-#: and on an instrument that free-runs it is the only thing that works at
-#: all, since there is no clip for a mute to land on. A macro route was
-#: tried for this on 2026-09-17 and removed the same day for exactly the
-#: undo reason, and because the knob it flipped is one a performer plays.
-V3_PERMUTE_GATE_ADDRESS = "/looping/permute/gate"
-#: How often the gate is re-stated while the engine is on. The receiving
-#: device fails OPEN if nothing arrives for a few seconds, so this is both
-#: what keeps a shut gate shut and what heals a dropped datagram — a lost
-#: "open" costs one heartbeat of silence instead of the rest of a set.
-GATE_HEARTBEAT_S = 1.0
 
 # --- the device -------------------------------------------------------------
 
@@ -278,9 +258,6 @@ DRUM_RACK_CLASS_NAME = "DrumGroupDevice"
 SIMPLER_CLASS_NAME = "OriginalSimpler"
 SIMPLER_TRANSPOSE_NAME = "Transpose"
 INSTRUMENT_RACK_CLASS_NAME = "InstrumentGroupDevice"
-OCTAVE_SEMITONES = 12
-PITCH_COARSE_MIN = -48
-PITCH_COARSE_MAX = 48
 
 #: Parameter long names per role — the contract with the device (mirror of
 #: ``interface/src/lib/config/permuteLayout.ts``).
@@ -535,7 +512,7 @@ class _LagStats:
 # --- component --------------------------------------------------------------
 
 
-class SequencerComponent(TemperatureMixin, SliceMixin):
+class SequencerComponent(PitchMixin, MuteMixin, TemperatureMixin, SliceMixin):
     """The engine behind every thin Permute device in the set.
 
     Args:
@@ -957,43 +934,6 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
             elif role == "temperature":
                 inst.temperature_dirty = True
 
-    # --- the clip view's Gain fader (notification context: bookkeeping only) -
-
-    def held_gain(self, clip) -> Optional[float]:
-        """The gain a mute step holds ``clip`` away from — what it puts back
-        when the step ends — or None when no mute step holds the clip. The
-        clip view shows this instead of the 0 the clip reads, so its fader
-        does not drop to the floor on every mute step."""
-        for cs in self._gain_holds(clip):
-            return cs.gain_home
-        return None
-
-    def adopt_gain(self, clip, value: float, rezero: bool = False) -> bool:
-        """A gain set on ``clip`` while a mute step holds it at 0 becomes the
-        gain the step puts back, and the clip stays silent until then. True
-        when a step holds the clip: the caller must not write it.
-        ``rezero``: the value already reached the clip (an edit made in Live
-        itself), so the next tick writes the 0 back."""
-        holds = self._gain_holds(clip)
-        for cs in holds:
-            cs.gain_home = float(value)
-            if rezero:
-                cs.gain_rezero = True
-        return bool(holds)
-
-    def _gain_holds(self, clip) -> List[_ClipState]:
-        cid = _safe_int_id(clip)
-        if cid is None:
-            return []
-        return [
-            inst.clip_state for inst in self._instances.values()
-            if inst.clip_state is not None
-            and inst.clip_state.clip_id == cid
-            and inst.clip_state.is_audio
-            and inst.clip_state.mute_applied
-            and inst.clip_state.gain_home is not None
-        ]
-
     # --- clock ----------------------------------------------------------------
 
     def tick(self) -> None:
@@ -1111,7 +1051,7 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
             seq.ticks_per_step, seq.length = tps, n
             # The lead is per-sequencer: the half-step clamp depends on
             # this sequencer's own rate, and the two rarely match.
-            lead = sm.lead_ticks(self._interval_ema, tempo, tps) if self._lookahead else 0.0
+            lead = self._lead(tempo, tps)
             target = now_ticks + lead
             step = sm.calculate_step(target, tps, n)
             if step == seq.current_step:
@@ -1125,6 +1065,11 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
                 seq.last_value = value
                 self._on_step_value(inst, seq.kind, value)
             self._emit_step(inst, seq.kind, step)
+
+    def _lead(self, tempo: float, tps: float) -> float:
+        """How far ahead, in ticks, a lane with ``tps``-tick steps acts. Every
+        lane asks here, so steps on one line switch together."""
+        return sm.lead_ticks(self._interval_ema, tempo, tps) if self._lookahead else 0.0
 
     def _effective_value(self, inst: _Instance, kind: str, step: int) -> int:
         """The pattern value at ``step``, with the solo override on mute."""
@@ -1163,284 +1108,10 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
         """A sequencer's value changed at a boundary: act on the delta."""
         if kind == KIND_PITCH:
             self._counters["pitch_applies"] += 1
-            self._apply_pitch(inst, self._octave_up(inst))
+            self._sync_pitch(inst)
         else:
             self._counters["mute_applies"] += 1
             self._sync_silence(inst)
-
-    @staticmethod
-    def _octave_up(inst: _Instance) -> bool:
-        """Whether the track is to be an octave up now: a pitch step, or a
-        step of the shuffle lane that is. Both at once are one octave."""
-        return inst.pitch.last_value == 1 or inst.slices.octave
-
-    @staticmethod
-    def _silent(inst: _Instance) -> bool:
-        """Whether the track is to be silent now: a mute step, or a step of
-        the shuffle lane that is off. One answer, so neither lane's end
-        unmutes what the other still holds."""
-        return inst.mute.last_value == 0 or inst.slices.resting
-
-    def _sync_silence(self, inst: _Instance) -> None:
-        # The gate is how a clip-less instrument hears this at all, so it
-        # goes out whether or not there is a clip below.
-        silent = self._silent(inst)
-        self._emit_gate(inst, not silent)
-        self._apply_mute(inst, silent)
-
-    def _apply_pitch(self, inst: _Instance, shifted: bool) -> None:
-        """+12 st while a pitch step is on: drum shift term / notes /
-        ``pitch_coarse``, by class (see the module doc)."""
-        if inst.rack is not None:
-            self._set_drum_shift(inst, OCTAVE_SEMITONES if shifted else 0)
-            return
-        if inst.simpler_param is not None:
-            self._shift_simpler(inst, shifted)
-            return
-        cs = inst.clip_state
-        if cs is None:
-            # Nothing playing: the wanted state lives in ``pitch.last_value``
-            # and lands on the next clip through ``_on_clip_changed``.
-            return
-        self._set_clip_pitch(inst, cs, shifted)
-
-    def _set_drum_shift(self, inst: _Instance, shift: int) -> None:
-        if inst.drum_shift == shift:
-            # A step-off with nothing shifted writes nothing (the fat
-            # device's ``hasShifted`` gate): the first step after start,
-            # and every off-to-off, must not touch the rack.
-            return
-        inst.drum_shift = shift
-        if self._drum_vm is None:
-            self._warn_once(inst.device_path, "drum_vm", "no DrumVirtualMacroComponent; drum pitch shift dropped")
-            return
-        try:
-            if inst.pad_note is not None:
-                self._drum_vm.set_pad_sequencer_shift(inst.rack, inst.rack_path, inst.pad_note, shift)
-            else:
-                self._drum_vm.set_sequencer_shift(inst.rack, inst.rack_path, shift)
-        except Exception as e:
-            self._warn_once(inst.device_path, "drum_shift", "sequencer shift raised: %s: %s" % (type(e).__name__, e))
-
-    def _shift_simpler(self, inst: _Instance, on: bool) -> None:
-        """The Simpler's ``Transpose`` +12 relative to its own value,
-        clamped ±48, and back; the restore adopts a re-pitch made while
-        shifted (the audio rule)."""
-        if on == (inst.simpler_written is not None):
-            return
-        param = inst.simpler_param
-        cur = self._read_value(param)
-        if cur is None:
-            self._warn_once(inst.device_path, "simpler_read", "Simpler Transpose read failed")
-            return
-        cur = int(round(cur))
-        if on:
-            written = self._clamp_coarse(cur + OCTAVE_SEMITONES)
-            if not self._write_simpler(inst, written):
-                return
-            inst.simpler_home = cur
-            inst.simpler_written = written
-        else:
-            home = inst.simpler_home if inst.simpler_home is not None else cur - OCTAVE_SEMITONES
-            if cur != inst.simpler_written:
-                # The user re-pitched the Simpler while we held it shifted:
-                # the same delta moves home.
-                home += cur - inst.simpler_written
-            if not self._write_simpler(inst, self._clamp_coarse(home)):
-                return
-            inst.simpler_home = None
-            inst.simpler_written = None
-
-    def _write_simpler(self, inst: _Instance, value: int) -> bool:
-        try:
-            inst.simpler_param.value = float(value)
-            return True
-        except _LOM_ERRORS as e:
-            self._warn_once(inst.device_path, "simpler_write", "Simpler Transpose write raised: %s" % e)
-            return False
-
-    def _set_clip_pitch(self, inst: _Instance, cs: _ClipState, shifted: bool) -> None:
-        if cs.is_audio:
-            self._shift_audio(inst, cs, shifted)
-        elif cs.is_midi:
-            self._shift_notes(inst, cs, shifted)
-
-    def _shift_notes(self, inst: _Instance, cs: _ClipState, on: bool) -> None:
-        """Move every note of the clip up an octave (ids preserved) or
-        back by exactly what each note was given."""
-        if on == cs.pitch_applied:
-            return
-        vec = self._read_notes(inst, cs.clip)
-        if vec is None:
-            return
-        changed = False
-        if on:
-            deltas: Dict[int, int] = {}
-            for note in vec:
-                nid, pitch = self._note_id(note), self._note_pitch(note)
-                if nid is None or pitch is None:
-                    continue
-                delta = min(OCTAVE_SEMITONES, MIDI_PITCH_MAX - pitch)
-                if delta <= 0:
-                    continue
-                note.pitch = pitch + delta
-                deltas[nid] = delta
-                changed = True
-            if changed and not self._apply_notes(inst, cs, vec):
-                return
-            cs.pitch_deltas = deltas
-            cs.pitch_applied = True
-            cs.pitch_shift = OCTAVE_SEMITONES
-        else:
-            for note in vec:
-                nid, pitch = self._note_id(note), self._note_pitch(note)
-                delta = cs.pitch_deltas.get(nid) if nid is not None else None
-                if not delta or pitch is None:
-                    continue
-                note.pitch = max(0, pitch - delta)
-                changed = True
-            if changed and not self._apply_notes(inst, cs, vec):
-                return
-            cs.pitch_deltas = {}
-            cs.pitch_applied = False
-            cs.pitch_shift = 0
-
-    def _shift_audio(self, inst: _Instance, cs: _ClipState, on: bool) -> None:
-        """``pitch_coarse`` +12 relative to the clip's own value, clamped
-        ±48; the restore adopts a re-pitch made while shifted (ADR-019)."""
-        if on == cs.pitch_applied:
-            return
-        cur = self._read_pitch_coarse(inst, cs.clip)
-        if cur is None:
-            return
-        if on:
-            home = cur
-            written = self._clamp_coarse(home + OCTAVE_SEMITONES)
-            if not self._write_pitch_coarse(inst, cs.clip, written):
-                return
-            cs.pitch_coarse_home = home
-            cs.pitch_coarse_written = written
-            cs.pitch_applied = True
-            cs.pitch_shift = written - home
-        else:
-            home = cs.pitch_coarse_home if cs.pitch_coarse_home is not None else cur - OCTAVE_SEMITONES
-            written = cs.pitch_coarse_written
-            if written is not None and cur != written:
-                # The user re-pitched the clip while we held it shifted:
-                # the same delta moves home.
-                home += cur - written
-            if not self._write_pitch_coarse(inst, cs.clip, self._clamp_coarse(home)):
-                return
-            cs.pitch_coarse_home = None
-            cs.pitch_coarse_written = None
-            cs.pitch_applied = False
-            cs.pitch_shift = 0
-
-    @staticmethod
-    def _clamp_coarse(v) -> int:
-        return int(max(PITCH_COARSE_MIN, min(PITCH_COARSE_MAX, int(round(v)))))
-
-    def _apply_mute(self, inst: _Instance, muted: bool) -> None:
-        """``note.mute`` on the playing MIDI clip / clip ``gain`` on audio."""
-        cs = inst.clip_state
-        if cs is None:
-            return  # lands on the next clip through _on_clip_changed
-        self._set_clip_mute(inst, cs, muted)
-
-    def _set_clip_mute(self, inst: _Instance, cs: _ClipState, muted: bool) -> None:
-        if cs.is_audio and inst.pad_note is None:  # a pad has no audio clip to silence
-            self._mute_audio(inst, cs, muted)
-        elif cs.is_midi:
-            self._mute_notes(inst, cs, muted)
-
-    def _mute_notes(self, inst: _Instance, cs: _ClipState, on: bool) -> None:
-        """Mute every unmuted note, remembering which; unmute only those.
-
-        A pad instance mutes what sits on its pad now and unmutes its
-        remembered ids *wherever they are*: the kit's Temperature may have
-        moved them to another pad since (``_settle_pads`` keeps the mute on
-        the pad in between — ADR-435 addendum)."""
-        if on == cs.mute_applied:
-            return
-        vec = self._read_notes(inst, cs.clip, whole=not on)
-        if vec is None:
-            return
-        changed = False
-        if on:
-            muted_ids: set = set()
-            for note in vec:
-                nid = self._note_id(note)
-                if nid is None or self._note_muted(note):
-                    continue
-                note.mute = True
-                muted_ids.add(nid)
-                changed = True
-            if changed and not self._apply_notes(inst, cs, vec):
-                return
-            cs.muted_ids = muted_ids
-            cs.mute_applied = True
-        else:
-            for note in vec:
-                nid = self._note_id(note)
-                if nid is None or nid not in cs.muted_ids:
-                    continue
-                note.mute = False
-                changed = True
-            if changed and not self._apply_notes(inst, cs, vec):
-                return
-            cs.muted_ids = set()
-            cs.mute_applied = False
-
-    def _mute_audio(self, inst: _Instance, cs: _ClipState, on: bool) -> None:
-        """Clip ``gain`` → 0 while muted, back to what it was after — or to
-        what the user set meanwhile (``adopt_gain``).
-
-        The state changes before the write, because Live fires the clip's
-        ``gain`` listener inside it: the clip view reads that echo through
-        ``held_gain``, and must see the 0 as held and the restore as not."""
-        if on == cs.mute_applied:
-            return
-        if on:
-            home = self._read_gain(inst, cs.clip)
-            if home is None:
-                return
-            cs.gain_home, cs.mute_applied = home, True
-            if not self._write_gain(inst, cs.clip, 0.0):
-                cs.gain_home, cs.mute_applied = None, False
-        else:
-            home = cs.gain_home if cs.gain_home is not None else 1.0
-            cs.gain_home, cs.mute_applied, cs.gain_rezero = None, False, False
-            if not self._write_gain(inst, cs.clip, home):
-                cs.gain_home, cs.mute_applied = home, True
-
-    def _emit_gate(self, inst: _Instance, is_open: bool) -> None:
-        """Tell a Max device on this track whether the mute lane is letting
-        sound through — 1 open, 0 shut.
-
-        Track-level instances only. A pad Permute's mute is scoped to its
-        pad and this wire names a *track*, so emitting one would claim
-        authority over the whole track's sound on a pad's behalf.
-        """
-        if self._gate_emit is None or inst.pad_note is not None:
-            return
-        try:
-            self._gate_emit(V3_PERMUTE_GATE_ADDRESS, (inst.track_idx, 1 if is_open else 0))
-        except Exception as e:
-            self._warn_once(
-                inst.device_path, "gate_emit",
-                "gate emit raised: %s: %s" % (type(e).__name__, e),
-            )
-            return
-        self._counters["gate_emits"] += 1
-
-    def _beat_gates(self) -> None:
-        """Re-state every track-level gate. Idempotent by design — the
-        receiver holds the state and only restarts its fail-open timer —
-        so this is cheap to repeat and is what makes a dropped datagram
-        cost a heartbeat instead of a silent instrument. ``last_value``
-        is None before the first transition, which reads as open."""
-        for inst in list(self._instances.values()):
-            self._emit_gate(inst, not self._silent(inst))
 
     def _restore_instance(self, inst: _Instance, reason: str) -> None:
         """Undo everything applied for ``inst`` (transport stop, disable,
@@ -1449,12 +1120,7 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
         # muted: transport stop, the toggle going off, device removal and
         # disconnect all hand the gate back open.
         self._emit_gate(inst, True)
-        if inst.drum_shift:
-            self._set_drum_shift(inst, 0)
-        if inst.simpler_written is not None and inst.simpler_param is not None:
-            self._shift_simpler(inst, False)
-        inst.simpler_home = None
-        inst.simpler_written = None
+        self._restore_held_pitch(inst)
         cs = inst.clip_state
         if cs is not None and cs.dirty():
             logger.debug(
@@ -1465,11 +1131,10 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
                 # model, so the pitch restore below has nothing left to do.
                 self._temp_restore(inst, cs, with_octave=False)
             if cs.pitch_applied:
-                self._set_clip_pitch(inst, cs, False)
+                self._set_clip_pitch(inst, cs, 0)
             if cs.mute_applied:
                 self._set_clip_mute(inst, cs, False)
         self._restore_slices(inst, reason)
-        inst.drum_shift = 0
         inst.pending_restore = False
         for seq in inst.seqs():
             seq.reset()
@@ -1483,14 +1148,14 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
                 inst.device_path, old.slot_idx,
             )
             if old.pitch_applied:
-                self._set_clip_pitch(inst, old, False)
+                self._set_clip_pitch(inst, old, 0)
             if old.mute_applied:
                 self._set_clip_mute(inst, old, False)
         if old is not None and old.base_model is not None:
             self._temp_restore(inst, old)
         if new is not None:
-            if inst.rack is None and inst.simpler_param is None and self._octave_up(inst):
-                self._set_clip_pitch(inst, new, True)
+            if inst.rack is None and inst.simpler_param is None:
+                self._set_clip_pitch(inst, new, self._wanted_shift(inst))
             if self._silent(inst):
                 self._set_clip_mute(inst, new, True)
             self._apply_chance(inst, force=False)
@@ -1729,36 +1394,6 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
         if m is None and isinstance(note, dict):
             m = note.get("mute")
         return bool(m)
-
-    def _read_gain(self, inst: _Instance, clip) -> Optional[float]:
-        try:
-            return float(clip.gain)
-        except (_LOM_ERRORS, ValueError) as e:
-            self._warn_once(inst.device_path, "gain_read", "gain read raised: %s" % e)
-            return None
-
-    def _write_gain(self, inst: _Instance, clip, value: float) -> bool:
-        try:
-            clip.gain = float(value)
-            return True
-        except _LOM_ERRORS as e:
-            self._warn_once(inst.device_path, "gain_write", "gain write raised: %s" % e)
-            return False
-
-    def _read_pitch_coarse(self, inst: _Instance, clip) -> Optional[int]:
-        try:
-            return int(round(float(clip.pitch_coarse)))
-        except (_LOM_ERRORS, ValueError) as e:
-            self._warn_once(inst.device_path, "pitch_coarse_read", "pitch_coarse read raised: %s" % e)
-            return None
-
-    def _write_pitch_coarse(self, inst: _Instance, clip, value: int) -> bool:
-        try:
-            clip.pitch_coarse = int(value)
-            return True
-        except _LOM_ERRORS as e:
-            self._warn_once(inst.device_path, "pitch_coarse_write", "pitch_coarse write raised: %s" % e)
-            return False
 
     # --- stop / restore -----------------------------------------------------------
 

@@ -35,11 +35,12 @@ turning it up adds deviations to the ones already heard and turning it down
 takes them away. See :func:`vary`.
 
 **Rests** (ADR-569): a ``Slice`` of 0 is a step that is off. The track is
-silent for it, by the mute lane's own means (``_sync_silence``), and the clip
+silent for it, by the mute lane's own means (``sequencer_mute``), and the clip
 is left to play on unheard until the next step that is on.
 
 **Octaves** (ADR-570): a step whose ``Slice Octave`` is on plays an octave up,
-by the pitch lane's own means (``_octave_up``). It belongs to the step, not
+by the pitch lane's own means (``sequencer_pitch``), on top of what that lane
+asks for. It belongs to the step, not
 to the slice the step plays.
 """
 
@@ -278,7 +279,7 @@ class SliceMixin:
         clip takes less, one tick: its gain acts at once, and any earlier the
         end of the rest would let the clip be heard before its jump."""
         s = inst.slices
-        lane = sm.lead_ticks(self._interval_ema, tempo, tps)
+        lane = self._lead(tempo, tps)
 
         def step_at(lead: float) -> int:
             return int(math.floor((song_time * sm.TICKS_PER_QUARTER_NOTE + lead) / tps)) % length
@@ -296,7 +297,7 @@ class SliceMixin:
         )
         if octave != s.octave:
             s.octave = octave
-            self._apply_pitch(inst, self._octave_up(inst))
+            self._sync_pitch(inst)
 
     def _play_slice(self, inst, s, cs, song_time, line, shift, shuffled, step_beats, numer) -> None:
         clip = cs.clip
