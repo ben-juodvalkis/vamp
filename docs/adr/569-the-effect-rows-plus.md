@@ -29,8 +29,8 @@ enough to add one.
 - The palette holds every effect, the rows' own included; a second of a
   type the rows place is added to the chain, and the place keeps showing
   the first.
-- An effect with no place has its device view when it lands and no cell on
-  the rows to come back to it by.
+- An effect with no place is reached again by its chip in the strip of
+  extras (ADR-570).
 - `npm run multitouch` covers the +; the palette's resting-bar scenarios
   run on the phone's Track tab, the chain's only home now.
 

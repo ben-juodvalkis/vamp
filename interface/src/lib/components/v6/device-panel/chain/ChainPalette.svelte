@@ -436,7 +436,8 @@
     top: 0;
     right: 0;
     width: 40px;
-    height: 40px;
+    /* The host's strip of extras is shorter (ADR-570). */
+    height: var(--corner-h, 40px);
     z-index: 5;
   }
   .palette.corner.open {

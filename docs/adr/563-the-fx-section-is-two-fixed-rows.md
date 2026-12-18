@@ -4,7 +4,8 @@
 **Proposed** (branch `bj/effect-rows`, for Ben to try on the rig). Would
 supersede ADR-485's "the FX section is the chain" as the section's default
 face; the chain and its palette (ADR-523, ADR-548) stay, one tap away.
-Amended by ADR-569: a + in the corner opens the palette over the rows.
+Amended by ADR-569: a + in the corner opens the palette over the rows,
+and ADR-570: a strip over them reaches the effects with no place.
 
 ## Context
 The chain (ADR-485) looks right but costs too much to play: an effect is a

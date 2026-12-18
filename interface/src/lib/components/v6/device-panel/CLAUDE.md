@@ -69,7 +69,8 @@ never in a central view; a control's
 **On the iPad the FX section is `EffectRows`**: two rows of effects in fixed
 places (`effectRowsLayout.ts`), with a + in the top-right corner that opens
 the palette's four rows of chips over them until one is picked
-(`ChainPalette`'s `corner` mode). `ChainOverview`, described below, is the
+(`ChainPalette`'s `corner` mode), and a slim strip over the rows with a chip
+per effect they cannot reach (`ExtrasStrip`, `effectExtras.ts`, ADR-570). `ChainOverview`, described below, is the
 phone's Track tab.
 
 ### The chain overview (ADR-485)

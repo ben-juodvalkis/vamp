@@ -620,6 +620,31 @@ const SCENARIOS = [
 		}
 	},
 	{
+		name: 'effect-extra-reopens-its-view',
+		view: 'default',
+		description: "an effect with no place on the rows is a chip over them (ADR-570): a tap opens its view, and again after another view",
+		async run({ page, fingers, sent, reset }) {
+			const COMP = '[data-debug="effect-extras"] [aria-label="Open Compressor"]';
+			const lit = () => page.evaluate((s) => document.querySelector(s)?.classList.contains('shown') ?? false, COMP);
+			const comp = await centreOf(page, COMP);
+			const path = await page.getAttribute(COMP, 'data-device-path');
+			reset();
+			await fingers.tap(comp.x, comp.y);
+			await wait(300);
+			expect(await lit(), "the chip must light while its view is up");
+			expect(sent().some((m) => JSON.stringify(m.args).includes(path)), 'the tap must appoint the Compressor');
+			expect(!sent().some((m) => m.address === '/looping/v3/device/load'), 'the tap must load nothing');
+			// Another effect's view, by its place on the rows.
+			const trem = await centreOf(page, '[data-effect="tremolo"] .face');
+			await fingers.tap(trem.x, trem.y);
+			await wait(300);
+			expect(!(await lit()), 'another view must put the chip out');
+			await fingers.tap(comp.x, comp.y);
+			await wait(300);
+			expect(await lit(), 'a tap must bring its view back');
+		}
+	},
+	{
 		name: 'palette-latched-chain-tap-closes',
 		view: 'phone',
 		description: 'the latched palette lies over the chain, which keeps its place; a tap on the chain closes the bar and presses nothing',

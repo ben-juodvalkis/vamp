@@ -102,6 +102,7 @@
     liveChainIndex,
     sameDevices
   } from '$lib/utils/chainDrop';
+  import { padChainOf } from './chain/padChain';
   import { ChainReorder } from './chain/useChainReorder.svelte';
   import {
     chainLayout,
@@ -132,7 +133,7 @@
   import { effectTypeOf, openEffectView } from '$lib/services/effectView.svelte';
   import { trackHoldScope } from '$lib/stores/v6/trackHoldScope.svelte';
   import { usePadChainRows } from '$lib/components/v6/central/usePadChainRows.svelte';
-  import { DEVICE_TYPE_INSTRUMENT, VM_PAD_FX, parseVmPadFx, padTileLabel } from '$lib/services/drumVirtualMacros';
+  import { padTileLabel } from '$lib/services/drumVirtualMacros';
   import { trackDeviceGlance } from '$lib/components/v6/tracks/composables/useTrackDevice.svelte';
   import { rgbToHex, trackInk } from '$lib/utils/formatters/trackFormatters';
   import { paintModeReactive } from '$lib/utils/paintMode.svelte';
@@ -198,22 +199,7 @@
   provideFxScope(() => padScope);
 
   /** The pad's chain in order: its instrument and effects, the records where the pad's row has sent them. */
-  const padChain = $derived.by(() => {
-    if (!padScope) return null;
-    const fx = parseVmPadFx(selectedTrackStore.propertyValue(padScope.rackPath, VM_PAD_FX))?.get(padScope.note) ?? [];
-    const records = new Map(selectedTrackStore.padDevices(padScope.padPath).map((d) => [d.devicePath, d]));
-    return fx.filter((d) => !isHiddenFromChain(d)).map((d) => {
-      const devicePath = `${padScope.padPath}/devices/${d.index}`;
-      const device: DeviceRecord = records.get(devicePath) ?? {
-        devicePath,
-        name: d.name,
-        className: d.className,
-        params: new Map(),
-        properties: new Map()
-      };
-      return { device, instrument: d.type === DEVICE_TYPE_INSTRUMENT };
-    });
-  });
+  const padChain = $derived(padScope ? padChainOf(padScope) : null);
 
   /** Picks are the pad's under a pad scope, as the grid's tiles read them. */
   const pickScope = $derived(padScope?.padPath ?? trackPath);

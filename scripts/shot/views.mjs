@@ -752,6 +752,29 @@ export const TOURS = {
 		])
 	},
 
+	'effect-rows': {
+		description: 'The effect rows and the strip of extras over them (ADR-563, ADR-570).',
+		crop: '[data-debug="devices-panel"]',
+		states: [
+			{
+				name: 'rows-extras-many',
+				description: 'Every palette effect with no place, two Auto Filters, a rack: the strip at its fullest, the Phaser\'s view up',
+				scenePatch: (scene) =>
+					setTrackDevices(scene, CHAIN_DEMO_TRACK, [
+						CHAIN_DEMO_DEVICES[0], 'Auto Filter', 'Saturator', viewOnly('gate'), viewOnly('compressor'), chainView('redux'), viewOnly('phaser'),
+						'Auto Filter', chainView('comb'), viewOnly('wah'), CHAIN_DEMO_DEVICES[5], 'Echo'
+					]),
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: '[data-debug="effect-extras"] [aria-label="Open Phaser"]' }, { wait: 300 }]
+			},
+			{
+				name: 'rows-extras-pad',
+				description: 'A pad latched whose chain has a Saturator: the strip is the pad\'s, clear of its name chip',
+				scenePatch: (scene) => setTrackDevices(scene, 0, [{ name: 'Drum-Rack', padChains: { 50: ['Saturator', 'Echo'] } }, 'Compressor']),
+				steps: [openInstrument(0), { click: '.pad-tile[data-note="50"]' }, { wait: 300 }]
+			}
+		]
+	},
+
 	// The whole iPad layout (Vamp for iPad's shell), one state a pilot view,
 	// for judging the shell and a view together (ADR-544), and the cases that
 	// test a strip's selection against recording. `--full` for the whole
