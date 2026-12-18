@@ -264,7 +264,10 @@ class TemperatureMixin:
         clip = cs.clip
 
         def _on_loop_jump(cs=cs):
-            cs.temp_variation_pending = True
+            # The shuffle lane's own jumps are no pass of the clip: while it
+            # holds the clip it counts them (``_count_passes``).
+            if not inst.slices.moved:
+                cs.temp_variation_pending = True
 
         def _on_notes(cs=cs):
             cs.temp_notes_changed = True

@@ -9,6 +9,10 @@
 	 * One slice a step, so a finger drawn across the grid draws the order. The
 	 * steps are the track Permute's `Slice` parameters; the surface moves the
 	 * clip's playback position (`sequencer_slices.py`) and never edits it.
+	 *
+	 * Temperature (ADR-568) plays variations of the drawn order without
+	 * changing it: the grid keeps showing what was drawn, and the bright cell
+	 * in the playing column is the slice that sounds.
 	 */
 	import { sequencerStore, DIVISION_OPTIONS } from '$lib/stores/v6/sequencerStore.svelte';
 	import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
@@ -25,6 +29,8 @@
 	let length = $derived(Math.max(MIN_LENGTH, Math.round(sequencerStore.sliceLength)));
 	let steps = $derived(sequencerStore.sliceSteps);
 	let current = $derived(sequencerStore.isPlaying ? sequencerStore.sliceCurrentStep : -1);
+	let played = $derived(sequencerStore.slicePlayed);
+	let temperature = $derived(sequencerStore.sliceTemperature);
 	let scheme = $derived(selectedAmountScheme());
 	let rateLabel = $derived(DIVISION_OPTIONS[Math.round(sequencerStore.sliceRate)]?.label ?? '');
 
@@ -32,7 +38,8 @@
 	// the Permute view's do.
 	let device = $derived(sequencerStore.sliceDevice);
 	$effect(() => {
-		if (device && sequencerStore.isLoading) sequencerStore.onDeviceLoaded(device);
+		if (!device) sequencerStore.resetToGhost();
+		else if (sequencerStore.isLoading) sequencerStore.onDeviceLoaded(device);
 	});
 
 	// The grid is one surface: each finger paints the cell it is over, and a
@@ -106,46 +113,75 @@
 				onInteraction={(v) => sequencerStore.handleSliceRateChange(Math.round(v * RATES))}
 			/>
 		</div>
+		<div class="cell" class:inert={sequencerStore.sliceTemperatureMissing}>
+			<DeviceSlider
+				value={temperature}
+				title="Temp"
+				icon="temperature"
+				face="knob"
+				knobSize="m"
+				knobFit
+				color={scheme}
+				onInteraction={sequencerStore.handleSliceTemperatureChange}
+			/>
+		</div>
 	</div>
 	<div class="seam"><SectionDivider orientation="vertical" /></div>
 
-	<div
-		class="grid"
-		class:off={!sequencerStore.sliceEnabled}
-		bind:this={grid}
-		role="application"
-		aria-label="Slice order: {steps.slice(0, length).map((s) => s + 1).join(' ')}"
-		style:--n={length}
-		onpointerdown={onDown}
-		onpointermove={onMove}
-		onpointerup={onUp}
-		onpointercancel={onUp}
-	>
-		{#each { length } as _, r (r)}
-			{@const row = length - 1 - r}
-			{#each { length } as _, col (col)}
-				<div
-					class="slot"
-					class:beat={Math.floor(col / 4) % 2 === 1}
-					class:home={row === col}
-					class:on={steps[col] === row}
-					class:now={current === col}
-					data-step={col}
-					data-slice={row}
-				></div>
+	{#if sequencerStore.sliceMissing}
+		<p class="note">This track's Permute is an older one that cannot shuffle. Delete it and draw here again to load the new one.</p>
+	{:else}
+		<div
+			class="grid"
+			class:off={!sequencerStore.sliceEnabled}
+			bind:this={grid}
+			role="application"
+			aria-label="Slice order: {steps.slice(0, length).map((s) => s + 1).join(' ')}"
+			style:--n={length}
+			onpointerdown={onDown}
+			onpointermove={onMove}
+			onpointerup={onUp}
+			onpointercancel={onUp}
+		>
+			{#each { length } as _, r (r)}
+				{@const row = length - 1 - r}
+				{#each { length } as _, col (col)}
+					<div
+						class="slot"
+						class:beat={Math.floor(col / 4) % 2 === 1}
+						class:home={row === col}
+						class:on={steps[col] === row}
+						class:now={current === col}
+						class:sounding={current === col && played === row}
+						data-step={col}
+						data-slice={row}
+					></div>
+				{/each}
 			{/each}
-		{/each}
-	</div>
+		</div>
+	{/if}
 
 	<div class="seam"><SectionDivider orientation="vertical" /></div>
 	<div class="side">
-		<button type="button" class="physical-button act" use:press={{ onPress: sequencerStore.diceSlices }}>Dice</button>
+		<button type="button" class="physical-button act" disabled={sequencerStore.sliceMissing} use:press={{ onPress: sequencerStore.diceSlices }}>Dice</button>
 		<button type="button" class="physical-button act" disabled={!sequencerStore.sliceEnabled} use:press={{ onPress: sequencerStore.resetSlices }}>Reset</button>
 		<button type="button" class="physical-button act" use:press={{ onPress: () => centralDisplayStore.setView('permute', undefined, null, 'Permute') }}>Permute</button>
 	</div>
 </div>
 
 <style>
+	.note {
+		flex: 1 1 0;
+		align-self: center;
+		max-width: 34ch;
+		margin: 0 auto;
+		text-align: center;
+		font-size: 16px;
+	}
+	.inert {
+		opacity: 0.35;
+		pointer-events: none;
+	}
 	.shuffle {
 		display: flex;
 		gap: var(--central-gap);
@@ -207,7 +243,7 @@
 	.grid.off .slot.on {
 		background: color-mix(in srgb, var(--ink) 50%, transparent);
 	}
-	.slot.on.now {
+	.slot.sounding {
 		background: color-mix(in srgb, var(--ink), white 45%);
 		box-shadow: inset 0 0 0 3px var(--foreground);
 	}

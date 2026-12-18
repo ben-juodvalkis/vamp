@@ -38,14 +38,14 @@ beforeEach(() => {
 
 describe('permuteStepStore', () => {
 	it('reports idle for a device it has never heard from', () => {
-		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: -1, pitch: -1, slice: -1 });
+		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: -1, pitch: -1, slice: -1, slicePlayed: -1 });
 	});
 
 	it('stores mute and pitch independently for one device', () => {
 		applyPermuteStep(DEV_A, 'mute', 3);
 		applyPermuteStep(DEV_A, 'pitch', 6);
 
-		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: 3, pitch: 6, slice: -1 });
+		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: 3, pitch: 6, slice: -1, slicePlayed: -1 });
 	});
 
 	it('writing one kind preserves the other', () => {
@@ -53,7 +53,7 @@ describe('permuteStepStore', () => {
 		applyPermuteStep(DEV_A, 'pitch', 6);
 		applyPermuteStep(DEV_A, 'mute', 4);
 
-		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: 4, pitch: 6, slice: -1 });
+		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: 4, pitch: 6, slice: -1, slicePlayed: -1 });
 	});
 
 	it('keeps devices independent', () => {
@@ -68,7 +68,7 @@ describe('permuteStepStore', () => {
 		applyPermuteStep(DEV_A, 'mute', 0);
 		applyPermuteStep(DEV_A, 'pitch', -1);
 
-		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: 0, pitch: -1, slice: -1 });
+		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: 0, pitch: -1, slice: -1, slicePlayed: -1 });
 	});
 
 	it('rejects an unknown kind', () => {
@@ -88,7 +88,7 @@ describe('permuteStepStore', () => {
 		clearPermuteSteps();
 
 		expect(permuteStepStore.size()).toBe(0);
-		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: -1, pitch: -1, slice: -1 });
+		expect(permuteStepStore.get(DEV_A)).toEqual({ mute: -1, pitch: -1, slice: -1, slicePlayed: -1 });
 	});
 
 	it('clears on bridge-resync so a reconnect never paints a stale step', () => {

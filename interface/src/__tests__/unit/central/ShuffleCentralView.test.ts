@@ -10,13 +10,20 @@ const store = vi.hoisted(() => ({
 	sliceLength: 8,
 	sliceRate: 6,
 	sliceCurrentStep: 2,
+	slicePlayed: 5,
+	sliceTemperature: 0.4,
+	sliceMissing: false,
+	sliceTemperatureMissing: false,
 	sliceEnabled: true,
-	sliceDevice: undefined,
+	sliceDevice: undefined as unknown,
 	isPlaying: true,
 	isLoading: false,
 	handleSliceSet: vi.fn(),
 	handleSliceLengthChange: vi.fn(),
 	handleSliceRateChange: vi.fn(),
+	handleSliceTemperatureChange: vi.fn(),
+	resetToGhost: vi.fn(),
+	onDeviceLoaded: vi.fn(),
 	resetSlices: vi.fn(),
 	diceSlices: vi.fn()
 }));
@@ -69,5 +76,24 @@ describe('ShuffleCentralView', () => {
 		await fireEvent.pointerDown(grid, { ...at(7, 7), pointerId: 2 });
 		await fireEvent.pointerMove(grid, at(1, 0));
 		expect(store.handleSliceSet.mock.calls).toEqual([[0, 0], [7, 7], [1, 0]]);
+	});
+
+	it('brightens the slice that sounds, not the one drawn, while Temperature moves it', () => {
+		const { container } = mount();
+		const lit = [...container.querySelectorAll<HTMLElement>('.slot.sounding')];
+		expect(lit.map((el) => [el.dataset.step, el.dataset.slice])).toEqual([['2', '5']]);
+	});
+
+	it('forgets the last load when the track has no Permute, so the next one takes the drawing', () => {
+		mount();
+		expect(store.resetToGhost).toHaveBeenCalled();
+	});
+
+	it('says so in place of the grid when the Permute is too old to shuffle', () => {
+		store.sliceMissing = true;
+		const { container } = render(ShuffleCentralView);
+		expect(container.querySelector('.grid')).toBeNull();
+		expect(container.textContent).toContain('older one');
+		store.sliceMissing = false;
 	});
 });

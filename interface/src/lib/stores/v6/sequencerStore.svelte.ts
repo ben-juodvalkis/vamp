@@ -380,7 +380,16 @@ let sliceRate = $derived(readSlice('sliceRate'));
 /** 0-based slice per step; a value past the length wraps into it, as the engine reads it. */
 let sliceSteps = $derived(SLICE_STEP_ROLES.map((r) => (Math.round(readSlice(r)) - 1) % Math.max(1, sliceLength)));
 let sliceCurrentStep = $derived(sliceDevice ? permuteStepStore.get(sliceDevice.devicePath).slice : -1);
-let sliceEnabled = $derived(sliceSteps.slice(0, sliceLength).some((s, i) => s !== i));
+let slicePlayed = $derived(sliceDevice ? permuteStepStore.get(sliceDevice.devicePath).slicePlayed : -1);
+let sliceTemperature = $derived(readSlice('sliceTemperature'));
+/** A Permute loaded before the lane (or its Temperature) existed has no such parameter to write. */
+let sliceMissing = $derived(lacks('slice1'));
+let sliceTemperatureMissing = $derived(lacks('sliceTemperature'));
+function lacks(role: PermuteRole): boolean {
+  // A device known by presence alone (its records still on the way) lacks nothing yet.
+  return !!sliceDevice && sliceDevice.params.size > 0 && !!sliceLayout?.positional.includes(role);
+}
+let sliceEnabled = $derived(sliceTemperature > 0 || sliceSteps.slice(0, sliceLength).some((s, i) => s !== i));
 
 let isPlaying = $derived(session.isPlaying);
 let color = $derived(DEVICE_PRESETS.sequencer?.color ?? DEVICE_PRESETS.utility.color);
@@ -450,8 +459,12 @@ function handleSliceLengthChange(length: number) {
 function handleSliceRateChange(rateIndex: number) {
   writeSlice('sliceRate', rateIndex);
 }
-/** Every step back to its own slice: the clip as it is. */
+function handleSliceTemperatureChange(value: number) {
+  writeSlice('sliceTemperature', value);
+}
+/** The clip as it is: every step back to its own slice, and Temperature at 0. */
 function resetSlices() {
+  if (sliceTemperature !== 0) writeSlice('sliceTemperature', 0);
   SLICE_STEP_ROLES.forEach((role, i) => writeSlice(role, i + 1));
 }
 /** A random slice on every playing step. */
@@ -533,6 +546,10 @@ export const sequencerStore = {
   get sliceLength() { return sliceLength; },
   get sliceRate() { return sliceRate; },
   get sliceCurrentStep() { return sliceCurrentStep; },
+  get slicePlayed() { return slicePlayed; },
+  get sliceTemperature() { return sliceTemperature; },
+  get sliceMissing() { return sliceMissing; },
+  get sliceTemperatureMissing() { return sliceTemperatureMissing; },
   get sliceEnabled() { return sliceEnabled; },
   get temperature() { return temperature; },
   get chance() { return chance; },
@@ -569,6 +586,7 @@ export const sequencerStore = {
   handleSliceSet,
   handleSliceLengthChange,
   handleSliceRateChange,
+  handleSliceTemperatureChange,
   resetSlices,
   diceSlices,
 

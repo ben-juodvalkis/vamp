@@ -5,10 +5,11 @@ line of the launch quantization read at the call, one pending at a time."""
 from __future__ import annotations
 
 import math
+import random
 
 import pytest
 
-from components.sequencer_slices import KIND_SLICE
+from components.sequencer_slices import KIND_SLICE, draw, vary
 from test_sequencer_component import FakeClip, FakeSlot, FakeSong, FakeTrack, build, thin_permute
 
 GRID = {4: 4.0, 7: 1.0, 9: 0.5, 11: 0.25}
@@ -53,8 +54,9 @@ def rig(slices=None, length=8, rate=6, tempo=120.0, **clip):
         values["Slice %d" % (i + 1)] = float(i + 1)
     dev = thin_permute(dict(values, **{"Slice Length": length, "Slice Rate": rate}))
     song = FakeSong(tempo=tempo)
-    song.clip_trigger_quantization = BAR
+    song.clip_trigger_quantization, song.signature_denominator = BAR, 4
     c = LoopingClip(song, **clip)
+    c.launch_quantization = 0  # Global
     track = FakeTrack([dev], [FakeSlot(c)], playing_slot_index=0)
     track.fired_slot_index = -1
     song.tracks = [track]
@@ -202,3 +204,158 @@ def test_the_step_is_reported_and_goes_idle_on_stop():
     song.is_playing = False
     comp.tick()
     assert rec.steps(KIND_SLICE)[-1][2] == -1
+
+
+# --- letting go, launching, seeking ------------------------------------------
+
+REVERSED = [8, 7, 6, 5, 4, 3, 2, 1]
+REVERSED_16THS = [14, 15, 12, 13, 10, 11, 8, 9, 6, 7, 4, 5, 2, 3, 0, 1]
+
+
+@pytest.mark.parametrize("tempo", [100.0, 120.0, 200.0])
+def test_deleting_the_device_at_any_moment_lands_the_clip_home(tempo):
+    for i in range(20):
+        song, comp, clip, track, *_ = rig(REVERSED, tempo=tempo)
+        run(song, comp, clip, 0.0, 5.0 + i * 0.05)
+        track.devices = []
+        comp.rescan()
+        run(song, comp, clip, song.current_song_time, 10.0)
+        assert clip.shift % 4.0 == pytest.approx(0.0, abs=1e-6), i
+
+
+def test_no_jump_is_asked_for_on_the_line_a_launch_waits_for():
+    song, comp, clip, track, *_ = rig(REVERSED)
+    run(song, comp, clip, 0.0, 5.0)
+    track.fired_slot_index = 0
+    run(song, comp, clip, 5.0, 8.0)
+    assert clip.pending is None and clip.scrubs[-1][0] == 7.5  # the others went on
+    clip.launched, clip.shift = 8.0, 0.0
+    track.fired_slot_index = -1
+    assert run(song, comp, clip, 8.0, 16.0)[16:] == REVERSED_16THS
+
+
+def test_a_launch_never_seen_waiting_is_noticed_by_where_the_clip_is():
+    song, comp, clip, *_ = rig(REVERSED)
+    run(song, comp, clip, 0.0, 5.5)
+    clip.launched, clip.shift, clip.pending = 5.5, 0.0, None
+    run(song, comp, clip, 5.5, 12.0)
+    s = comp.stats()["instances"][0]["slices"]
+    assert s["origin"] % 4.0 == 1.5
+
+
+def test_a_moved_song_position_takes_home_along():
+    song, comp, clip, *_ = rig(REVERSED)
+    run(song, comp, clip, 0.0, 5.7)  # the last jump has landed, the next is not asked for
+    clip.launched += 3.0  # the clip plays on while the song position jumps
+    run(song, comp, clip, 8.7, 12.0)
+    assert comp.stats()["instances"][0]["slices"]["origin"] % 4.0 == 3.0
+
+
+def test_another_clip_is_never_sent_home_for_the_last():
+    song, comp, clip, track, *_ = rig(REVERSED)
+    run(song, comp, clip, 0.0, 5.0)
+    shot = LoopingClip(song, length=16.0, launched=5.0)
+    shot.looping = False
+    track.clip_slots.append(FakeSlot(shot))
+    track.playing_slot_index = 1
+    run(song, comp, shot, 5.0, 8.0)
+    track.devices = []
+    comp.rescan()
+    run(song, comp, shot, 8.0, 9.0)
+    assert shot.scrubs == []
+
+
+def test_a_clip_it_can_no_longer_shuffle_goes_home_first():
+    song, comp, clip, *_ = rig(REVERSED)
+    run(song, comp, clip, 0.0, 5.0)
+    clip.looping = False
+    run(song, comp, clip, 5.0, 7.0)
+    assert clip.shift % 4.0 == pytest.approx(0.0, abs=1e-6)
+    n = len(clip.scrubs)
+    run(song, comp, clip, 7.0, 12.0)
+    assert len(clip.scrubs) == n
+
+
+def test_the_notes_temperature_rolls_once_a_pass_however_the_clip_jumps():
+    song, comp, clip, *_ = rig(REVERSED)
+    run(song, comp, clip, 0.0, 5.0)
+    inst = next(iter(comp._instances.values()))
+    cs = inst.clip_state
+    cs.base_model = {}
+    n = []
+
+    def service(i):
+        if cs.temp_variation_pending:
+            cs.temp_variation_pending = False
+            n.append(song.current_song_time)
+
+    comp._service_temperature = service
+    run(song, comp, clip, 5.0, 17.0)
+    assert [round(t) for t in n] == [8, 12, 16]
+    cs.base_model = None
+
+
+# --- Temperature (ADR-568) ----------------------------------------------------
+
+DRAWN = [0, 1, 4, 3, 4, 1, 6, 7]
+
+
+def test_no_temperature_is_the_pattern_as_drawn():
+    assert vary(DRAWN, draw(8, random.Random(1)), 0.0, 2) == DRAWN
+
+
+def test_more_temperature_moves_more_steps_and_keeps_the_ones_moved():
+    rng = random.Random(3)
+    moved = {t: 0 for t in (0.1, 0.4, 0.7, 1.0)}
+    for _ in range(200):
+        draws, before = draw(8, rng), set()
+        for t in moved:
+            out = vary(DRAWN, draws, t, 2)
+            assert all(0 <= v < 8 for v in out)
+            now = {i for i, v in enumerate(out) if v != DRAWN[i]}
+            assert before <= now
+            moved[t] += len(now)
+            before = now
+    counts = list(moved.values())
+    assert counts == sorted(counts) and counts[0] < 200 * 8 * 0.15 and counts[-1] > 200 * 8 * 0.6
+
+
+def test_the_first_step_holds_and_the_last_quarter_goes_first():
+    rng, hits = random.Random(5), [0] * 16
+    plain = list(range(16))
+    for _ in range(600):
+        for i, v in enumerate(vary(plain, draw(16, rng), 0.5, 4)):
+            hits[i] += v != i
+    assert hits[0] == min(hits)
+    assert hits[0] < hits[4] < hits[5] < hits[13]
+
+
+def test_turning_temperature_up_shuffles_and_back_to_0_returns_the_drawn_pattern():
+    song, comp, clip, _t, dev, rec = rig(REVERSED)
+    run(song, comp, clip, 0.0, 4.0)
+    dev.param("Slice Temperature").value = 1.0
+    comp.rescan()
+    passes = [tuple(run(song, comp, clip, b, b + 4.0)) for b in (4.0, 8.0, 12.0, 16.0)]
+    assert len(set(passes)) > 2 and all(p != tuple(REVERSED_16THS) for p in passes)
+    assert [dev.param("Slice %d" % (i + 1)).value for i in range(8)] == REVERSED
+    dev.param("Slice Temperature").value = 0.0
+    comp.rescan()
+    assert run(song, comp, clip, 20.0, 28.0)[16:] == REVERSED_16THS
+
+
+def test_an_undrawn_pattern_varies_too_and_goes_home_at_0():
+    song, comp, clip, _t, dev, rec = rig()
+    dev.param("Slice Temperature").value = 0.8
+    comp.rescan()
+    run(song, comp, clip, 0.0, 8.0)
+    assert clip.scrubs
+    dev.param("Slice Temperature").value = 0.0
+    comp.rescan()
+    assert run(song, comp, clip, 8.0, 16.0)[16:] == list(range(16))
+
+
+def test_the_slice_played_is_reported_with_the_step():
+    song, comp, clip, _t, _d, rec = rig(REVERSED)
+    run(song, comp, clip, 0.0, 4.0)
+    sent = [a for a in rec.steps(KIND_SLICE)]
+    assert [(a[2], a[3]) for a in sent[:3]] == [(0, 7), (1, 6), (2, 5)]

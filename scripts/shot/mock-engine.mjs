@@ -178,10 +178,10 @@ export function createMockEngine({ scene, log = () => {}, onInbound = null, live
 	 * which is exactly the state a session view most needs to show.
 	 */
 	const sendPlayingSlots = (ws) => {
-		for (const { devicePath, mute, pitch, slice } of resolved.permuteSteps ?? []) {
+		for (const { devicePath, mute, pitch, slice, slicePlayed } of resolved.permuteSteps ?? []) {
 			send(ws, '/looping/v3/permute/step', [devicePath, 'mute', mute]);
 			send(ws, '/looping/v3/permute/step', [devicePath, 'pitch', pitch]);
-			send(ws, '/looping/v3/permute/step', [devicePath, 'slice', slice]);
+			send(ws, '/looping/v3/permute/step', [devicePath, 'slice', slice, slicePlayed]);
 		}
 		// One still frame per Tone Shaper, as its device would send through the
 		// bridge; the view draws nothing of the spectrum or the curve without.

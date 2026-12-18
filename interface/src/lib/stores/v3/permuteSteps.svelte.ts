@@ -2,7 +2,7 @@
  * v3 Permute step-position telemetry store.
  *
  * Wire:
- *   /looping/v3/permute/step [devicePath:string, kind:"mute"|"pitch"|"slice", step:int]
+ *   /looping/v3/permute/step [devicePath:string, kind:"mute"|"pitch"|"slice", step:int, slice?:int]
  *
  * Lives on its own module next to `meters.svelte.ts`, for the same reason
  * meters do: this is high-rate ephemeral telemetry (~10 Hz per sequencer,
@@ -51,9 +51,11 @@ export interface PermuteStepRecord {
 	pitch: number;
 	/** Current shuffle step (ADR-567), 0..15; -1 when idle/stopped. */
 	slice: number;
+	/** The slice that step plays (0-based), Temperature's change included; -1 when idle. */
+	slicePlayed: number;
 }
 
-const IDLE: PermuteStepRecord = { mute: -1, pitch: -1, slice: -1 };
+const IDLE: PermuteStepRecord = { mute: -1, pitch: -1, slice: -1, slicePlayed: -1 };
 
 /** Module-local reactive state, keyed by `tracks/<N>/devices/<M>`. No
  *  entry until the first step fire lands for that device. SvelteMap so
@@ -76,12 +78,13 @@ export const permuteStepStore = {
 export function applyPermuteStep(
 	devicePath: string,
 	kind: PermuteStepKind,
-	step: number
+	step: number,
+	slicePlayed = -1
 ): boolean {
 	if (!devicePath) return false;
 	if (kind !== 'mute' && kind !== 'pitch' && kind !== 'slice') return false;
 	const prev = steps.get(devicePath) ?? IDLE;
-	steps.set(devicePath, { ...prev, [kind]: step });
+	steps.set(devicePath, kind === 'slice' ? { ...prev, slice: step, slicePlayed } : { ...prev, [kind]: step });
 	return true;
 }
 
