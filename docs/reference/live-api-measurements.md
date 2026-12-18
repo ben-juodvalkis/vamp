@@ -411,6 +411,9 @@ tested against the same numbers in `deviceControls.presets.test.ts`).
 
 ## Quantization values
 
+Writing `Song.clip_trigger_quantization` leaves no undo step (13.0b32, 2026-12-18: eight writes on
+top of a tempo edit, one `undo()` took back the tempo).
+
 `Song.clip_trigger_quantization` (launch quantization), in Live's order, coarse to fine:
 
 | Value | | Value | |
