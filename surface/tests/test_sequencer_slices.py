@@ -448,7 +448,8 @@ def test_an_octave_step_plays_up_without_moving_the_clip():
     song, comp, clip = octave_rig([1, 2, 3, 4, 5, 6, 7, 8], [3])
     changes = coarse(song, comp, clip, 4.0, 8.0)
     assert [p for _, p in changes] == [2, 14, 2]
-    assert changes[1][0] == pytest.approx(5.0, abs=0.06) and changes[2][0] == pytest.approx(5.5, abs=0.06)
+    # A 1/32 early, as the pitch lane is.
+    assert changes[1][0] == pytest.approx(4.875, abs=0.03) and changes[2][0] == pytest.approx(5.375, abs=0.03)
     assert clip.scrubs == []
 
 
@@ -472,3 +473,19 @@ def test_stopping_on_an_octave_step_gives_the_pitch_back():
     song.is_playing = False
     comp.tick()
     assert clip.pitch_coarse == 2
+
+
+@pytest.mark.parametrize("tempo", [70.0, 120.0, 180.0])
+def test_an_octave_step_switches_on_audio_when_a_pitch_step_does(tempo):
+    def switches(lane):
+        song, comp, clip, _t, dev, _r = rig(is_midi=False, tempo=tempo)
+        clip.pitch_coarse = 0
+        dev.param("%s 2" % lane).value = 1.0
+        dev.param("Pitch Rate").value = 6.0
+        comp.rescan()
+        # Timed as a live engine is: with the lookahead the rig helper turns off.
+        comp._lookahead = True
+        return coarse(song, comp, clip, 4.0, 7.0)
+
+    assert switches("Slice Octave") == switches("Pitch")
+    assert len(switches("Pitch")) == 3

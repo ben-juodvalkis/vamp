@@ -271,22 +271,31 @@ class SliceMixin:
 
     def _tick_sound(self, inst, song_time: float, tempo: float, tps: float, length: int) -> None:
         """Silence the track while the step sounding is off, and put it an
-        octave up while that step is. Notes need the mute and pitch lanes'
-        lead, since Live reads a note as it starts it. An audio clip's gain
-        and pitch act at once, so they get one tick: any earlier and the end
-        of a rest would let the clip be heard before its jump."""
-        if inst.clip_state is not None and inst.clip_state.is_audio:
-            lead = self._interval_ema * tempo / 60.0
-        else:
-            lead = sm.lead_ticks(self._interval_ema, tempo, tps) / float(sm.TICKS_PER_QUARTER_NOTE)
-        step = int(math.floor((song_time + lead) * sm.TICKS_PER_QUARTER_NOTE / tps)) % length
-        resting = self._slice_at(inst, step, length) == REST
-        if resting != inst.slices.resting:
-            inst.slices.resting = resting
+        octave up while that step is.
+
+        Both take the mute and pitch lanes' lead (a 1/32), so an octave step
+        and a pitch step on one line switch together. Only a rest on an audio
+        clip takes less, one tick: its gain acts at once, and any earlier the
+        end of the rest would let the clip be heard before its jump."""
+        s = inst.slices
+        lane = sm.lead_ticks(self._interval_ema, tempo, tps)
+
+        def step_at(lead: float) -> int:
+            return int(math.floor((song_time * sm.TICKS_PER_QUARTER_NOTE + lead) / tps)) % length
+
+        audio = inst.clip_state is not None and inst.clip_state.is_audio
+        tick = self._interval_ema * tempo / 60.0 * sm.TICKS_PER_QUARTER_NOTE
+        resting = self._slice_at(inst, step_at(min(tick, lane) if audio else lane), length) == REST
+        if resting != s.resting:
+            s.resting = resting
             self._sync_silence(inst)
-        octave = not resting and float(inst.values.get(SLICE_OCTAVE_ROLES[step]) or 0.0) >= 0.5
-        if octave != inst.slices.octave:
-            inst.slices.octave = octave
+        step = step_at(lane)
+        octave = (
+            self._slice_at(inst, step, length) != REST
+            and float(inst.values.get(SLICE_OCTAVE_ROLES[step]) or 0.0) >= 0.5
+        )
+        if octave != s.octave:
+            s.octave = octave
             self._apply_pitch(inst, self._octave_up(inst))
 
     def _play_slice(self, inst, s, cs, song_time, line, shift, shuffled, step_beats, numer) -> None:
