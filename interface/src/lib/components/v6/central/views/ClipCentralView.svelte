@@ -28,6 +28,7 @@ import { logger } from '$lib/utils/logger';
 	import { rgbToHex } from '$lib/utils/formatters/trackFormatters';
 	import { selectedTrackInk, selectedTrackScheme } from '$lib/utils/selectedTrackInk';
 	import ClipEditorView from './ClipEditorView.svelte';
+	import { useClipEnvelope } from '$lib/components/v6/central/useClipEnvelope.svelte';
 	import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
 	import {
 		VM,
@@ -338,6 +339,8 @@ import { logger } from '$lib/utils/logger';
 	// ADR-435: under a pad scope the store is the pad's Permute, and
 	// Temperature does nothing there — one pitch has nothing to swap.
 	let temperatureInert = $derived(sequencerStore.temperatureInert);
+
+	const envelope = useClipEnvelope();
 </script>
 
 <!--
@@ -349,7 +352,7 @@ import { logger } from '$lib/utils/logger';
 	{#snippet controls()}
 
 <!--
-	7 equal columns (8 on audio) over two rows,
+	7 equal columns (9 on audio) over two rows,
 	each always grid-placed by number (the class names are the DOM's order,
 	not the screen's — see the `.col-N { grid-column }` table for where each
 	one actually lands). Every column spans both rows; each slider has a
@@ -632,6 +635,39 @@ import { logger } from '$lib/utils/logger';
 			</div>
 		</div>
 
+		<!-- Last: ATTACK over RELEASE, Clip Envelope's two knobs (ADR-572).
+		     The first drag puts the device on the track. -->
+		<div class="col col-env transition-opacity duration-200 {envelope.loaded ? 'opacity-100' : 'opacity-30'}" data-clip-envelope>
+			<div class="stacked-btns">
+				<div class="btn-cell">
+					<DeviceSlider
+						value={envelope.value('attack')}
+						title="Attack"
+						face="knob"
+						knobInside
+						icon="attack"
+						color={trackScheme}
+						min={0}
+						max={100}
+						onInteraction={(val) => envelope.set('attack', val)}
+					/>
+				</div>
+				<div class="btn-cell">
+					<DeviceSlider
+						value={envelope.value('release')}
+						title="Release"
+						face="knob"
+						knobInside
+						icon="release"
+						color={trackScheme}
+						min={5}
+						max={100}
+						onInteraction={(val) => envelope.set('release', val)}
+					/>
+				</div>
+			</div>
+		</div>
+
 		<!-- Col 9: REC top + Group bottom (Dup Trk top until 2026-11-06). Dup Trk had the column to
 		     itself from 2026-09-13, when Replace left for the swap pill in the
 		     instrument and clip views (ADR-442); Group joined it because they
@@ -710,7 +746,7 @@ import { logger } from '$lib/utils/logger';
 	}
 
 	/* Equal columns at fixed positions (audio adds Pitch's):
-	     REC/Group · Del/Dup Trk · nav · Loop X2 · ±12 · Temp · Chance
+	     REC/Group · Del/Dup Trk · nav · Loop X2 · ±12 · Temp · Chance · Attack/Release
 	   A hairline seam split them in two from 2026-09-13 until 2026-11-30,
 	   when it went on the user's call. The grouping it marked (2026-09-13): what acts on the track or the clip | what shapes what the
 	   clip plays (Loop X2 or Reverse, ±12 or the audio pitch slider, Temp,
@@ -722,7 +758,7 @@ import { logger } from '$lib/utils/logger';
 	   included (it sat between +12 and −12). */
 	.outer {
 		display: grid;
-		grid-template-columns: repeat(7, 1fr);
+		grid-template-columns: repeat(8, 1fr);
 		grid-template-rows: repeat(2, minmax(0, 1fr));
 		gap: var(--central-gap);
 		min-height: 0;
@@ -741,10 +777,12 @@ import { logger } from '$lib/utils/logger';
 	   makes that rail five columns. */
 	.col-2 { grid-column: 6; }
 	.col-1 { grid-column: 7; }
-	.outer.audio { grid-template-columns: repeat(8, 1fr); }
+	.col-env { grid-column: 8; }
+	.outer.audio { grid-template-columns: repeat(9, 1fr); }
 	.outer.audio .col-pitch { grid-column: 6; }
 	.outer.audio .col-2 { grid-column: 7; }
 	.outer.audio .col-1 { grid-column: 8; }
+	.outer.audio .col-env { grid-column: 9; }
 
 	/* Full screen (ADR-526): the controls in one strip across the top, the
 	   note editor's toolbar at its right end (ADR-527), the note editor
@@ -779,6 +817,7 @@ import { logger } from '$lib/utils/logger';
 	.outer.one-row .col-pitch { order: 7; }
 	.outer.one-row .col-2 { order: 8; }
 	.outer.one-row .col-1 { order: 9; }
+	.outer.one-row .col-env { order: 10; }
 	.combo-editor { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; }
 
 	/* Stack of 3 switch buttons (warp modes), the lower box of the last column */
@@ -1084,7 +1123,10 @@ import { logger } from '$lib/utils/logger';
 	   full-height boxes until ADR-544). MIDI only: audio's Gain is ridden,
 	   and keeps its box, as do Pitch and the warp modes. */
 	.outer:not(.audio):not(.one-row) {
-		grid-template-columns: repeat(6, 1fr);
+		grid-template-columns: repeat(7, 1fr);
+	}
+	.outer:not(.audio):not(.one-row) .col-env {
+		grid-column: 7;
 	}
 	.outer:not(.audio):not(.one-row) .col-2 {
 		grid-column: 6;

@@ -308,6 +308,11 @@
         "why": "The Simpler view's Random slider: loaded the first time it moves, drawn only as that slider."
       },
       {
+        "className": "MxDeviceAudioEffect",
+        "deviceName": "Clip Envelope Exponential",
+        "why": "The Clip view's Attack and Release knobs (ADR-572): loaded the first time one moves, drawn only as those knobs."
+      },
+      {
         "className": "Tuner",
         "why": "Live's Tuner, whatever it is named: kept on the track for tuning, never wanted in the chain (the user, 2026-11-13). Class as saved sets record it (<Tuner> in the .als)."
       }
@@ -319,6 +324,15 @@
       "rel": "random-start/random-start.amxd",
       "amountParam": "Random Amount",
       "_note": "The Simpler view's Random slider (0..100 %). Not on a track until the slider first moves: the view loads it through device/load (the Place, the path inside it), and Live puts a MIDI effect at the head of the chain, ahead of the Simpler (2026-11-01). Live names the device after the .amxd file."
+    },
+    "clipEnvelope": {
+      "className": "MxDeviceAudioEffect",
+      "deviceName": "Clip Envelope Exponential",
+      "place": "Vamp Devices",
+      "rel": "Clip Envelope/Clip Envelope Exponential.amxd",
+      "attackParam": "Attack",
+      "releaseParam": "Release",
+      "_note": "The Clip view's Attack (0..100 %, default 0) and Release (5..100 %, default 100) knobs (ADR-572). Not on a track until one first moves; the surface lands it ahead of the track's audio effects by this file name. Live names the device after the .amxd file. Built in the clip-envelope repo (dist/); copy a new build over this one."
     },
     "_hiddenFromChainNote": "Devices the interface never draws as a device (Vamp's own, and Live's Tuner): not a chain overview cell (the track's, a drum pad's, or inside an unfolded rack), and never the device a strip's band shows. Matched by Live's class and, where a rule names one, the name Live gives the loaded file (a .amxd's file name); a rule with no deviceName hides every device of its class. The track's device list keeps them, since views index it by chain position, and a drag in the chain moves by Live's own index, so one hidden anywhere cannot shift where a dragged device lands. interface/src/lib/config/hiddenDevices.ts reads this.",
     "midiWheels": {
@@ -378,7 +392,7 @@
     "maxFolderDepth": 2,
     "_maxFolderDepth_note": "Cap folder nesting at this many levels in every Place (a Place can set its own, below). A folder at exactly this depth (root folders are depth 1) keeps its own presets, absorbs every preset nested below it, drops its subfolders, and de-dupes by name. e.g. Electric(1) \u2192 Rhodes Synth(2) \u2192 sub-genre folders(3+) collapse into one flat list under Rhodes Synth. Each Place's Samples folder is exempt and keeps its full nesting.",
     "effectsPlace": "",
-    "effectsHidden": ["Vamp-Recorder", "Vamp-Capture", "random-start", "Abstractions", "Grooves"],
+    "effectsHidden": ["Vamp-Recorder", "Vamp-Capture", "random-start", "Clip Envelope", "Abstractions", "Grooves"],
     "_effectsHiddenNote": "Folders (or files, by name without the extension) at the effects Place's top level the browser leaves out: the plumbing the app and the surface load on their own (2026-10-26). The rest is drawn on one screen, each folder's presets a headed section (diskScan.tidyEffectsPlace).",
     "_effectsPlaceNote": "The Place the chain overview's + Effect cell opens the browser on, by its name in Live's sidebar (2026-10-25, ADR-478). It is cataloged whether or not it is ticked in Settings, and stays off the browser's rail unless it is ticked; a named Place is laid out as one screen, its plumbing hidden (catalog.effectsHidden). Empty, the default since 2026-10-31 (Ben): Live's Audio Effects category, every audio effect with its presets, ticked or not (ADR-493). It was Vamp Devices from 2026-10-26, and the rig named its Audio-Midi Effects shelf in config/constants.local.json. Since 2026-11-01 (ADR-498) the Effects folder chosen in Settings \u2192 Places, saved in logs/effects.json, overrides it, and this is the fallback when nothing is saved; Vamp's own effect tiles find their files in that folder by name.",
     "places": {

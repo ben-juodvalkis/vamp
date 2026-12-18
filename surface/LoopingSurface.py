@@ -2107,6 +2107,11 @@ class LoopingSurface(ControlSurface):
             # By file name (ADR-498): any Wah.adg, and the configured one's.
             wah_path = wah_preset_path((constants.get("devices") or {}).get("wah"))
             head_presets = [WAH_FILE] + ([wah_path] if wah_path else [])
+            # ADR-572: the Clip view's Attack and Release land their device
+            # there too, ahead of any delay or reverb.
+            envelope = (constants.get("devices") or {}).get("clipEnvelope") or {}
+            if envelope.get("rel"):
+                head_presets.append(envelope["rel"])
             self._device_load_component = self._own(DeviceLoadComponent(
                 song=self.song,
                 browser=browser,
