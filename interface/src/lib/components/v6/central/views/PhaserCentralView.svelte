@@ -3,12 +3,12 @@
    * The Phaser-Flanger's view (the `phaser` slot), its unfolded panel left
    * to right (2026-11-06, was the pad alone; Live 12 manual §29.29):
    *
-   *   [Mode · FB Invert]
+   *   [Mode · FB Invert] | [pad: LFO Rate across, Feedback up]
    *   | [Phaser: Notches  Center / Spread  Blend; Flanger or Doubler: Time]
    *   | [LFO Waveform, 2 x 5] [the wave drawn, over Amount  Duty Cyc]
    *   | [Env Fol over Env] | [Warmth / Output] [Dry/Wet]
    *
-   * on one face grid (ADR-510), sections 1 · 2 · 3 · 1 · 2, every knob
+   * on one face grid (ADR-510), sections 1 · 2 · 2 · 3 · 1 · 2, every knob
    * medium.
    *
    * Re-laid for Ink (ADR-544, 2026-11-17). The output column was three
@@ -19,9 +19,11 @@
    * wave is drawn beside it over the two knobs that shape it. Env Fol sits
    * over the Env it switches, in a section of its own.
    *
-   * LFO 1's Freq and Feedback are the chain cell's pad (the `phaser`
-   * control, deviceControls, ADR-479), drawn above this view, so the view
-   * no longer draws that pad too (user, 2026-11-06). Indices,
+   * LFO 1's Freq and Feedback are the `phaser` control's pad
+   * (deviceControls, ADR-479). The view left it to the chain cell above it
+   * from 2026-11-06 until the effect rows took the chain's place (ADR-571).
+   * It stands second, its header clear of the corner's arrows (ADR-564).
+   * Indices,
    * ranges and labels measured on the rig (device_dump, 2026-11-06): 1 LFO
    * Amount, 2 LFO Wave 0..9, 12 LFO Morph (Live's Duty Cycle, -100..100 %),
    * 14 Env Enabled, 15 Env Amount (-1..1 on 0..1), 18 Mode 0..2, 19 Notches
@@ -33,6 +35,9 @@
    * NO {#if device} gate - every control handles its own ghost state.
    */
   import ScrubTabs from '$lib/components/v6/device-panel/ScrubTabs.svelte';
+  import { setContext } from 'svelte';
+  import { PICTURE_CONTEXT } from '$lib/components/v6/browser/devicePictures';
+  import ControlTile from '$lib/components/v6/device-panel/ControlTile.svelte';
   import DeviceSlider from '$lib/components/v6/device-panel/DeviceSlider.svelte';
   import { press } from '$lib/actions/press';
   import FaceGrid from '../FaceGrid.svelte';
@@ -44,6 +49,9 @@
   import { pictureParams } from './panel/usePanelParams.svelte';
 
   const fx = useFxGridSlot('phaser');
+
+  // The main control draws its device's picture, as the Gate view's does.
+  setContext(PICTURE_CONTEXT, true);
 
   const PHASER = {
     lfoAmount: 1,
@@ -92,7 +100,7 @@
   ];
 
   let mode = $derived(Math.round(fx.paramValue(PHASER.mode) ?? 0));
-  /** The LFO as a picture (ADR-514): its rate is the chain cell's pad. */
+  /** The LFO as a picture (ADR-514): its rate is the pad's. */
   const lfo = pictureParams(() => ({ Amount: fx.paramValue(PHASER.lfoAmount) ?? 0.9762 }));
   let wave = $derived(Math.round(fx.paramValue(PHASER.wave) ?? 1));
   let fbInvert = $derived((fx.paramValue(PHASER.fbInvert) ?? 0) >= 0.5);
@@ -152,10 +160,10 @@
   >{label}</button>
 {/snippet}
 
-<!-- One face grid (ADR-510), nine columns of ~96px at 1366 x 1024:
-     Mode 1 · Voice 2 · LFO 3 · Env 1 · Output 2. -->
+<!-- One face grid (ADR-510), eleven columns at 1366 x 1024:
+     Mode 1 · Pad 2 · Voice 2 · LFO 3 · Env 1 · Output 2. -->
 <div class="face-root" data-view="phaser">
-<FaceGrid sections={[1, 2, 3, 1, 2]}>
+<FaceGrid sections={[1, 2, 2, 3, 1, 2]}>
   <FaceSection span={1}>
     {#snippet head()}<PanelEyebrow title="Mode" color={fx.color.primary} />{/snippet}
     <div class="cell">
@@ -173,6 +181,12 @@
       />
       {@render toggleRow('FB Invert', fbInvert, () => fx.sendParam(PHASER.fbInvert, fbInvert ? 0 : 1))}
     </div>
+  </FaceSection>
+  <FaceSeam />
+
+  <FaceSection span={2}>
+    {#snippet head()}<PanelEyebrow title="Rate · Feedback" color={fx.color.primary} />{/snippet}
+    <div class="cell face-span-2"><ControlTile type="phaser" device={fx.device} disableCentralViewOnTap tapLoads /></div>
   </FaceSection>
   <FaceSeam />
 
@@ -271,7 +285,8 @@
     min-height: 0;
     min-width: 0;
   }
-  .cell > :global(.device-slider) {
+  .cell > :global(.device-slider),
+  .cell > :global(.device-control) {
     flex: 1 1 0;
     min-height: 0;
   }

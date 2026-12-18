@@ -1,14 +1,14 @@
 <script lang="ts">
   import { press } from '$lib/actions/press';
   /**
-   * Redux's view (Live's Redux, the `redux` slot): the rest of
-   * the device (user, 2026-10-26: "add more of redux's controls").
+   * Redux's view (Live's Redux, the `redux` slot).
    *
+   *   [pad: Post-Filter across, Sample Rate down to crush] |
    *   Crush [Pre-Filter over Jitter] [Post-Filter over Bit Depth]
    *   [DC Shift over Shape] | Mix [Dry/Wet]
    *
-   * On the face grid (ADR-510), sections [6, 1], seven equal columns: each
-   * knob stands over two with its switch above it, one touch row (ADR-544:
+   * On the face grid (ADR-510), sections [3, 3, 1], seven equal columns: each
+   * knob has one with its switch above it, one touch row (ADR-544:
    * a switch sits with a control, above it, as Auto Filter's Time/Sync over
    * Morph), then Dry/Wet, the played level, a box past a seam at the right
    * edge as Reverb's (ADR-509). In Live's order left to right, switches and
@@ -17,9 +17,10 @@
    * Shift. Until the Ink rollout the three switches were a column of their
    * own with no name, floating at mid-height.
    *
-   * Sample Rate and Post-Filter are the chain cell's pad (the `redux`
-   * control, `deviceControls`, ADR-479), drawn above this view, so the view
-   * no longer draws that pad too (user, 2026-11-06). The rest are knobs,
+   * Sample Rate and Post-Filter are the `redux` control's pad
+   * (`deviceControls`, ADR-479). The view left it to the chain cell above it
+   * from 2026-11-06 until the effect rows took the chain's place (ADR-571).
+   * The rest are knobs,
    * a value box and switches, Live's own parameters as measured
    * on the rig (2026-10-26, the Redux preset loaded and dumped): 2 Jitter
    * 0..1, 3 Bit Depth 1..16, 4 Quantizer Shape 0..1, 5 DC Shift, 6
@@ -28,6 +29,9 @@
    *
    * NO {#if device} gate - every control handles its own ghost state.
    */
+  import { setContext } from 'svelte';
+  import { PICTURE_CONTEXT } from '$lib/components/v6/browser/devicePictures';
+  import ControlTile from '$lib/components/v6/device-panel/ControlTile.svelte';
   import DeviceSlider from '$lib/components/v6/device-panel/DeviceSlider.svelte';
   import { useFxGridSlot } from '$lib/components/v6/central/useFxGridSlot.svelte';
   import FaceGrid from '../FaceGrid.svelte';
@@ -36,6 +40,9 @@
   import PanelEyebrow from './panel/PanelEyebrow.svelte';
 
   const redux = useFxGridSlot('redux');
+
+  // The main control draws its device's picture, as the Gate view's does.
+  setContext(PICTURE_CONTEXT, true);
 
   const REDUX = { jitter: 2, bitDepth: 3, shape: 4, dcShift: 5, preFilter: 6, postFilterOn: 7, dryWet: 9 } as const;
   const BIT_DEPTH_MIN = 1;
@@ -82,11 +89,17 @@
 {/snippet}
 
 <div class="redux-layout" data-view="redux">
-  <FaceGrid sections={[6, 1]}>
-    <FaceSection span={6}>
+  <FaceGrid sections={[3, 3, 1]}>
+    <FaceSection span={3}>
+      {#snippet head()}<PanelEyebrow title="Post-Filter · Sample Rate" color={reduxInk.primary} />{/snippet}
+      <div class="box face-span-3"><ControlTile type="redux" device={redux.device} disableCentralViewOnTap tapLoads /></div>
+    </FaceSection>
+    <FaceSeam ink={reduxInk.primary} />
+
+    <FaceSection span={3}>
       {#snippet head()}<PanelEyebrow title="Crush" color={reduxInk.primary} />{/snippet}
       {#each CRUSH as c (c.knob.index)}
-        <div class="pair face-span-2" class:slot-ghost={redux.isGhost}>
+        <div class="pair" class:slot-ghost={redux.isGhost}>
           <button class="physical-button btn-toggle redux-switch" class:active={on(c.sw.index)} aria-pressed={on(c.sw.index)} use:press={{ onPress: () => toggle(c.sw.index) }}>
             {c.sw.label}
           </button>
@@ -104,8 +117,8 @@
 </div>
 
 <style>
-  /* The face is the FaceGrid (ADR-510): seven equal columns, a knob with
-     its switch over two each, Dry/Wet one. */
+  /* The face is the FaceGrid (ADR-510): seven equal columns, the pad
+     three, a knob with its switch one each, Dry/Wet one. */
   .redux-layout {
     height: 100%;
     width: 100%;
@@ -128,14 +141,11 @@
     min-height: 0;
   }
 
-  /* A switch over its knob: one touch row, as wide as a column of the
-     face, centred over the knob (two columns of slab were wider than the
-     word and the knob under it). */
+  /* A switch over its knob: one touch row, its column's width. */
   .redux-switch {
     flex: 0 0 var(--height-touch);
-    align-self: center;
-    width: calc((100% - var(--face-gutter)) / 2 + 1.5rem);
-    max-width: 100%;
+    width: 100%;
+    padding-inline: 4px;
     font-size: 1rem;
     font-weight: 600;
   }

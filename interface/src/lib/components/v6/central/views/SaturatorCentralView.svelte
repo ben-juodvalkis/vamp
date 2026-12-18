@@ -4,10 +4,14 @@
    * file since the FX chain overview took over from the grid (2026-10-26);
    * it was the `effects` part of the Pedal view.
    *
-   *   Color [Color pad: Freq across, Hi up][Bass] | Output [Output][Mix]
+   *   Drive | Color [Color pad: Freq across, Hi up][Bass] | Output [Output][Mix]
    *
-   * On the face grid (ADR-510), sections [4, 2], six equal columns. The
-   * Color pad leads, the one thing played, over three columns, its name at
+   * On the face grid (ADR-510), sections [1, 4, 2], seven equal columns.
+   * Drive leads (2026-12-18): the `saturator` control, which the view left
+   * to the chain cell above it until the effect rows took the chain's place
+   * (ADR-571). It moves Output and Mix with it, and says its name inside,
+   * since the corner's power and arrows (ADR-564) lie over its header. Then the Color pad, over
+   * three columns, its name at
    * its foot (a fresh Saturator rests the dot in the pad's middle, where
    * its mark and name hid it), Live's frequency in the name's place while a
    * finger moves it; then the two
@@ -23,12 +27,12 @@
    * 8 Color Amt Hi -100..100 % on 0..1 (0 % at 0.5), 6 Color Freq 30 Hz..
    * 18.5 kHz on 0..1, 10 Output, 11 Dry/Wet. The Color amounts are heard
    * only while Color is on, so a gesture on either turns it on. What a
-   * control shows is what the device stores. Drive (1) is the tile's,
-   * which the chain cell carries.
+   * control shows is what the device stores.
    *
    * NO {#if device} gate - always renders, handles its own state.
    */
 
+  import ControlTile from '$lib/components/v6/device-panel/ControlTile.svelte';
   import DeviceSlider from '$lib/components/v6/device-panel/DeviceSlider.svelte';
   import DeviceXY from '$lib/components/v6/device-panel/DeviceXY.svelte';
   import { useFxGridSlot } from '$lib/components/v6/central/useFxGridSlot.svelte';
@@ -86,7 +90,13 @@
 {/snippet}
 
 <div class="saturator-layout" data-view="saturator">
-  <FaceGrid sections={[4, 2]}>
+  <FaceGrid sections={[1, 4, 2]}>
+    <FaceSection span={1}>
+      {#snippet head()}<PanelEyebrow title="Drive" color={saturatorInk.primary} />{/snippet}
+      <div class="slider-col"><ControlTile type="saturator" device={saturator.device} disableCentralViewOnTap tapLoads labelSize="large" /></div>
+    </FaceSection>
+    <FaceSeam ink={saturatorInk.primary} />
+
     <FaceSection span={4}>
       {#snippet head()}<PanelEyebrow title="Color" color={saturatorInk.primary} />{/snippet}
       <div class="pad-col face-span-3" class:slot-ghost={saturator.isGhost}>
@@ -137,7 +147,7 @@
 </div>
 
 <style>
-  /* The face is the FaceGrid (ADR-510): six equal columns, the pad three. */
+  /* The face is the FaceGrid (ADR-510): seven equal columns, the pad three. */
   .saturator-layout {
     height: 100%;
     width: 100%;

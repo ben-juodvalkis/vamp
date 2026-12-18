@@ -645,6 +645,36 @@ const SCENARIOS = [
 		}
 	},
 	{
+		name: 'effect-extra-drive-in-view',
+		view: 'default',
+		description: "an extra's view carries its main control (ADR-571): a drag on the Saturator's Drive writes the device and stays in the view",
+		async run({ page, fingers, sent, reset }) {
+			// The Bass track: Wavetable, Permute, Saturator.
+			await page.click('[data-track-index="1"] [data-section="clip"]');
+			await wait(400);
+			const chip = await centreOf(page, '[data-debug="effect-extras"] [aria-label="Open Saturator"]');
+			await fingers.tap(chip.x, chip.y);
+			await wait(400);
+			const DRIVE = '.central-frame [role="slider"][aria-label^="Drive:"]';
+			const drive = await centreOf(page, DRIVE);
+			reset();
+			const id = await fingers.down(drive.x, drive.y);
+			for (let i = 1; i <= 8; i++) {
+				await fingers.move(id, drive.x, drive.y - i * 10);
+				await wait(20);
+			}
+			await fingers.up(id);
+			await wait(300);
+			const writes = (i) =>
+				sent().filter((m) => m.address === '/looping/v3/param/set' && String(m.args[0]).endsWith(`/params/${i}`)).map((m) => m.args[1]);
+			const [pre, out, mix] = [1, 10, 11].map(writes);
+			expect(pre.length > 1 && pre.at(-1) > pre[0], `Drive must rise (${pre})`);
+			expect(out.length > 1 && out.at(-1) < out[0], `Output must fall with it (${out})`);
+			expect(mix.length > 1 && mix.at(-1) > mix[0], `Mix must rise with it (${mix})`);
+			expect(await page.locator(DRIVE).count() === 1, 'the view must stay up');
+		}
+	},
+	{
 		name: 'palette-latched-chain-tap-closes',
 		view: 'phone',
 		description: 'the latched palette lies over the chain, which keeps its place; a tap on the chain closes the bar and presses nothing',

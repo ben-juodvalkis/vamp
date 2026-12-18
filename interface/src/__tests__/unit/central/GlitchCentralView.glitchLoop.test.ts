@@ -93,14 +93,11 @@ afterEach(() => {
 });
 
 describe('GlitchCentralView GlitchLoop', () => {
-	it('leaves Mix to the tile, draws Clock (the old XY\'s X), and has no Freeze or Mod Hold', async () => {
+	it('draws Mix (ADR-571) and Clock (the old XY\'s X), and has no Freeze or Mod Hold', async () => {
 		seed(glitchLoop());
 		const { container } = render(GlitchCentralView);
 		await settle();
-		// GlitchLoop's own Mix is the tile; the one Mix here is Reverse's
-		// (Pitch Hack, beside GlitchLoop since 2026-10-24).
-		const mixes = Array.from(container.querySelectorAll('[aria-label^="Mix:"]'));
-		expect(mixes.every((m) => m.closest('.pitch-hack-mix'))).toBe(true);
+		expect(container.querySelectorAll('[aria-label^="Mix:"]')).toHaveLength(1);
 		expect(container.querySelector('[aria-label^="Clock:"]')).not.toBeNull();
 		expect(container.textContent).not.toMatch(/Freeze|Hold/);
 		// The Variation is its own view since 2026-10-24.

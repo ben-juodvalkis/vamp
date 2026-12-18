@@ -4,20 +4,20 @@
    * Grain Delay's view (Live's Grain Delay, the `grainDelay` type; the user,
    * 2026-11-11: "a custom view, not generic"): the rest of the device.
    *
-   *   Grain [Pitch] [Frequency] [Spray] [Random] | Delay [Sync · Time] [Swing] |
+   *   Grain [Pitch] [Frequency] [Spray] [Random] | Delay [Sync · Time] [Swing] [Feedback] |
    *   Mix [Dry/Wet]
    *
-   * On the face grid (ADR-510), sections [4, 2, 1], in Live's order. Pitch
-   * and Feedback are the chain cell's XY (`deviceControls.grainDelay`),
-   * drawn above this view, so the view does not draw Feedback again. The
-   * effect rows draw Grain one unit wide, its Feedback alone (`ySlider`),
-   * so Pitch is a slider here, leading the Grain section (Ben, 2026-12-11). The delay
+   * On the face grid (ADR-510), sections [4, 3, 1], in Live's order. Pitch
+   * leads the Grain section, a slider (Ben, 2026-12-11). Feedback, the other
+   * half of the `grainDelay` control, is a slider too, beside the time it
+   * repeats: the view left it to the chain cell above it until the effect
+   * rows, which have no Grain, took the chain's place (ADR-571). The delay
    * time is a beat count while Sync is on and milliseconds while it is off,
    * one knob in the same place either way, as Live's own panel swaps them.
    *
    * Live's parameters, measured on the rig's own Grain Delay (2026-11-11,
    * device_dump.js): 1 Spray 0..1 (0–500 ms), 2 Frequency 0..1 (1–150 Hz),
-   * 4 Random 0..1, 6 DryWet 0..1, 7 Delay Mode 0..1 (Sync off/on), 8 Beat
+   * 4 Random 0..1, 5 Feedback 0..0.95, 6 DryWet 0..1, 7 Delay Mode 0..1 (Sync off/on), 8 Beat
    * Delay 0..7 (1 2 3 4 5 6 8 16), 9 Beat Swing ±0.333, 10 Time Delay
    * 1..128 ms. A ghost draws Live's defaults, and its first write loads it.
    *
@@ -34,9 +34,9 @@
 
   const grain = useFxGridSlot('grainDelay');
 
-  const GRAIN = { spray: 1, frequency: 2, pitch: 3, random: 4, dryWet: 6, sync: 7, beats: 8, swing: 9, time: 10 } as const;
+  const GRAIN = { spray: 1, frequency: 2, pitch: 3, random: 4, feedback: 5, dryWet: 6, sync: 7, beats: 8, swing: 9, time: 10 } as const;
   /** Live's values on a freshly inserted Grain Delay, what a ghost shows. */
-  const REST: Record<number, number> = { 1: 0, 2: 0.817, 3: 0, 4: 0, 6: 1, 7: 1, 8: 1, 9: 0, 10: 40 };
+  const REST: Record<number, number> = { 1: 0, 2: 0.817, 3: 0, 4: 0, 5: 0, 6: 1, 7: 1, 8: 1, 9: 0, 10: 40 };
 
   let ink = $derived({
     primary: trackInk(grain.color.primary, paintModeReactive()),
@@ -58,6 +58,7 @@
   const BEATS: Knob = { index: GRAIN.beats, title: 'Beats', min: 0, max: 7 };
   const TIME: Knob = { index: GRAIN.time, title: 'Time', min: 1, max: 128 };
   const SWING: Knob = { index: GRAIN.swing, title: 'Swing', min: -0.333, max: 0.333 };
+  const FEEDBACK: Knob = { index: GRAIN.feedback, title: 'Feedback', min: 0, max: 0.95, face: 'slider' };
   const DRY_WET: Knob = { index: GRAIN.dryWet, title: 'Dry/Wet', min: 0, max: 1, face: 'slider', icon: 'mix' };
 </script>
 
@@ -81,14 +82,14 @@
 {/snippet}
 
 <div class="grain-layout" data-view="grainDelay" style="--btn-tint: {ink.primary};">
-  <FaceGrid sections={[4, 2, 1]}>
+  <FaceGrid sections={[4, 3, 1]}>
     <FaceSection span={4}>
       {#snippet head()}<PanelEyebrow title="Grain" color={ink.primary} />{/snippet}
       {#each GRAINS as k (k.index)}{@render control(k)}{/each}
     </FaceSection>
     <FaceSeam ink={ink.primary} />
 
-    <FaceSection span={2}>
+    <FaceSection span={3}>
       {#snippet head()}<PanelEyebrow title="Delay" color={ink.primary} />{/snippet}
       <div class="time-col">
         <button
@@ -101,6 +102,7 @@
         {@render control(synced ? BEATS : TIME)}
       </div>
       {@render control(SWING)}
+      {@render control(FEEDBACK)}
     </FaceSection>
     <FaceSeam ink={ink.primary} />
 
@@ -112,7 +114,7 @@
 </div>
 
 <style>
-  /* The face is the FaceGrid (ADR-510): seven equal columns. */
+  /* The face is the FaceGrid (ADR-510): eight equal columns. */
   .grain-layout {
     height: 100%;
     width: 100%;

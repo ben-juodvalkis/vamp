@@ -186,14 +186,13 @@ describe('PedalCentralView — the Pedal alone', () => {
 });
 
 describe('SaturatorCentralView', () => {
-	it("carries the Saturator's Color, Output and Mix, and no Drive (the tile's)", async () => {
+	it("carries the Saturator's Drive, Color, Output and Mix (ADR-571)", async () => {
 		seed([saturator({ 1: 0.75, 8: 0.2, 10: 1, 11: 1 })]);
 		const { container } = render(SaturatorCentralView);
 		await tick();
-		for (const title of ['Color', 'Output', 'Mix']) {
+		for (const title of ['Drive', 'Color', 'Output', 'Mix']) {
 			expect(slider(container, title), title).toBeDefined();
 		}
-		expect(slider(container, 'Drive')).toBeUndefined();
 		expect(container.textContent).not.toMatch(/Shifter|Redux|Drum/);
 	});
 
@@ -202,8 +201,9 @@ describe('SaturatorCentralView', () => {
 		const { container } = render(SaturatorCentralView);
 		await tick();
 		const cols = container.querySelectorAll('.slider-col');
-		expect(cols.length).toBe(3);
-		cols.forEach((c) => expect(c.classList.contains('slot-ghost')).toBe(true));
+		expect(cols.length).toBe(4);
+		// Drive's is a ControlTile, which ghosts itself.
+		cols.forEach((c) => expect(c.matches('.slot-ghost') || !!c.querySelector('.device-ghost')).toBe(true));
 	});
 });
 
@@ -220,12 +220,12 @@ describe('ShifterCentralView', () => {
 });
 
 describe('ReduxCentralView', () => {
-	it('draws its knobs, not the Redux pad (the chain cell\'s) nor a placeholder', async () => {
+	it('draws the Redux pad and its knobs, not a placeholder', async () => {
 		seed([]);
 		const { container } = render(ReduxCentralView);
 		await tick();
 		expect(container.querySelector('[data-view="redux"]')).not.toBeNull();
-		expect(container.querySelector('[data-view="redux"] .device-control')).toBeNull();
+		expect(container.querySelector('[data-view="redux"] .device-control')).not.toBeNull();
 		expect(container.textContent).toMatch(/Jitter/);
 		expect(container.textContent).not.toContain('No device loaded');
 	});

@@ -7,12 +7,13 @@
 	 * (2026-10-26). The device gained an LFO on Tune (2026-10-27; user: "add
 	 * the LFO controls to the central view"):
 	 *
-	 *   [Sync over Shape, 2 x 4] [LFO pad: rate across, amount up]
+	 *   [pad: Tune across, Feedback up] |
+	 *   LFO [Sync over Shape, 2 x 4] [pad: rate across, amount up]
 	 *
-	 * on one face grid (ADR-510), one section of five columns, the pad
-	 * four. Tune and Feedback / Mix are the chain cell's pad (the `comb`
-	 * control, deviceControls, ADR-479), drawn above this view, so the
-	 * view no longer draws that pad too (user, 2026-11-06).
+	 * on one face grid (ADR-510), sections [3, 4], the LFO's pad three.
+	 * Tune and Feedback / Mix are the `comb` control's pad (deviceControls,
+	 * ADR-479). The view left it to the chain cell above it from 2026-11-06
+	 * until the effect rows took the chain's place (ADR-571).
 	 *
 	 * Re-laid for Ink (ADR-544, 2026-11-17) in the order every LFO in these
 	 * views reads: shape, then the LFO itself. The seven shapes are two
@@ -31,9 +32,13 @@
 	 * NO {#if device} gate - every control handles its own ghost state.
 	 */
 
+	import { setContext } from 'svelte';
+	import { PICTURE_CONTEXT } from '$lib/components/v6/browser/devicePictures';
+	import ControlTile from '$lib/components/v6/device-panel/ControlTile.svelte';
 	import DeviceXY from '$lib/components/v6/device-panel/DeviceXY.svelte';
 	import FaceGrid from '$lib/components/v6/central/FaceGrid.svelte';
 	import FaceSection from '$lib/components/v6/central/FaceSection.svelte';
+	import FaceSeam from '$lib/components/v6/central/FaceSeam.svelte';
 	import PanelEyebrow from './panel/PanelEyebrow.svelte';
 	import { useFxGridSlot } from '$lib/components/v6/central/useFxGridSlot.svelte';
 	import { COMB, COMB_LFO, resolveParam, type ParamRef } from '$lib/components/v6/device-panel/deviceControls';
@@ -43,6 +48,9 @@
 	import ScrubTabs from '$lib/components/v6/device-panel/ScrubTabs.svelte';
 
 	const fx = useFxGridSlot('comb');
+
+	// The main control draws its device's picture, as the Gate view's does.
+	setContext(PICTURE_CONTEXT, true);
 
 	// The selected track's ink as the slot hands it over (ADR-544); it was
 	// put through the name-block envelope here, too pale for a line on paper.
@@ -89,11 +97,17 @@
 	];
 </script>
 
-<!-- One face grid (ADR-510), five columns of ~200px at 1366 x 1024:
-     Sync over the shapes one, the LFO's pad four. -->
+<!-- One face grid (ADR-510), seven columns: the Tune pad three, Sync over
+     the shapes one, the LFO's pad three. -->
 <div class="comb-layout" data-view="comb">
-<FaceGrid sections={[5]}>
-	<FaceSection span={5}>
+<FaceGrid sections={[3, 4]}>
+	<FaceSection span={3}>
+	{#snippet head()}<PanelEyebrow title="Tune · Feedback" color={ink.primary} />{/snippet}
+	<div class="col face-span-3"><ControlTile type="comb" device={fx.device} disableCentralViewOnTap tapLoads /></div>
+	</FaceSection>
+	<FaceSeam ink={ink.primary} />
+
+	<FaceSection span={4}>
 	{#snippet head()}<PanelEyebrow title="LFO" color={ink.primary} />{/snippet}
 	<div class="col" class:slot-ghost={fx.isGhost} class:no-lfo={!hasLfo}>
 		<button class="physical-button btn-toggle switch" class:active={synced} aria-pressed={synced} use:press={{ onPress: () => send(COMB.lfoSync, synced ? 0 : 1) }}>Sync</button>
@@ -116,7 +130,7 @@
 		</ScrubTabs>
 	</div>
 
-	<div class="col face-span-4" class:slot-ghost={fx.isGhost} class:no-lfo={!hasLfo}>
+	<div class="col face-span-3" class:slot-ghost={fx.isGhost} class:no-lfo={!hasLfo}>
 		<DeviceXY
 			xValue={padX}
 			yValue={padY}
@@ -146,8 +160,8 @@
 </div>
 
 <style>
-	/* The face is the FaceGrid (ADR-510): the shapes one column, the LFO's
-	   pad four. */
+	/* The face is the FaceGrid (ADR-510): the Tune pad three columns, the
+	   shapes one, the LFO's pad three. */
 	.comb-layout {
 		height: 100%;
 		width: 100%;

@@ -5,9 +5,10 @@
 	 * design). GlitchLoop's Play page, mirrored: the preset bank, the loop
 	 * macros and Drive × Space on four XY pads, two by two (Length × Reach,
 	 * Tone × Repeats over Drive × Space, Drift × Chaos), then Clock, Duck and
-	 * Glue. Mix is the Glitch tile's slider, so the
-	 * view leaves it out, and there is no Freeze or Mod Hold (the user's
-	 * calls). Pairs agreed with the glitchloop side: what one hand moves
+	 * Glue, then Mix, the Glitch tile's amount, at the right edge as every
+	 * view's mix (ADR-509). The view left Mix to the tile above it until the
+	 * effect rows, which have no Glitch, took the chain's place (ADR-571).
+	 * There is no Freeze or Mod Hold (the user's call). Pairs agreed with the glitchloop side: what one hand moves
 	 * together; Duck and Glue stay apart. A bipolar macro's noon is the
 	 * pad's middle, "as the preset set it". Pitch Hack (titled Reverse) sat
 	 * past a seam from 2026-10-24 until the FX chain overview gave every
@@ -24,14 +25,14 @@
 	 * 2026-10-24, then a `part` of it; it is `VariationCentralView` now, its
 	 * own file (the user's call, the same day).
 	 *
-	 * The face is one grid (ADR-510), sections 2 · 4 · 2: Presets, the four
-	 * pads, then Clock over Duck and Glue. It was compact (8px gaps) until
+	 * The face is one grid (ADR-510), sections 2 · 4 · 2 · 1: Presets, the
+	 * four pads, Clock over Duck and Glue, then Mix. It was compact (8px gaps) until
 	 * then; it takes the house 16px now, so its seams match every other face.
 	 *
 	 * Since the Ink rollout (ADR-544):
 	 * - A Mac with no glitchloop checkout has no bank (the route answers
 	 *   404), and the Presets section is then not drawn: an empty frame stood
-	 *   there. The face is 6 · 2, the pads over the bank's columns too.
+	 *   there. The face is 6 · 2 · 1, the pads over the bank's columns too.
 	 * - A pad is named in its top corner, on one line, across × up
 	 *   ("Length × Reach"). The two words stood stacked in the pad's middle,
 	 *   where a macro at noon rests its dot.
@@ -106,6 +107,9 @@
 	const fallbackOf = (key: GlitchLoopParam) => (key === 'chaos' || key === 'space' ? 0 : NOON);
 
 
+	/** Dry/Wet as the `.amxd` saves it, what a ghost shows. */
+	const MIX_REST = 0.357;
+
 	// ── Presets ────────────────────────────────────────────────────────────
 	let presets = $state<GlitchLoopPresets | null>(null);
 	/** A pad's width in face columns: two beside the bank, three where its columns are the pads'. */
@@ -167,12 +171,12 @@
 {/snippet}
 
 <!-- NO {#if device} gate - always render, handle ghost/loading states.
-     One face grid (ADR-510), eight columns of ~108px at 1366 x 1024:
-     Presets 2 · the four pads 4 (two by two) · Clock over Duck and Glue 2.
-     With no bank to list the pads take its two columns too, 6 · 2, so the
+     One face grid (ADR-510), nine columns at 1366 x 1024: Presets 2 ·
+     the four pads 4 (two by two) · Clock over Duck and Glue 2 · Mix 1.
+     With no bank to list the pads take its two columns too, 6 · 2 · 1, so the
      knobs stand where they do with one. -->
 <div class="glitch-central-layout relative">
-<FaceGrid sections={presets ? [2, 4, 2] : [6, 2]}>
+<FaceGrid sections={presets ? [2, 4, 2, 1] : [6, 2, 1]}>
 	<!-- The preset bank, top to bottom in the device's order: one segmented tab. -->
 	{#if presets}
 		<FaceSection span={2}>
@@ -244,6 +248,26 @@
 			</div>
 			{@render knob('duck')}
 			{@render knob('glue')}
+		</div>
+	</FaceSection>
+	<FaceSeam ink={glitchInk.primary} />
+
+	<FaceSection span={1}>
+		{#snippet head()}<PanelEyebrow title="Mix" color={glitchInk.primary} />{/snippet}
+		<div class="fx-box mix" class:slot-ghost={glitchLoop.isGhost}>
+			<DeviceSlider
+				value={unit('mix', MIX_REST)}
+				title="Mix"
+				icon="mix"
+				orientation="vertical"
+				isGhost={glitchLoop.isGhost}
+				color={glitchInk}
+				min={0}
+				max={1}
+				readout={glitchLoop.paramDisplay(gIndex('mix'))}
+				onTap={() => glitchLoop.loadIfGhost()}
+				onInteraction={(t) => send('mix', t)}
+			/>
 		</div>
 	</FaceSection>
 </FaceGrid>
@@ -319,6 +343,10 @@
 		grid-template-columns: subgrid;
 		grid-template-rows: repeat(2, minmax(0, 1fr));
 		row-gap: var(--face-gutter);
+		min-height: 0;
+	}
+	.mix > :global(*) {
+		flex: 1 1 0;
 		min-height: 0;
 	}
 	.clock {

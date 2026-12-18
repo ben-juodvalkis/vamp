@@ -4,12 +4,13 @@
    * out as Live's panel reads (Live 12 manual §29.3), left to right:
    *
    *   [Panning | Tremolo over the Time mode, 2 x 3]
+   *   | [pad: rate across, depth from the middle]
    *   | [the wave drawn, over Panning's Waveform, 3 x 3; Tremolo: over
    *   Harmonic  Vintage]
    *   | [Panning: Phase | Spin over Phase or Spin  Offset; Tremolo: Offset]
    *   | [Invert over Shape  Att  Mod]
    *
-   * on one face grid (ADR-510), sections 2 · 3 · 2 · 3.
+   * on one face grid (ADR-510), sections 2 · 2 · 3 · 2 · 3.
    *
    * Re-laid for Ink (ADR-544, 2026-11-17) on two lines, as the Delay's
    * face: a touch row along the top (the mode, the stereo mode, Invert),
@@ -20,10 +21,11 @@
    * which turns the wave over, heads the knobs that shape it (it sat under
    * the stereo mode).
    *
-   * Live's Amount and rate knobs are the chain cell's pad
+   * Live's Amount and rate knobs are the control's pad
    * (`autoPanTremolo` in deviceControls, ADR-479: X the rate the Time mode
-   * picks, Y the depth from the middle, Invert below it), drawn above this
-   * view, so the view no longer draws that pad too (user, 2026-11-06). As in Live, the waveform and the stereo
+   * picks, Y the depth from the middle, Invert below it). The view left it
+   * to the chain cell above it from 2026-11-06 until the effect rows took
+   * the chain's place (ADR-571). As in Live, the waveform and the stereo
    * controls are Panning's, and Tremolo shows Harmonic and Vintage in their
    * place; Shape is Panning's or Tremolo's own (two parameters), whichever
    * mode is on. Live allows Spin on all but Random, Wander and S&H. Indices
@@ -31,6 +33,9 @@
    *
    * NO {#if device} gate - every control handles its own ghost state.
    */
+  import { setContext } from 'svelte';
+  import { PICTURE_CONTEXT } from '$lib/components/v6/browser/devicePictures';
+  import ControlTile from '$lib/components/v6/device-panel/ControlTile.svelte';
   import ScrubTabs from '$lib/components/v6/device-panel/ScrubTabs.svelte';
   import DeviceSlider from '$lib/components/v6/device-panel/DeviceSlider.svelte';
   import { press } from '$lib/actions/press';
@@ -44,6 +49,10 @@
   import { pictureParams } from './panel/usePanelParams.svelte';
 
   const fx = useFxGridSlot('autoPanTremolo');
+
+  // The main control draws its device's picture, as the Gate view's does.
+  setContext(PICTURE_CONTEXT, true);
+
 
   /** A fresh insert on the rig: Tremolo, 16th, Sine (its User Library default). */
   const REST: Record<number, number> = {
@@ -69,7 +78,7 @@
     spin ? { index: AUTO_PAN2.spin, title: 'Spin', rest: 0 } : { index: AUTO_PAN2.phase, title: 'Phase', rest: 0.5 },
     { index: AUTO_PAN2.offset, title: 'Offset', rest: 0 }
   ]);
-  /** The LFO as a picture (ADR-514): its rate and amount are the chain cell's pad. */
+  /** The LFO as a picture (ADR-514): its rate and amount are the pad's. */
   const lfo = pictureParams(() => ({
     Rate: rateOf(step(AUTO_PAN2.lfoMode), value(rateParam(step(AUTO_PAN2.lfoMode)))),
     Amount: value(AUTO_PAN2.amount)
@@ -114,11 +123,11 @@
   >{label}</button>
 {/snippet}
 
-<!-- One face grid (ADR-510), ten columns of ~88px at 1366 x 1024:
-     Mode 2 · Wave 3 · Stereo 2 · Shape 3. Two lines: a touch row, then
+<!-- One face grid (ADR-510), twelve columns at 1366 x 1024:
+     Mode 2 · Pad 2 · Wave 3 · Stereo 2 · Shape 3. Two lines: a touch row, then
      what it governs. The wave is drawn over its list (ADR-514). -->
 <div class="face-root" data-view="autoPanTremolo">
-<FaceGrid sections={[2, 3, 2, 3]}>
+<FaceGrid sections={[2, 2, 3, 2, 3]}>
   <FaceSection span={2}>
     {#snippet head()}<PanelEyebrow title="Mode" color={fx.color.primary} />{/snippet}
     <div class="cell face-span-all">
@@ -147,6 +156,12 @@
         style="--scrub-font-size: 0.875rem;"
       />
     </div>
+  </FaceSection>
+  <FaceSeam />
+
+  <FaceSection span={2}>
+    {#snippet head()}<PanelEyebrow title="Rate · Depth" color={fx.color.primary} />{/snippet}
+    <div class="cell face-span-all"><ControlTile type="autoPanTremolo" device={fx.device} disableCentralViewOnTap tapLoads /></div>
   </FaceSection>
   <FaceSeam />
 
@@ -231,6 +246,10 @@
     gap: var(--face-gutter);
     min-height: 0;
     min-width: 0;
+  }
+  .cell > :global(.device-control) {
+    flex: 1 1 0;
+    min-height: 0;
   }
   .cell > :global(.touch-row) {
     flex: 0 0 var(--height-touch);

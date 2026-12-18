@@ -57,9 +57,9 @@ describe('Chorus family views', () => {
 		}
 	});
 
-	it('gives Blur, Comb and Phaser a view each; only Blur, a lone slider, repeats its chain cell\'s control', async () => {
+	it('gives Blur, Comb and Phaser a view each, its main control in it (ADR-571)', async () => {
 		seed('synth');
-		for (const [View, type, controls] of [[BlurCentralView, 'smudge', 1], [CombCentralView, 'comb', 0], [PhaserCentralView, 'phaser', 0]] as Array<[Component, string, number]>) {
+		for (const [View, type, controls] of [[BlurCentralView, 'smudge', 1], [CombCentralView, 'comb', 1], [PhaserCentralView, 'phaser', 1]] as Array<[Component, string, number]>) {
 			const { container } = render(View);
 			await tick();
 			expect(container.querySelector(`[data-view="${type}"]`), type).not.toBeNull();

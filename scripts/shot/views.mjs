@@ -771,7 +771,23 @@ export const TOURS = {
 				description: 'A pad latched whose chain has a Saturator: the strip is the pad\'s, clear of its name chip',
 				scenePatch: (scene) => setTrackDevices(scene, 0, [{ name: 'Drum-Rack', padChains: { 50: ['Saturator', 'Echo'] } }, 'Compressor']),
 				steps: [openInstrument(0), { click: '.pad-tile[data-note="50"]' }, { wait: 300 }]
-			}
+			},
+			// The views that took back the control the chain cell drew (ADR-571).
+			...[
+				['saturator', 'Saturator', 'Saturator'],
+				['redux', chainView('redux'), 'Redux'],
+				['phaser', viewOnly('phaser'), 'Phaser'],
+				['comb', chainView('comb'), 'Comb'],
+				['glitch', 'GlitchLoop', 'GlitchLoop'],
+				['autopan', chainView('autoPanTremolo'), 'Auto Pan-Tremolo'],
+				['grain', { name: 'Grain Delay', className: 'GrainDelay', params: [['Device On', 'Device On', 0, 1, 1, ''], ['Spray', 'Spray', 0, 1, 0, '0.00 ms'], ['Frequency', 'Frequency', 0, 1, 0.817, '60.0 Hz'], ['Pitch', 'Pitch', -36, 12, 7, '7.00'], ['Random', 'Random', 0, 1, 0, '0.00'], ['Feedback', 'Feedback', 0, 0.95, 0.475, '47 %'], ['DryWet', 'DryWet', 0, 1, 1, '100 %']] }, 'Grain Delay']
+			].map(([key, device, name]) => ({
+				name: `main-${key}`,
+				description: `${name}'s view, its main control back in it`,
+				crop: '[data-debug="middle-panel"]',
+				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], device]),
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: `[data-debug="effect-extras"] [aria-label="Open ${name}"]` }, { wait: 500 }]
+			}))
 		]
 	},
 
