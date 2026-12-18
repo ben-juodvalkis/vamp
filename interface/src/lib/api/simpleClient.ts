@@ -84,7 +84,6 @@ import {
 	handleV3PermuteStep,
 	isV3PermuteStepAddress
 } from './handlers/v3PermuteStep';
-import { handleV3DrumPadHold, isV3DrumPadHoldAddress } from './handlers/v3DrumPadHold';
 import { handleV3DeviceAppointed, isV3DeviceAppointedAddress } from './handlers/v3DeviceAppointed';
 import {
 	handleV3TotalMix,
@@ -216,10 +215,6 @@ function routeMessage(address: string, args: OSCArg[]): void {
 	}
 	if (isV3PermuteStepAddress(address)) {
 		handleV3PermuteStep(address, args);
-		return;
-	}
-	if (isV3DrumPadHoldAddress(address)) {
-		handleV3DrumPadHold(address, args);
 		return;
 	}
 	if (isV3DeviceAppointedAddress(address)) {

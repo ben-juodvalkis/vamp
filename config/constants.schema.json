@@ -24,7 +24,7 @@
         },
         "midiControllers": {
           "type": "boolean",
-          "description": "The owner's MIDI controllers, read by the bridge (ADR-537): the Ableton Move's pad hold and knobs, and the Settings page's Move Knob switch."
+          "description": "The owner's MIDI controllers, read by the bridge (ADR-537): the Ableton Move's knobs, and the Settings page's Move Knob switch."
         },
         "expressionPedal": {
           "type": "boolean",
@@ -495,7 +495,7 @@
         },
         "gestures": {
           "type": "object",
-          "description": "Touch gesture thresholds shared by the interface and the Move pad script",
+          "description": "Touch gesture thresholds",
           "properties": {
             "momentaryHoldMs": {
               "type": "integer",

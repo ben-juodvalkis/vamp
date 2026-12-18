@@ -163,24 +163,6 @@ export function setSender(fn: Sender | null): void {
 	sender = fn;
 }
 
-/**
- * Listeners run after every accept this client owns — a fresh session,
- * whether the first or a reconnect. Registered by the modules that need
- * to reset session-scoped state (`v3DrumPadHold` drops the Move pad
- * holds, ADR-432) rather than imported here: this module sits under
- * `simpleClient`, which calls `setSender` at load, so a static import
- * of a store from here closes a cycle that lands `setSender` on an
- * uninitialised binding. Returns the unregister function.
- */
-const acceptedListeners = new Set<() => void>();
-
-export function onHandshakeAccepted(listener: () => void): () => void {
-	acceptedListeners.add(listener);
-	return () => {
-		acceptedListeners.delete(listener);
-	};
-}
-
 /** The hello used to cross an unacknowledged UDP hop (bridge → surface,
  *  port 11020). A drop there — a full socket buffer, or a Live tick
  *  stall, which `bridge.log` records at 3–12s — strands the UI in
@@ -374,13 +356,6 @@ export function handleV3HandshakeAccept(args: OSCArg[]): void {
 	clearHelloRetry();
 	setHandshake(sessionId, generation);
 	markAccepted(version);
-	for (const listener of acceptedListeners) {
-		try {
-			listener();
-		} catch (e) {
-			logger.warn('v3 handshake: accepted-listener threw', { error: String(e) });
-		}
-	}
 
 	// `attemptCount` is incremented inside `markHelloSent` at hello
 	// time; it persists across phase changes (only _resetForTests

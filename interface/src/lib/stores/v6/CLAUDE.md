@@ -78,29 +78,11 @@ is what `addEffect` reads). `DrumRackCentralView` calls `clear()` on the edge wh
 so a hold left standing would point every writer at a pad nobody can see.
 **A track change clears every scope (user's call, 2026-09-11):** the
 store listens for the `track-changed` window event `selectedTrackStore.onTrackChanged`
-dispatches and calls `clear()` — latches, holds, external holds and the
+dispatches and calls `clear()` — latches, holds and the
 pane, on every rack — so arriving at a track always starts unscoped, even
 one the performer latched a pad on and is coming back to. Live's own
-selected pad is not touched (shared state; what the Move hold and the CC 72
-knob read). The event keeps this store off the selection store's import
+selected pad is not touched (shared state; what the CC 72 knob reads). The event keeps this store off the selection store's import
 graph.
-**External holds (ADR-432, 2026-09-11):** a pad held on the Move arrives
-from the surface as `/looping/v3/drum/pad_hold [rackPath, note, held]`
-(`api/handlers/v3DrumPadHold.ts`) and is pressed with `pressExternal` /
-released with `releaseExternal(rackPath, note)` — the same `holds` map as
-fingers, under `externalPointerId(note)`, an id at or below
-`EXTERNAL_POINTER_BASE` (−1000) that no browser can mint, so `heldNotes`,
-`scopeNote`, the multi-pad delta and the pane need no second code path. The
-identity is the pad on its rack, as the surface keys it: the same note
-announced on another rack replaces the hold, and a release for another rack
-is not ours. The release is always a `cancel`,
-so a Move hold never latches — a latch is a tap on the glass — and it puts
-back whatever was latched before. `releaseExternalHolds` drops the external
-holds and nothing else; `v3DrumPadHold.ts` registers it with
-`onHandshakeAccepted` so it runs on every accept (the handshake module
-itself imports no store), because the surface that announced them may
-have restarted, and a release lost in a reconnect gap would otherwise
-leave a scope no gesture can clear.
 **The gesture pin (ADR-436, 2026-09-15):** a hold lifted while a finger is
 down on something that is not a pad keeps its scope until that finger lifts
 too — otherwise the next drag frame wrote `vm.<fn>` and moved the WHOLE KIT

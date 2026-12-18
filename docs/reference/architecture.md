@@ -154,7 +154,7 @@ component).
 The owner's other MIDI controllers need no Max (ADR-537): while
 `features.midiControllers` is on, the bridge opens every MIDI input itself
 (`interface/bridge/transport/MidiInputs.js`) and turns the Ableton Move's
-pad holds and knobs and a piano's sustain pedal (any input, any channel,
+knobs and a piano's sustain pedal (any input, any channel,
 CC set on the Settings page) into the same surface wires and TotalMix
 writes the standalone Max Utility patch used to send
 (`interface/bridge/handlers/midiControllers.js`). Max no longer opens with
@@ -299,7 +299,7 @@ One `Component` per slice of the LOM surface. Representative set:
 | `ClipNotesComponent` | MIDI clip note transpose. |
 | `SequencerComponent` | The Permute engine (ADR-429, permute ADR-020): runs the two step sequencers of every thin `Permute` device off the drain pump's Timer (92.8 Hz, lookahead one tick), reads the pattern by parameter name from the existing value listeners, applies pitch (drum shift term / notes / `pitch_coarse` by class), mute, chance and the temperature base model to the playing clip, restores on stop / toggle OFF / removal / disconnect, and emits `/looping/v3/permute/step` itself. Gated by the persisted `sequencer_engine` toggle (default off). `/looping/probe/sequencer_stats` reports lag and counters. |
 | `GrooveComponent` + `GroovePoolComponent` | Per-clip groove amounts + pool auto-assign. |
-| `SelectedTrackComponent` | Observe `song.view.selected_track`, write `view.selected_track` and `view.highlighted_clip_slot`, Move-encoder relative volume, and the Move pad hold (ADR-432): `/looping/v3/move/pad_hold [note, held]` from the Max Utility patch → the pad Live selected on the selected track's Drum Rack → `/looping/v3/drum/pad_hold [rackPath, padNote, held]` to the interface, which scopes that pad as if a finger held its tile. |
+| `SelectedTrackComponent` | Observe `song.view.selected_track`, write `view.selected_track` and `view.highlighted_clip_slot`, Move-encoder relative volume. |
 | `ExclusiveArmComponent` | Arm-follows-selection side effect. |
 | `FootTriggerComponent` | `/looping/v3/foot/{tap,hold}` — tap runs the looper cycle on the highlighted slot (record → close → play → overdub); hold stops the selected track and highlights the next empty slot below, appending a scene if none. |
 | `ViewComponent` | `/looping/v3/view/focus`. |

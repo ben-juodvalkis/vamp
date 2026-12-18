@@ -6,7 +6,7 @@
     "_description": "One switch per bespoke subsystem, so the same code runs as this rig and as a general edition on stock Live Suite (docs/plans/general-release/audit.md §7b). true turns a subsystem on; false, or no entry at all, turns it off -- a missing switch is never a default that quietly brings the subsystem back. The bridge reads these once at startup (interface/bridge/utils/features.js) and tells every client over /bridge/features, so flipping one needs a bridge restart and no iPad rebuild. Wired so far: totalmix, midiControllers and expressionPedal; the rest of §7b's list joins one subsystem at a time.",
     "_totalmixNote": "RME TotalMix monitor link (ADR-423). Off: the bridge binds neither 9003 nor 7001, runs no startup bootstrap and reads no osc.totalmix* block, and the UI draws no status-strip monitor bars. On: the UI shows them greyed out, with the reason, until the mixer has answered once on either OSC controller.",
     "totalmix": false,
-    "_midiControllersNote": "The owner's MIDI controllers, read by the bridge itself (ADR-537, which replaced the standalone Max patch): the Ableton Move's pad hold, track-volume knob and TotalMix knobs. Tuned by the midiControllers block. Off: the bridge ignores the Move's ports (the pedals still read every input) and Settings draws no Move Knob switch.",
+    "_midiControllersNote": "The owner's MIDI controllers, read by the bridge itself (ADR-537, which replaced the standalone Max patch): the Ableton Move's track-volume knob and TotalMix knobs. Tuned by the midiControllers block. Off: the bridge ignores the Move's ports (the pedals still read every input) and Settings draws no Move Knob switch.",
     "midiControllers": false,
     "_expressionPedalNote": "The expression pedal and its toe switch and the Wah they play: the sweep drives Wah.adg on every track, the toe switch loads or steps it (ADR-555). The bridge reads both pedals (ADR-538), learned on the Settings page's Pedals card, seeded from midiPedals. Off: the bridge sends no wah message, the Pedals card draws no wah rows, and the Pedal view draws no Wah button. The loop pedal is not part of this: it is everyone's, a user setting with Learn.",
     "expressionPedal": false,
@@ -276,11 +276,10 @@
     "_description": "The owner's Ableton Move, read by the bridge only while features.midiControllers is on (ADR-537; interface/bridge/handlers/midiControllers.js). The bridge opens every MIDI input on the Mac in every edition, for the pedals (midiPedals), and re-checks the list every pollMs.",
     "pollMs": 2000,
     "move": {
-      "_description": "Ableton Move. Pads: a note held for ui.gestures.momentaryHoldMs sends /looping/v3/move/pad_hold (ADR-432); only notes in padNotes (the 32 pads, 68 + 8·row + col) are pads, so a knob touch or a button held is never a pad hold. Knobs, on knobChannel: trackVolumeCC's raw relative value goes to /looping/v3/selected_track/volume_relative; each totalmixKnobs CC nudges that TotalMix channel by totalmixStepDb per click (value 1 up, 127 down), only once a level is known. Every port whose name starts with portPrefix is the Move's: only portName is read, and none of them reaches a pedal except externalPortName, where a device plugged into the Move arrives (the rig's foot switch, measured 2026-11-13).",
+      "_description": "Ableton Move. Its notes are ignored: the pad hold went with ADR-566. Knobs, on knobChannel: trackVolumeCC's raw relative value goes to /looping/v3/selected_track/volume_relative; each totalmixKnobs CC nudges that TotalMix channel by totalmixStepDb per click (value 1 up, 127 down), only once a level is known. Every port whose name starts with portPrefix is the Move's: only portName is read, and none of them reaches a pedal except externalPortName, where a device plugged into the Move arrives (the rig's foot switch, measured 2026-11-13).",
       "portName": "Ableton Move Live Port",
       "portPrefix": "Ableton Move",
       "externalPortName": "Ableton Move External Port",
-      "padNotes": [68, 99],
       "knobChannel": 1,
       "trackVolumeCC": 71,
       "totalmixKnobs": { "75": "room", "76": "playback", "77": "click", "78": "phones" },
@@ -402,7 +401,7 @@
     },
     "gestures": {
       "momentaryHoldMs": 300,
-      "_momentaryHoldMs_note": "ADR-427/432. A press released under this many ms is a tap (latch); at or over it, a hold (momentary). One number for Solo, the pad tiles and the Move pad; owner/Max Patches/move_pad_hold.js mirrors it by hand (Max ES5 cannot read JSON).",
+      "_momentaryHoldMs_note": "ADR-427. A press released under this many ms is a tap (latch); at or over it, a hold (momentary). One number for Solo and the pad tiles.",
       "valueBoxTravelPx": 240,
       "_valueBoxTravelPx_note": "ADR-477. How far a finger drags to sweep a value box's whole range, whatever the box's size, so a short box is as fine as a tall slider. About a full central slider on the 12.9-inch, whose own length is its travel (213-295px in the Analog view)."
     },

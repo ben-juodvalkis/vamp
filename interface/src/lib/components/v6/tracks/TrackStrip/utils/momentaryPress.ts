@@ -48,9 +48,7 @@ import type { PressReleaseReason } from '$lib/actions/pressMachine';
  *
  * Named for Solo, which had it first, and kept as one number: every
  * control must agree or the hand cannot learn one threshold. Read from
- * `constants.ui.gestures.momentaryHoldMs` since 2026-09-12 so the Move pad
- * script (`owner/Max Patches/move_pad_hold.js`), which cannot read JSON, has a
- * named value to mirror rather than a literal that drifted here.
+ * `constants.ui.gestures.momentaryHoldMs`.
  */
 export const MOMENTARY_HOLD_MS: number = constants.ui.gestures.momentaryHoldMs;
 

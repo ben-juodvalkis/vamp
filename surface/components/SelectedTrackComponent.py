@@ -116,19 +116,6 @@ V3_DRUM_CHAIN_VOLUME_RELATIVE_ADDRESS = (
 # ``song.view`` already owns the listener lifecycle.
 V3_SELECTED_SCENE_ADDRESS = "/looping/v3/selected_scene"
 V3_SELECT_CLIP_ADDRESS = "/looping/v3/selected_clip"
-# ADR-432: a Move pad held past the patch's threshold. The Max Utility
-# patch times the hold and sends ``[note, held]`` on the encoders' lane
-# (Max → UDP 11020); the note is only a tag that pairs a release with
-# its hold. The surface names the pad Live selected — the pad struck,
-# which the selection follows (measured 2026-09-11: a Random at +12
-# before the rack left the selection on the struck pad while the sound
-# came from an octave up); the raw note is the Move script's own grid
-# and moves with the page — and tells the interface on the second
-# address, ``[rackPath, padNote, held]``, where it lands as an external
-# hold on the pad scope: momentary, never a latch.
-V3_MOVE_PAD_HOLD_ADDRESS = "/looping/v3/move/pad_hold"
-V3_DRUM_PAD_HOLD_ADDRESS = "/looping/v3/drum/pad_hold"
-
 V3_ERROR_ADDRESS = "/looping/v3/error"
 
 # Step size for Move encoder relative volume nudges. 0.002 = 0.2% of
@@ -205,8 +192,6 @@ class SelectedTrackComponent:
     )
     V3_SELECTED_SCENE_ADDRESS = V3_SELECTED_SCENE_ADDRESS
     V3_SELECT_CLIP_ADDRESS = V3_SELECT_CLIP_ADDRESS
-    V3_MOVE_PAD_HOLD_ADDRESS = V3_MOVE_PAD_HOLD_ADDRESS
-    V3_DRUM_PAD_HOLD_ADDRESS = V3_DRUM_PAD_HOLD_ADDRESS
 
     def __init__(
         self,
@@ -234,13 +219,6 @@ class SelectedTrackComponent:
             should_handle_move_volume_knob or (lambda: True)
         )
         self._disconnected = False
-
-        # ADR-432: the Move pad holds announced to the interface, by the
-        # tag the patch sent — ``tag → (rackPath, padNote)``. A release
-        # names the pad it announced, never the current selection: a
-        # quick hit on another pad mid-hold moves Live's selection but
-        # must not move the release. Forgotten on disconnect.
-        self._pad_holds: dict[int, tuple[str, int]] = {}
 
         # Last-computed canonical path. ``None`` when selection is on
         # a return track (skip-emit per design §4.2) or when
@@ -857,199 +835,6 @@ class SelectedTrackComponent:
                 ),
             )
 
-    def handle_pad_hold(self, args, source_addr) -> None:
-        """``/looping/v3/move/pad_hold [note, held]`` (ADR-432).
-
-        A Move pad held past the patch's threshold. ``held`` is ``1``
-        when the hold crosses it and ``0`` when the pad lifts; ``note``
-        is the raw note the Move sent, used only to pair the release
-        with its hold. On ``1`` the surface reads the same context the
-        drum-chain knob reads — the first ``DrumGroupDevice`` on
-        ``song.view.selected_track`` and its ``view.selected_drum_pad``,
-        which follows the pad struck — and emits
-        ``/looping/v3/drum/pad_hold [rackPath, padNote, 1]``; on ``0``
-        it emits ``[rackPath, padNote, 0]`` for the pad it announced
-        under that tag, and nothing for a tag it never announced.
-
-        Context misses — no selected track, no rack on it, no selected
-        pad, an empty pad — drop silently with a one-shot INFO line, as
-        the knob's do: holding a pad with a non-drum track in view is a
-        performance state, not a protocol error. Malformed args reject.
-
-        A ``1`` for a tag this component still records is a hold whose
-        ``0`` never arrived — a datagram lost on the way, or the patch
-        restarted mid-hold and forgot it (the patch sends ``1`` once per
-        hold, at the threshold). It used to be dropped as a repeat, which
-        left the stale tag in place for the rest of the session and every
-        later hold of that Move pad silently ignored (code review,
-        2026-09-12). Now the stale announcement is released first —
-        unless the fresh hold resolves to the very same pad, in which
-        case the record simply stands — and the new hold is announced as
-        any other. A stale tag whose fresh hold has no context to resolve
-        is released too: the patch says the pad is down again, so what
-        we recorded is over either way.
-        """
-        if self._disconnected:
-            return
-        address = V3_MOVE_PAD_HOLD_ADDRESS
-        if len(args) != 2:
-            self._emit_error(
-                address, V3_ERROR_WRITE_REJECTED,
-                path="",
-                detail=f"arg-count: expected 2, got {len(args)}",
-            )
-            return
-        try:
-            tag = int(args[0])
-            held = int(args[1])
-        except (TypeError, ValueError):
-            self._emit_error(
-                address, V3_ERROR_WRITE_REJECTED,
-                path="",
-                detail=f"args: expected [note:int, held:int], got {list(args)!r}",
-            )
-            return
-        if held not in (0, 1):
-            self._emit_error(
-                address, V3_ERROR_WRITE_REJECTED,
-                path="",
-                detail=f"held: expected 0 or 1, got {held}",
-            )
-            return
-        if held == 0:
-            self._release_pad_hold(tag)
-            return
-        stale = self._pad_holds.get(tag)
-        target = self._pad_hold_target()
-        if target is None:
-            if stale is not None:
-                logger.info(
-                    "SelectedTrackComponent: pad hold tag %d was still recorded "
-                    "with no pad to resolve — releasing the stale hold",
-                    tag,
-                )
-                self._release_pad_hold(tag)
-            return
-        rack_path, note = target
-        if stale is not None:
-            if stale == target:
-                return  # the same pad, still held: the record stands
-            logger.info(
-                "SelectedTrackComponent: pad hold tag %d still recorded for %s pad %d "
-                "— its release never arrived; releasing it before the new hold",
-                tag, stale[0], stale[1],
-            )
-            self._release_pad_hold(tag)
-        joined = (rack_path, note) in self._pad_holds.values()
-        self._pad_holds[tag] = (rack_path, note)
-        if joined:
-            logger.info(
-                "SelectedTrackComponent: pad hold %s pad %d joined by tag %d "
-                "(already announced)",
-                rack_path, note, tag,
-            )
-            return
-        logger.info(
-            "SelectedTrackComponent: pad hold %s pad %d (tag %d)",
-            rack_path, note, tag,
-        )
-        self._emit(V3_DRUM_PAD_HOLD_ADDRESS, [rack_path, note, 1])
-
-    def _release_pad_hold(self, tag: int) -> None:
-        """Forget ``tag`` and emit ``[rackPath, padNote, 0]`` for the pad it
-        announced — unless another tag still names that pad, or the tag was
-        never announced (nothing to say)."""
-        announced = self._pad_holds.pop(tag, None)
-        if announced is None:
-            return
-        rack_path, note = announced
-        if announced in self._pad_holds.values():
-            # Two pads hit together both read the same selection (Live
-            # names one pad at a time); the pad stays held until the
-            # last of them lifts, or the first lift would unscope a pad
-            # still under a finger (measured 2026-09-11).
-            logger.info(
-                "SelectedTrackComponent: pad hold on %s pad %d kept — "
-                "another tag still holds it (tag %d lifted)",
-                rack_path, note, tag,
-            )
-            return
-        logger.info(
-            "SelectedTrackComponent: pad hold released %s pad %d (tag %d)",
-            rack_path, note, tag,
-        )
-        self._emit(V3_DRUM_PAD_HOLD_ADDRESS, [rack_path, note, 0])
-
-    def _pad_hold_target(self):
-        """``(rack_path, note)`` for the pad Live has selected on the first
-        Drum Rack of the selected track, or ``None`` after a one-shot INFO
-        line for the context miss (the knob's own drops)."""
-        track = self._safe_selected_track()
-        if track is None:
-            self._info_once(
-                "pad_hold_no_track",
-                "pad hold: no selected track — dropping",
-            )
-            return None
-        index, rack = self._find_drum_rack_indexed(track)
-        if rack is None:
-            self._info_once(
-                "pad_hold_no_rack",
-                "pad hold: no drum rack on selected track — dropping "
-                "(expected when a non-drum track is in view)",
-            )
-            return None
-        pad = self._selected_drum_pad(rack)
-        if pad is None:
-            return None
-        try:
-            note = int(pad.note)
-        except (_LOM_ERRORS, TypeError, ValueError) as e:
-            self._warn_once("pad_hold", "pad_note_read", e)
-            return None
-        rack_path = path_resolver.compose_device_path(self._song, track, index)
-        if rack_path is None:
-            self._info_once(
-                "pad_hold_no_path",
-                "pad hold: selected track has no canonical path — dropping",
-            )
-            return None
-        return rack_path, note
-
-    def _selected_drum_pad(self, rack):
-        """``rack.view.selected_drum_pad`` when it has a chain, else
-        ``None`` — an empty pad has nothing to scope, a rack with no
-        selection nothing to name. Misses log one INFO line; LOM raises
-        warn once."""
-        try:
-            view = rack.view
-        except _LOM_ERRORS as e:
-            self._warn_once("pad_hold", "rack_view_read", e)
-            return None
-        try:
-            pad = view.selected_drum_pad
-        except _LOM_ERRORS as e:
-            self._warn_once("pad_hold", "selected_drum_pad_read", e)
-            return None
-        if pad is None:
-            self._info_once(
-                "pad_hold_no_pad",
-                "pad hold: drum rack has no selected pad — dropping",
-            )
-            return None
-        try:
-            chains = list(pad.chains or ())
-        except _LOM_ERRORS as e:
-            self._warn_once("pad_hold", "pad_chains_read", e)
-            return None
-        if not chains:
-            self._info_once(
-                "pad_hold_empty_pad",
-                "pad hold: selected drum pad has no chain — dropping (empty pad)",
-            )
-            return None
-        return pad
-
     def _find_drum_rack(self, track):
         """First device on ``track`` whose ``class_name`` is
         ``DrumGroupDevice``, or ``None``. Top-level scan only — the
@@ -1059,7 +844,7 @@ class SelectedTrackComponent:
 
     def _find_drum_rack_indexed(self, track):
         """``(index, rack)`` for the first Drum Rack on ``track``, or
-        ``(None, None)`` — the index composes the rack's path (ADR-432)."""
+        ``(None, None)``."""
         try:
             devices = list(track.devices or ())
         except _LOM_ERRORS as e:
@@ -1153,7 +938,6 @@ class SelectedTrackComponent:
         if self._disconnected:
             return
         self._disconnected = True
-        self._pad_holds.clear()
         if self._view is not None and self._listener_attached:
             remove = getattr(self._view, "remove_selected_track_listener", None)
             if remove is not None:

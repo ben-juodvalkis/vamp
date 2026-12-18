@@ -300,7 +300,6 @@ const moveExternalPort = constants.midiControllers?.move?.externalPortName ?? 'A
 const midiControllers = features.isEnabled('midiControllers') && constants.midiControllers
     ? createMidiControllers({
         config: constants.midiControllers,
-        padHoldMs: constants.ui.gestures.momentaryHoldMs,
         sendToSurface: (msg) => surfaceLink.send(msg),
         getTotalMixLevel: totalmixLink ? (channel) => totalmixLink.get(channel) : null,
         writeTotalMix: totalmixLink ? writeTotalMixFromHardware : null,
@@ -337,7 +336,6 @@ const midiInputs = openMidiInputs({
         pedals.handleMidi(port, bytes);
     },
     onReopen: () => {
-        midiControllers?.inputsReset();
         pedals.inputsReset();
     },
     pollMs: constants.midiControllers?.pollMs ?? 2000,

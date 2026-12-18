@@ -335,7 +335,6 @@ from .components.ExclusiveArmComponent import ExclusiveArmComponent
 from .components.SelectedTrackComponent import (
     SelectedTrackComponent,
     V3_DRUM_CHAIN_VOLUME_RELATIVE_ADDRESS,
-    V3_MOVE_PAD_HOLD_ADDRESS,
     V3_SELECT_CLIP_ADDRESS,
     V3_SELECTED_SCENE_ADDRESS,
     V3_SELECTED_TRACK_ADDRESS,
@@ -1610,16 +1609,6 @@ class LoopingSurface(ControlSurface):
         self._transport.add_handler(
             V3_DRUM_CHAIN_VOLUME_RELATIVE_ADDRESS,
             self._selected_track_component.handle_drum_chain_relative_volume,
-        )
-        # ADR-432: /looping/v3/move/pad_hold [note, held] — a Move pad
-        # held past the Max Utility patch's threshold. Same direct-to-
-        # 11020 lane; the surface names Live's selected pad on the
-        # selected track's drum rack and re-emits it to the interface as
-        # /looping/v3/drum/pad_hold [rackPath, padNote, held], an
-        # external hold on the pad scope. Ungated: the patch is the switch.
-        self._transport.add_handler(
-            V3_MOVE_PAD_HOLD_ADDRESS,
-            self._selected_track_component.handle_pad_hold,
         )
         # ROW 7c (2026-04-21): /looping/v3/selected_clip [trackPath,
         # sceneIndex] — retarget of /live/view/set/selected_clip. Writes

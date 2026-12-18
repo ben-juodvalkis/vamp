@@ -224,8 +224,5 @@ lift inside the surface's 150 ms composite window used to leave the slot
 `loading` until the timeout.
 A track change clears every scope, so the grid is always the track's on
 arrival (2026-09-11).
-A pad held on the Move scopes the grid the same way (ADR-432): the hold
-arrives from the surface and is pressed on `drumPadScope` as an external
-hold, so no tile needs to know where the finger is.
 `data-fx-scope` on the tile root carries the pad note for tests and
 shot recipes.

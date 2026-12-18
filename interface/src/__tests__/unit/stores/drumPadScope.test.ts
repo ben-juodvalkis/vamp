@@ -14,7 +14,7 @@ vi.mock('$lib/stores/v6/selectedTrackStore.svelte', () => ({
 	}
 }));
 
-import { drumPadScope, externalPointerId, EXTERNAL_POINTER_BASE } from '$lib/stores/v6/drumPadScope.svelte';
+import { drumPadScope } from '$lib/stores/v6/drumPadScope.svelte';
 
 const DEV = 'tracks/0/devices/0';
 const OTHER = 'tracks/3/devices/0';
@@ -284,122 +284,6 @@ describe('drumPadScope — the pane', () => {
 	});
 });
 
-// --- external holds (ADR-432) ---------------------------------------------
-//
-// A pad held on the Move: the bridge times it (ADR-537), the surface names
-// it, and it lands here under a pointer id no browser can mint — the same
-// map as fingers, so nothing else in the store knows the difference.
-
-describe('drumPadScope — external holds (ADR-432)', () => {
-	beforeEach(() => {
-		drumPadScope.clear();
-		propertyValue.mockReset();
-		setPropertyValue.mockReset();
-	});
-
-	it('uses one reserved pointer id per note, below anything a browser mints', () => {
-		expect(externalPointerId(36)).toBeLessThanOrEqual(EXTERNAL_POINTER_BASE);
-		expect(externalPointerId(36)).not.toBe(externalPointerId(37));
-		expect(EXTERNAL_POINTER_BASE).toBeLessThan(0);
-	});
-
-	it('scopes the pad like a finger and releases it like a hold, never a latch', () => {
-		drumPadScope.pressExternal(DEV, 38, 0);
-		expect(drumPadScope.scopeNote(DEV)).toBe(38);
-		expect(drumPadScope.heldNotes(DEV)).toEqual([38]);
-		// Lifted 50ms later — a finger this quick would LATCH; the Move never does.
-		drumPadScope.releaseExternal(DEV, 38, 50);
-		expect(drumPadScope.scopeNote(DEV)).toBeNull();
-		expect(drumPadScope.latchedNote(DEV)).toBeNull();
-	});
-
-	it('puts back the latch that was there before the hold', () => {
-		drumPadScope.press(DEV, 36, 1, 0);
-		drumPadScope.release(1, 'up', 100); // a tap: 36 latched
-		expect(drumPadScope.latchedNote(DEV)).toBe(36);
-		drumPadScope.pressExternal(DEV, 40, 200);
-		expect(drumPadScope.scopeNote(DEV)).toBe(40);
-		drumPadScope.releaseExternal(DEV, 40, 900);
-		expect(drumPadScope.scopeNote(DEV)).toBe(36);
-		expect(drumPadScope.latchedNote(DEV)).toBe(36);
-	});
-
-	it('lifting leaves a latch tapped on the glass during the hold alone (2026-09-12)', () => {
-		// One hand on the Move, the other on the iPad: the Move holds 40 while
-		// a finger taps 36. The tap is the newer act and stands when the Move
-		// lifts; it used to be wiped by the hold's pre-press snapshot.
-		drumPadScope.pressExternal(DEV, 40, 0);
-		drumPadScope.press(DEV, 36, 1, 100);
-		drumPadScope.release(1, 'up', 200); // a tap: 36 latched
-		expect(drumPadScope.latchedNote(DEV)).toBe(36);
-		expect(drumPadScope.heldNotes(DEV)).toEqual([36, 40]); // the latch first, the Move's pad last
-		drumPadScope.releaseExternal(DEV, 40, 900);
-		expect(drumPadScope.latchedNote(DEV)).toBe(36);
-		expect(drumPadScope.scopeNote(DEV)).toBe(36);
-	});
-
-	it('ignores a repeated hold of the same pad and a release of a pad not held', () => {
-		drumPadScope.pressExternal(DEV, 38, 0);
-		drumPadScope.pressExternal(DEV, 38, 10);
-		expect(drumPadScope.heldNotes(DEV)).toEqual([38]);
-		drumPadScope.releaseExternal(DEV, 42, 20); // never held: nothing changes
-		expect(drumPadScope.scopeNote(DEV)).toBe(38);
-		drumPadScope.releaseExternal(DEV, 38, 30);
-		expect(drumPadScope.scopeNote(DEV)).toBeNull();
-	});
-
-	it('holds two pads as two holds, the last pressed as the scope', () => {
-		drumPadScope.pressExternal(DEV, 36, 0);
-		drumPadScope.pressExternal(DEV, 38, 10);
-		expect(drumPadScope.heldNotes(DEV)).toEqual([36, 38]);
-		expect(drumPadScope.scopeNote(DEV)).toBe(38);
-		drumPadScope.releaseExternal(DEV, 38, 500);
-		expect(drumPadScope.scopeNote(DEV)).toBe(36);
-	});
-
-	it('shares the scope with a finger: the last pressed wins, whichever device pressed it', () => {
-		drumPadScope.pressExternal(DEV, 36, 0);
-		drumPadScope.press(DEV, 40, 1, 10);
-		expect(drumPadScope.scopeNote(DEV)).toBe(40);
-		drumPadScope.release(1, 'up', 500);
-		expect(drumPadScope.scopeNote(DEV)).toBe(36);
-	});
-
-	it('releaseExternalHolds drops every external hold and nothing else', () => {
-		drumPadScope.press(DEV, 36, 1, 0);
-		drumPadScope.release(1, 'up', 100); // latched
-		drumPadScope.press(DEV, 42, 2, 200); // a finger still down
-		drumPadScope.pressExternal(DEV, 38, 300);
-		drumPadScope.pressExternal(OTHER, 50, 300);
-		drumPadScope.releaseExternalHolds(400);
-		expect(drumPadScope.heldNotes(DEV)).toEqual([36, 42]);
-		expect(drumPadScope.latchedNote(DEV)).toBe(36);
-		expect(drumPadScope.scopeNote(OTHER)).toBeNull();
-	});
-
-	it('keys the hold by rack and note: the same note on another rack replaces it, and only its own rack releases it', () => {
-		// The track switched under the hold (or the rack's path shifted):
-		// the surface announces note 36 on another rack.
-		drumPadScope.pressExternal(DEV, 36, 0);
-		drumPadScope.pressExternal(OTHER, 36, 100);
-		expect(drumPadScope.scopeNote(DEV)).toBeNull();
-		expect(drumPadScope.scopeNote(OTHER)).toBe(36);
-		// A release naming the first rack is not this hold's.
-		drumPadScope.releaseExternal(DEV, 36, 200);
-		expect(drumPadScope.scopeNote(OTHER)).toBe(36);
-		drumPadScope.releaseExternal(OTHER, 36, 300);
-		expect(drumPadScope.scopeNote(OTHER)).toBeNull();
-	});
-
-	it('drops the pane with the last external hold, like any release', () => {
-		drumPadScope.pressExternal(DEV, 38, 0);
-		drumPadScope.setPane(DEV, 'reverb');
-		expect(drumPadScope.pane(DEV)).toBe('reverb');
-		drumPadScope.releaseExternal(DEV, 38, 500);
-		expect(drumPadScope.pane(DEV)).toBeNull();
-	});
-});
-
 describe('drumPadScope — a track change clears every scope (2026-09-11)', () => {
 	beforeEach(() => {
 		drumPadScope.clear();
@@ -407,11 +291,11 @@ describe('drumPadScope — a track change clears every scope (2026-09-11)', () =
 		setPropertyValue.mockReset();
 	});
 
-	it('drops latches, holds, external holds and the pane on every rack when the track changes', () => {
+	it('drops latches, holds and the pane on every rack when the track changes', () => {
 		drumPadScope.press(DEV, 36, 1, 0);
 		drumPadScope.release(1, 'up', 100); // latched
 		drumPadScope.press(DEV, 40, 2, 200); // a finger still down
-		drumPadScope.pressExternal(OTHER, 50, 300);
+		drumPadScope.press(OTHER, 50, 3, 300); // another rack, held
 		drumPadScope.setPane(DEV, 'reverb');
 		window.dispatchEvent(new CustomEvent('track-changed', { detail: { trackIndex: 3 } }));
 		expect(drumPadScope.heldNotes(DEV)).toEqual([]);
@@ -554,15 +438,6 @@ describe('drumPadScope — the gesture pin', () => {
 		expect(drumPadScope.pane(DEV)).toBe('reverb');
 		drumPadScope.pointerUp(KNOB);
 		expect(drumPadScope.pane(DEV)).toBeNull();
-	});
-
-	it('pins a Move hold released under a finger on the glass', () => {
-		drumPadScope.pointerDown(KNOB);
-		drumPadScope.pressExternal(DEV, 44, 0);
-		drumPadScope.releaseExternal(DEV, 44, 500);
-		expect(drumPadScope.scopeNote(DEV)).toBe(44);
-		drumPadScope.pointerUp(KNOB);
-		expect(drumPadScope.scopeNote(DEV)).toBeNull();
 	});
 
 	it('lets go on a pointercancel, and on a window blur that eats the release', () => {
