@@ -473,12 +473,12 @@ import { logger } from '$lib/utils/logger';
 			 slider could reflect — transpose there shifts the notes). -->
 		<div class="col col-4 transition-opacity duration-200 {trackType === 'audio' && !hasClip ? 'opacity-30' : 'opacity-100'}">
 			{#if trackType === 'audio'}
-				<!-- −12 and +12 in one split circle, under the loop's halves and
+				<!-- +12 over −12 in one split circle, under the loop's halves and
 				     beside the Pitch slider they jump an octave, where they stop
 				     at its ends. -->
 				<div class="btn-cell split-cell">
-					<div class="split" role="group" aria-label="Octave">
-						{#each [{ by: -12, word: '−12' }, { by: 12, word: '+12' }] as octave (octave.by)}
+					<div class="split split-stacked" role="group" aria-label="Octave">
+						{#each [{ by: 12, word: '+12' }, { by: -12, word: '−12' }] as octave (octave.by)}
 							{@const atEnd = pitchCoarseDisplay * Math.sign(octave.by) >= AUDIO_CLIP_PITCH_RANGE}
 							<button
 								use:press={{ onPress: () => setAudioClipPitch(pitchCoarseDisplay + octave.by), disabled: !hasClip || atEnd }}
@@ -783,8 +783,10 @@ import { logger } from '$lib/utils/logger';
 	.outer.one-row .col:has(.stacked-switches) { flex-grow: 3; }
 	/* A wide, short cell: a split circle is a split pill, so each half
 	   stays a finger wide. */
-	.outer.one-row .col:has(.split) { flex-grow: 2; }
+	.outer.one-row .col:has(.split:not(.split-stacked)) { flex-grow: 2; }
 	.outer.one-row .split { width: 100%; height: min(100cqh, 50cqw); }
+	/* One over the other, it is a tall pill instead. */
+	.outer.one-row .split-stacked { height: 100%; }
 	.outer.one-row .stacked-btns { grid-template-rows: minmax(0, 1fr); grid-template-columns: 1fr 1fr; }
 	.outer.one-row .stacked-btns.single { grid-template-columns: 1fr; }
 	.outer.one-row .stacked-switches { grid-template-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -859,7 +861,10 @@ import { logger } from '$lib/utils/logger';
 		border-radius: 9999px;
 		overflow: hidden;
 	}
+	/* Up over down. */
+	.split-stacked { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
 	.half {
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		align-items: center;

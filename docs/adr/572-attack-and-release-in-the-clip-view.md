@@ -26,7 +26,7 @@ two controls in the Clip view, with the device put on the track by using them.
 
 ## Consequences
 - To make room, the two loop-half buttons became one circle split down the
-  middle (on audio −12 and +12 too), and Temp left the MIDI clip view (Ben, 2026-12-18). Permute's
+  middle (on audio, +12 over −12 share one too), and Temp left the MIDI clip view (Ben, 2026-12-18). Permute's
   `Temperature`, which re-rolls a MIDI clip's notes, is now set in Live only;
   the Shuffle view's Temp is `Slice Temperature`, another control.
 - Nothing on the iPad takes the device off a track. Attack 0 with Release 100
