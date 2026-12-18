@@ -12,6 +12,9 @@
 	 * steps are the track Permute's `Slice` parameters; the surface moves the
 	 * clip's playback position (`sequencer_slices.py`) and never edits it.
 	 *
+	 * The row under the grid puts a step an octave up (ADR-570), in the Permute
+	 * view's own pitch row.
+	 *
 	 * Temperature (ADR-568) plays variations of the drawn order without
 	 * changing it: the grid keeps showing what was drawn, and the bright cell
 	 * in the playing column is the slice that sounds.
@@ -22,6 +25,7 @@
 	import { PERMUTE_MAX_STEPS } from '$lib/config/permuteLayout';
 	import { press } from '$lib/actions/press';
 	import DeviceSlider from '$lib/components/v6/device-panel/DeviceSlider.svelte';
+	import SequencerPatternGrid from '$lib/components/v6/clips/SequencerPatternGrid.svelte';
 	import SectionDivider from '../SectionDivider.svelte';
 
 	const MIN_LENGTH = 2;
@@ -147,33 +151,48 @@
 	{#if sequencerStore.sliceMissing}
 		<p class="note">This track's Permute is an older one that cannot shuffle. Delete it and draw here again to load the new one.</p>
 	{:else}
-		<div
-			class="grid"
-			class:off={!sequencerStore.sliceEnabled}
-			bind:this={grid}
-			role="application"
-			aria-label="Slice order: {steps.slice(0, length).map((s) => (s < 0 ? 'off' : s + 1)).join(' ')}"
-			style:--n={length}
-			onpointerdown={onDown}
-			onpointermove={onMove}
-			onpointerup={onUp}
-			onpointercancel={onCancel}
-		>
-			{#each { length } as _, r (r)}
-				{@const row = length - 1 - r}
-				{#each { length } as _, col (col)}
-					<div
-						class="slot"
-						class:beat={Math.floor(col / 4) % 2 === 1}
-						class:home={row === col}
-						class:on={steps[col] === row}
-						class:now={current === col}
-						class:sounding={current === col && played === row}
-						data-step={col}
-						data-slice={row}
-					></div>
+		<div class="board">
+			<div
+				class="grid"
+				class:off={!sequencerStore.sliceEnabled}
+				bind:this={grid}
+				role="application"
+				aria-label="Slice order: {steps.slice(0, length).map((s) => (s < 0 ? 'off' : s + 1)).join(' ')}"
+				style:--n={length}
+				onpointerdown={onDown}
+				onpointermove={onMove}
+				onpointerup={onUp}
+				onpointercancel={onCancel}
+			>
+				{#each { length } as _, r (r)}
+					{@const row = length - 1 - r}
+					{#each { length } as _, col (col)}
+						<div
+							class="slot"
+							class:beat={Math.floor(col / 4) % 2 === 1}
+							class:home={row === col}
+							class:on={steps[col] === row}
+							class:now={current === col}
+							class:sounding={current === col && played === row}
+							data-step={col}
+							data-slice={row}
+						></div>
+					{/each}
 				{/each}
-			{/each}
+			</div>
+			<div class="octaves" class:inert={sequencerStore.sliceOctaveMissing}>
+				<SequencerPatternGrid
+					steps={sequencerStore.sliceOctaves}
+					{length}
+					currentStep={current}
+					playing={sequencerStore.isPlaying}
+					variant="pitch"
+					showLengthSlider={false}
+					showRateSlider={false}
+					readonly={sequencerStore.sliceOctaveMissing}
+					onStepToggle={sequencerStore.handleSliceOctaveToggle}
+				/>
+			</div>
 		</div>
 	{/if}
 
@@ -227,9 +246,20 @@
 		flex: 0 0 auto;
 		display: flex;
 	}
-	.grid {
+	.board {
 		flex: 1 1 0;
 		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.octaves {
+		flex: 0 0 18%;
+		min-height: 32px;
+	}
+	.grid {
+		flex: 1 1 0;
+		min-height: 0;
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		grid-template-rows: repeat(var(--n), minmax(0, 1fr));

@@ -2,7 +2,7 @@
  * Permute's pattern parameters, resolved by NAME.
  *
  * The thin Permute (permute ADR-020; `Vamp Devices/Permute/`) is
- * nothing but the 57 `live.*` pattern controls after Live's built-in
+ * nothing but the 73 `live.*` pattern controls after Live's built-in
  * `Device On`. Their long names are the contract between the device and
  * both of its consumers — this UI and the surface's sequencer engine —
  * so the layout below is resolved by matching `ParamRecord.name` against
@@ -29,6 +29,7 @@
  *   55     Slice Length  1..16        8
  *   56     Slice Rate    0..7 enum    6   (1/8)
  *   57     Slice Temperature 0..1     0   (ADR-568)
+ *   58-73  Slice Octave 1..16    0/1      0   (ADR-570)
  *
  * Both readers (`sequencerStore`, `useTinySequencer`) and the reset used
  * by the duplicate-track flow go through `resolvePermuteLayout`, so a
@@ -74,7 +75,9 @@ export type PermuteRole =
 	| 'chance' | 'temperature'
 	| 'slice1' | 'slice2' | 'slice3' | 'slice4' | 'slice5' | 'slice6' | 'slice7' | 'slice8'
 	| 'slice9' | 'slice10' | 'slice11' | 'slice12' | 'slice13' | 'slice14' | 'slice15' | 'slice16'
-	| 'sliceLength' | 'sliceRate' | 'sliceTemperature';
+	| 'sliceLength' | 'sliceRate' | 'sliceTemperature'
+	| 'sliceOctave1' | 'sliceOctave2' | 'sliceOctave3' | 'sliceOctave4' | 'sliceOctave5' | 'sliceOctave6' | 'sliceOctave7' | 'sliceOctave8'
+	| 'sliceOctave9' | 'sliceOctave10' | 'sliceOctave11' | 'sliceOctave12' | 'sliceOctave13' | 'sliceOctave14' | 'sliceOctave15' | 'sliceOctave16';
 
 export const MUTE_STEP_ROLES = [
 	'mute1', 'mute2', 'mute3', 'mute4', 'mute5', 'mute6', 'mute7', 'mute8',
@@ -90,6 +93,12 @@ export const PITCH_STEP_ROLES = [
 export const SLICE_STEP_ROLES = [
 	'slice1', 'slice2', 'slice3', 'slice4', 'slice5', 'slice6', 'slice7', 'slice8',
 	'slice9', 'slice10', 'slice11', 'slice12', 'slice13', 'slice14', 'slice15', 'slice16'
+] as const satisfies readonly PermuteRole[];
+
+/** The shuffle lane's octave switches (ADR-570): whether each step plays an octave up. */
+export const SLICE_OCTAVE_ROLES = [
+	'sliceOctave1', 'sliceOctave2', 'sliceOctave3', 'sliceOctave4', 'sliceOctave5', 'sliceOctave6', 'sliceOctave7', 'sliceOctave8',
+	'sliceOctave9', 'sliceOctave10', 'sliceOctave11', 'sliceOctave12', 'sliceOctave13', 'sliceOctave14', 'sliceOctave15', 'sliceOctave16'
 ] as const satisfies readonly PermuteRole[];
 
 /** The device's long parameter names, per role. The contract. */
@@ -111,7 +120,8 @@ export const PERMUTE_PARAM_NAMES: Readonly<Record<PermuteRole, string>> = {
 	slice1: 'Slice 1', slice2: 'Slice 2', slice3: 'Slice 3', slice4: 'Slice 4', slice5: 'Slice 5', slice6: 'Slice 6', slice7: 'Slice 7', slice8: 'Slice 8', slice9: 'Slice 9', slice10: 'Slice 10', slice11: 'Slice 11', slice12: 'Slice 12', slice13: 'Slice 13', slice14: 'Slice 14', slice15: 'Slice 15', slice16: 'Slice 16',
 	sliceLength: 'Slice Length',
 	sliceRate: 'Slice Rate',
-	sliceTemperature: 'Slice Temperature'
+	sliceTemperature: 'Slice Temperature',
+	sliceOctave1: 'Slice Octave 1', sliceOctave2: 'Slice Octave 2', sliceOctave3: 'Slice Octave 3', sliceOctave4: 'Slice Octave 4', sliceOctave5: 'Slice Octave 5', sliceOctave6: 'Slice Octave 6', sliceOctave7: 'Slice Octave 7', sliceOctave8: 'Slice Octave 8', sliceOctave9: 'Slice Octave 9', sliceOctave10: 'Slice Octave 10', sliceOctave11: 'Slice Octave 11', sliceOctave12: 'Slice Octave 12', sliceOctave13: 'Slice Octave 13', sliceOctave14: 'Slice Octave 14', sliceOctave15: 'Slice Octave 15', sliceOctave16: 'Slice Octave 16'
 };
 
 /**
@@ -132,7 +142,8 @@ export const PERMUTE_PARAM_INDEX_FALLBACK: Readonly<Record<PermuteRole, number>>
 	slice1: 39, slice2: 40, slice3: 41, slice4: 42, slice5: 43, slice6: 44, slice7: 45, slice8: 46, slice9: 47, slice10: 48, slice11: 49, slice12: 50, slice13: 51, slice14: 52, slice15: 53, slice16: 54,
 	sliceLength: 55,
 	sliceRate: 56,
-	sliceTemperature: 57
+	sliceTemperature: 57,
+	sliceOctave1: 58, sliceOctave2: 59, sliceOctave3: 60, sliceOctave4: 61, sliceOctave5: 62, sliceOctave6: 63, sliceOctave7: 64, sliceOctave8: 65, sliceOctave9: 66, sliceOctave10: 67, sliceOctave11: 68, sliceOctave12: 69, sliceOctave13: 70, sliceOctave14: 71, sliceOctave15: 72, sliceOctave16: 73
 };
 
 /** Device defaults, per role — what a freshly loaded device stores. */
@@ -150,7 +161,8 @@ export const PERMUTE_PARAM_DEFAULTS: Readonly<Record<PermuteRole, number>> = {
 	slice1: 1, slice2: 2, slice3: 3, slice4: 4, slice5: 5, slice6: 6, slice7: 7, slice8: 8, slice9: 9, slice10: 10, slice11: 11, slice12: 12, slice13: 13, slice14: 14, slice15: 15, slice16: 16,
 	sliceLength: 8,
 	sliceRate: 6,
-	sliceTemperature: 0
+	sliceTemperature: 0,
+	sliceOctave1: 0, sliceOctave2: 0, sliceOctave3: 0, sliceOctave4: 0, sliceOctave5: 0, sliceOctave6: 0, sliceOctave7: 0, sliceOctave8: 0, sliceOctave9: 0, sliceOctave10: 0, sliceOctave11: 0, sliceOctave12: 0, sliceOctave13: 0, sliceOctave14: 0, sliceOctave15: 0, sliceOctave16: 0
 };
 
 export const PERMUTE_ROLES = Object.keys(PERMUTE_PARAM_NAMES) as PermuteRole[];

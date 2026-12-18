@@ -178,7 +178,7 @@ function echoParams() {
 	return p;
 }
 
-export function permuteParams({ mute, pitch, muteLength = 8, pitchLength = 8, slices = [], sliceLength = 8, sliceRate = 6, sliceTemperature = 0 }) {
+export function permuteParams({ mute, pitch, muteLength = 8, pitchLength = 8, slices = [], sliceLength = 8, sliceRate = 6, sliceTemperature = 0, sliceOctaves = [] }) {
 	const steps = (pattern, fill) => Array.from({ length: 16 }, (_, i) => pattern[i] ?? fill);
 	const m = steps(mute, 1);
 	const pt = steps(pitch, 0);
@@ -197,6 +197,7 @@ export function permuteParams({ mute, pitch, muteLength = 8, pitchLength = 8, sl
 	p.push(['Slice Length', 'S Len', 1, 16, sliceLength, '']);
 	p.push(['Slice Rate', 'S Rate', 0, 7, sliceRate, '']);
 	p.push(['Slice Temperature', 'S Temp', 0, 1, sliceTemperature, '']);
+	for (let i = 0; i < 16; i++) p.push([`Slice Octave ${i + 1}`, `Oct ${i + 1}`, 0, 1, sliceOctaves[i] ?? 0, '']);
 	return p;
 }
 
@@ -1065,7 +1066,8 @@ const DEFAULT_TRACKS = [
 					pitch: [0, 0, 1, 0, 0, 1, 0, 0],
 					muteLength: 16,
 					slices: [1, 2, 7, 0, 5, 4, 3, 8],
-					sliceTemperature: 0.35
+					sliceTemperature: 0.35,
+					sliceOctaves: [0, 1, 0, 0, 1, 0, 0, 1]
 				})
 			},
 			'Saturator'

@@ -418,3 +418,57 @@ def test_temperature_leaves_rests_alone():
     for _ in range(200):
         out = vary([0, -1, 2, 3, -1, 5, 6, 7], draw(8, rng), 1.0, 2)
         assert [i for i, v in enumerate(out) if v == -1] == [1, 4]
+
+
+# --- Octaves (ADR-570) --------------------------------------------------------
+
+
+def coarse(song, comp, clip, start, end):
+    out, t = [], start
+    while t < end:
+        run(song, comp, clip, t, t + 0.01)
+        if not out or out[-1][1] != clip.pitch_coarse:
+            out.append((t, clip.pitch_coarse))
+        t += 0.022
+    return out
+
+
+def octave_rig(slices, steps, **values):
+    song, comp, clip, track, dev, rec = rig(slices, is_midi=False)
+    clip.pitch_coarse = 2
+    for i in steps:
+        dev.param("Slice Octave %d" % i).value = 1.0
+    for name, v in values.items():
+        dev.param(name.replace("_", " ")).value = v
+    comp.rescan()
+    return song, comp, clip
+
+
+def test_an_octave_step_plays_up_without_moving_the_clip():
+    song, comp, clip = octave_rig([1, 2, 3, 4, 5, 6, 7, 8], [3])
+    changes = coarse(song, comp, clip, 4.0, 8.0)
+    assert [p for _, p in changes] == [2, 14, 2]
+    assert changes[1][0] == pytest.approx(5.0, abs=0.06) and changes[2][0] == pytest.approx(5.5, abs=0.06)
+    assert clip.scrubs == []
+
+
+def test_an_octave_belongs_to_the_step_and_a_rest_has_none():
+    song, comp, clip = octave_rig([8, 7, 0, 5, 4, 3, 2, 1], [1, 3])
+    # Step 1 is up; step 3 is too, but off, so it changes nothing.
+    assert [p for _, p in coarse(song, comp, clip, 4.1, 7.8)] == [14, 2]
+
+
+def test_an_octave_step_over_a_pitch_step_is_one_octave():
+    song, comp, clip = octave_rig([1, 2, 3, 4, 5, 6, 7, 8], [2], Pitch_Rate=5.0, Pitch_Length=4.0, Pitch_1=1.0)
+    changes = coarse(song, comp, clip, 4.0, 7.5)
+    assert [p for _, p in changes] == [14, 2]
+    assert changes[1][0] == pytest.approx(5.0, abs=0.1)
+
+
+def test_stopping_on_an_octave_step_gives_the_pitch_back():
+    song, comp, clip = octave_rig([1, 2, 3, 4, 5, 6, 7, 8], range(1, 9))
+    run(song, comp, clip, 0.0, 2.0)
+    assert clip.pitch_coarse == 14
+    song.is_playing = False
+    comp.tick()
+    assert clip.pitch_coarse == 2

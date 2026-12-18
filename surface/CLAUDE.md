@@ -1482,14 +1482,14 @@ nothing on the wire could name one. ADR-430.
 The sequencer device lives in this repo now: `Vamp Devices/Permute/Permute.amxd`,
 loaded through the "Vamp Devices" Place in Live's sidebar (`live_library`,
 `devicePresets.ts`).
-It is a **parameter holder with no code** — Live's `Device On` plus the 57
+It is a **parameter holder with no code** — Live's `Device On` plus the 73
 `live.*` pattern controls (`Mute 1 … 8`, `Mute Length`, `Mute Rate`,
 `Pitch 1 … 8`, `Pitch Length`, `Pitch Rate`, `Chance`, `Temperature`, then
 `Mute 9 … 16` and `Pitch 9 … 16`, then `Slice 1 … 16`, `Slice Length`,
-`Slice Rate`, `Slice Temperature`) and `plugin~` → `plugout~`. The `v8` JS,
+`Slice Rate`, `Slice Temperature`, `Slice Octave 1 … 16`) and `plugin~` → `plugout~`. The `v8` JS,
 the transport/metro clock, both `udpsend`s, the Current/Reset controls and
 the display plumbing were stripped (188 objects; `scripts/amxd-inventory.py`
-verifies a save without Max: 57 parameters, orders 1–57,
+verifies a save without Max: 73 parameters, orders 1–73,
 `fat-device markers present: none`). The standalone permute repo is frozen;
 the fat device is what its last tag ships.
 
@@ -1498,7 +1498,8 @@ re-orders the playing clip by `Clip.scrub`, borrowing the launch quantization
 for the length of each call. Its step wire is kind `slice`.
 `Slice Temperature` (ADR-568) plays a variation of the pattern each pass and
 never writes the `Slice` parameters. A `Slice` of 0 is a step that is off
-(ADR-569): silent by the mute lane's means, through one `_silent` answer.
+(ADR-569): silent by the mute lane's means, through one `_silent` answer. A `Slice Octave` step
+(ADR-570) is an octave up by the pitch lane's means, through `_octave_up`.
 
 **16 steps (ADR-443, 2026-09-18).** Each lane has 16 cells and both Lengths
 run 1..16; the default length stays 8, so a fresh device plays as before.
@@ -1855,7 +1856,7 @@ With no Place of that name, `BrowserCache.root_path` answers
 app puts it, and a path lookup in the User Library root finds the file.
 
 - `Permute/` - `Permute.amxd` + `.maxpat`, the **thin** sequencer device
-  (permute ADR-020 / ADR-429): Device On + the 57 `live.*` pattern
+  (permute ADR-020 / ADR-429): Device On + the 73 `live.*` pattern
   parameters, `plugin~`→`plugout~`, no code, no clock, no sender — the
   surface's `SequencerComponent` is the engine (see "Thin Permute"
   above). `scripts/amxd-inventory.py` verifies a Max save kept the long

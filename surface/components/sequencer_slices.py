@@ -37,6 +37,10 @@ takes them away. See :func:`vary`.
 **Rests** (ADR-569): a ``Slice`` of 0 is a step that is off. The track is
 silent for it, by the mute lane's own means (``_sync_silence``), and the clip
 is left to play on unheard until the next step that is on.
+
+**Octaves** (ADR-570): a step whose ``Slice Octave`` is on plays an octave up,
+by the pitch lane's own means (``_octave_up``). It belongs to the step, not
+to the slice the step plays.
 """
 
 from __future__ import annotations
@@ -55,6 +59,7 @@ KIND_SLICE = "slice"
 V3_PERMUTE_STEP_ADDRESS = "/looping/v3/permute/step"
 SLICE_STEPS = 16
 SLICE_STEP_ROLES = tuple("slice%d" % i for i in range(1, SLICE_STEPS + 1))
+SLICE_OCTAVE_ROLES = tuple("sliceOctave%d" % i for i in range(1, SLICE_STEPS + 1))
 
 #: How long before a step's line the jump is asked for, and the share of a
 #: short step it may take (a jump asked for before the previous line has
@@ -162,7 +167,7 @@ class SliceState:
     """One Permute's shuffle lane at runtime."""
 
     __slots__ = ("k", "clip_id", "origin", "loop", "moved", "relaunch", "pattern",
-                 "cycle", "draws", "seen", "jump", "now", "wall", "pass_home", "resting")
+                 "cycle", "draws", "seen", "jump", "now", "wall", "pass_home", "resting", "octave")
 
     def __init__(self) -> None:
         self.k: Optional[int] = None      # the step decided last, counted from song start
@@ -172,6 +177,7 @@ class SliceState:
         self.now: Optional[float] = None  # song beat and clock at the last tick
         self.wall = 0.0
         self.resting = False              # the step sounding now is off
+        self.octave = False               # ... is an octave up
         self.forget()
 
     def forget(self) -> None:
@@ -190,6 +196,7 @@ class SliceState:
         self.cycle = None
         self.now = None
         self.resting = False
+        self.octave = False
         self.forget()
 
 
@@ -240,7 +247,7 @@ class SliceMixin:
         tps = sm.ticks_for_rate_enum(inst.values.get("sliceRate"), numer)
         length = min(SLICE_STEPS, sm.clamp_length(inst.values.get("sliceLength")))
         step_beats = tps / float(sm.TICKS_PER_QUARTER_NOTE)
-        self._tick_rest(inst, song_time, tempo, tps, length)
+        self._tick_sound(inst, song_time, tempo, tps, length)
         lead = min(LEAD_MS * per_ms, step_beats * MAX_LEAD_SHARE)
         k = int(math.floor((song_time + lead) / step_beats))
         if k == s.k:
@@ -262,11 +269,12 @@ class SliceMixin:
         except LOM_ERRORS as e:
             self._warn_once(inst.device_path, "slices", "slice jump raised: %s: %s" % (type(e).__name__, e))
 
-    def _tick_rest(self, inst, song_time: float, tempo: float, tps: float, length: int) -> None:
-        """Silence the track while the step sounding is off. Notes need the
-        mute lane's lead, since Live reads a note's mute as it starts it. An
-        audio clip's gain acts at once, so it gets one tick: any earlier and
-        the end of the rest would let the clip be heard before its jump."""
+    def _tick_sound(self, inst, song_time: float, tempo: float, tps: float, length: int) -> None:
+        """Silence the track while the step sounding is off, and put it an
+        octave up while that step is. Notes need the mute and pitch lanes'
+        lead, since Live reads a note as it starts it. An audio clip's gain
+        and pitch act at once, so they get one tick: any earlier and the end
+        of a rest would let the clip be heard before its jump."""
         if inst.clip_state is not None and inst.clip_state.is_audio:
             lead = self._interval_ema * tempo / 60.0
         else:
@@ -276,6 +284,10 @@ class SliceMixin:
         if resting != inst.slices.resting:
             inst.slices.resting = resting
             self._sync_silence(inst)
+        octave = not resting and float(inst.values.get(SLICE_OCTAVE_ROLES[step]) or 0.0) >= 0.5
+        if octave != inst.slices.octave:
+            inst.slices.octave = octave
+            self._apply_pitch(inst, self._octave_up(inst))
 
     def _play_slice(self, inst, s, cs, song_time, line, shift, shuffled, step_beats, numer) -> None:
         clip = cs.clip

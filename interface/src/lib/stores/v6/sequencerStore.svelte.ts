@@ -51,6 +51,7 @@ import {
   PERMUTE_PARAM_DEFAULTS,
   PERMUTE_ROLES,
   PITCH_STEP_ROLES,
+  SLICE_OCTAVE_ROLES,
   SLICE_STEP_ROLES,
   findPermute,
   positionalPermuteLayout,
@@ -389,12 +390,15 @@ let slicePlayed = $derived(sliceDevice ? permuteStepStore.get(sliceDevice.device
 let sliceTemperature = $derived(readSlice('sliceTemperature'));
 /** A Permute loaded before the lane (or its Temperature) existed has no such parameter to write. */
 let sliceMissing = $derived(lacks('slice1'));
+/** Whether each step plays an octave up (ADR-570). */
+let sliceOctaves = $derived(SLICE_OCTAVE_ROLES.map((r) => readSlice(r) >= 0.5));
+let sliceOctaveMissing = $derived(lacks('sliceOctave1'));
 let sliceTemperatureMissing = $derived(lacks('sliceTemperature'));
 function lacks(role: PermuteRole): boolean {
   // A device known by presence alone (its records still on the way) lacks nothing yet.
   return !!sliceDevice && sliceDevice.params.size > 0 && !!sliceLayout?.positional.includes(role);
 }
-let sliceEnabled = $derived(sliceTemperature > 0 || sliceSteps.slice(0, sliceLength).some((s, i) => s !== i));
+let sliceEnabled = $derived(sliceTemperature > 0 || sliceOctaves.slice(0, sliceLength).some(Boolean) || sliceSteps.slice(0, sliceLength).some((s, i) => s !== i));
 
 let isPlaying = $derived(session.isPlaying);
 let color = $derived(DEVICE_PRESETS.sequencer?.color ?? DEVICE_PRESETS.utility.color);
@@ -468,8 +472,12 @@ function handleSliceRateChange(rateIndex: number) {
 function handleSliceTemperatureChange(value: number) {
   writeSlice('sliceTemperature', value);
 }
-/** The clip as it is: every step back to its own slice, and Temperature at 0. */
+function handleSliceOctaveToggle(stepIndex: number) {
+  writeSlice(SLICE_OCTAVE_ROLES[stepIndex], sliceOctaves[stepIndex] ? 0 : 1);
+}
+/** The clip as it is: every step back to its own slice and octave, and Temperature at 0. */
 function resetSlices() {
+  SLICE_OCTAVE_ROLES.forEach((role, i) => { if (sliceOctaves[i]) writeSlice(role, 0); });
   if (sliceTemperature !== 0) writeSlice('sliceTemperature', 0);
   SLICE_STEP_ROLES.forEach((role, i) => writeSlice(role, i + 1));
 }
@@ -554,6 +562,8 @@ export const sequencerStore = {
   get sliceCurrentStep() { return sliceCurrentStep; },
   get slicePlayed() { return slicePlayed; },
   get sliceTemperature() { return sliceTemperature; },
+  get sliceOctaves() { return sliceOctaves; },
+  get sliceOctaveMissing() { return sliceOctaveMissing; },
   get sliceMissing() { return sliceMissing; },
   get sliceTemperatureMissing() { return sliceTemperatureMissing; },
   get sliceEnabled() { return sliceEnabled; },
@@ -593,6 +603,7 @@ export const sequencerStore = {
   handleSliceLengthChange,
   handleSliceRateChange,
   handleSliceTemperatureChange,
+  handleSliceOctaveToggle,
   resetSlices,
   diceSlices,
 

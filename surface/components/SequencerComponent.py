@@ -1,11 +1,11 @@
 """SequencerComponent — the surface owns Permute's engine (permute ADR-020).
 
 The thin Permute device (``Vamp Devices/Permute/Permute.amxd``)
-is nothing but 57 ``live.*`` pattern controls: ``Mute 1 … Mute 16``,
+is nothing but 73 ``live.*`` pattern controls: ``Mute 1 … Mute 16``,
 ``Mute Length``, ``Mute Rate``, ``Pitch 1 … Pitch 16``, ``Pitch Length``,
 ``Pitch Rate``, ``Chance``, ``Temperature`` (steps 9–16 of each lane are
 appended after the other 22, ADR-443), then the shuffle lane's ``Slice 1 …
-Slice 16``, ``Slice Length``, ``Slice Rate``, ``Slice Temperature`` (ADR-567, run by
+Slice 16``, ``Slice Length``, ``Slice Rate``, ``Slice Temperature``, ``Slice Octave 1 … 16`` (ADR-567, run by
 :mod:`sequencer_slices`). It has no clock and no code.
 This component is the code: for every device named ``Permute`` (class
 ``MxDeviceAudioEffect``) on a regular track it runs the two step
@@ -62,7 +62,7 @@ Per transition the engine records how early or late it was
 
 Pattern
 -------
-Read-only, and cached. The 57 values are read once per device (by
+Read-only, and cached. The 73 values are read once per device (by
 parameter **name**, never index) and kept fresh by the per-parameter
 value listeners ``LOMListeners`` already attaches to every parameter in
 the set: ``on_param_value_changed(parameter, path)`` maps the
@@ -175,7 +175,7 @@ chain needs to populate — so a device dropped into a pad in Live
 reaches the engine with no client connected. The track's value
 listeners never reach a chain device and the pad-chain component's
 exist only while a client holds the pad, so a pad instance keeps its
-own 57. The track-level Permute's Chance skips the pitches a pad
+own 73. The track-level Permute's Chance skips the pitches a pad
 Permute governs, so the pad's own value wins there (mute and pitch
 compose; a probability is one number per note).
 
@@ -220,6 +220,7 @@ from .LOMListeners import _safe_int_id
 from .listener_bag import ListenerBag
 from .sequencer_slices import (
     KIND_SLICE,
+    SLICE_OCTAVE_ROLES,
     SLICE_STEP_ROLES,
     SliceMixin,
     SliceState,
@@ -304,6 +305,8 @@ ROLE_NAMES.update({
 })
 for _i, _r in enumerate(SLICE_STEP_ROLES, 1):
     ROLE_NAMES[_r] = "Slice %d" % _i
+for _i, _r in enumerate(SLICE_OCTAVE_ROLES, 1):
+    ROLE_NAMES[_r] = "Slice Octave %d" % _i
 NAME_ROLES: Dict[str, str] = {name: role for role, name in ROLE_NAMES.items()}
 #: What a missing role reads as (the device defaults, measured 2026-09-07).
 ROLE_DEFAULTS: Dict[str, float] = {
@@ -315,7 +318,7 @@ for _i, _r in enumerate(SLICE_STEP_ROLES, 1):
     ROLE_DEFAULTS[_r] = float(_i)
 for _r in MUTE_STEP_ROLES:
     ROLE_DEFAULTS[_r] = 1.0
-for _r in PITCH_STEP_ROLES:
+for _r in PITCH_STEP_ROLES + SLICE_OCTAVE_ROLES:
     ROLE_DEFAULTS[_r] = 0.0
 
 #: Tick-interval EMA seed and clamp (seconds). The pump measures 10.8 ms;
@@ -817,7 +820,7 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
             self._warn_once(inst.device_path, "drum_rebind", "rebind raised: %s: %s" % (type(e).__name__, e))
 
     def _index_params(self, inst: _Instance) -> None:
-        """Resolve the 57 controls by name and sample their values."""
+        """Resolve the 73 controls by name and sample their values."""
         params: Dict[str, object] = {}
         try:
             plist = list(inst.device.parameters or ())
@@ -1160,10 +1163,16 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
         """A sequencer's value changed at a boundary: act on the delta."""
         if kind == KIND_PITCH:
             self._counters["pitch_applies"] += 1
-            self._apply_pitch(inst, value == 1)
+            self._apply_pitch(inst, self._octave_up(inst))
         else:
             self._counters["mute_applies"] += 1
             self._sync_silence(inst)
+
+    @staticmethod
+    def _octave_up(inst: _Instance) -> bool:
+        """Whether the track is to be an octave up now: a pitch step, or a
+        step of the shuffle lane that is. Both at once are one octave."""
+        return inst.pitch.last_value == 1 or inst.slices.octave
 
     @staticmethod
     def _silent(inst: _Instance) -> bool:
@@ -1480,7 +1489,7 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
         if old is not None and old.base_model is not None:
             self._temp_restore(inst, old)
         if new is not None:
-            if inst.rack is None and inst.simpler_param is None and inst.pitch.last_value == 1:
+            if inst.rack is None and inst.simpler_param is None and self._octave_up(inst):
                 self._set_clip_pitch(inst, new, True)
             if self._silent(inst):
                 self._set_clip_mute(inst, new, True)

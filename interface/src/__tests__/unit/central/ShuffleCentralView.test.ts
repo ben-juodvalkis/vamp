@@ -13,6 +13,9 @@ const store = vi.hoisted(() => ({
 	slicePlayed: 5,
 	sliceTemperature: 0.4,
 	sliceMissing: false,
+	sliceOctaves: [false, true, ...Array(14).fill(false)],
+	sliceOctaveMissing: false,
+	handleSliceOctaveToggle: vi.fn(),
 	sliceTemperatureMissing: false,
 	sliceEnabled: true,
 	sliceDevice: undefined as unknown,
@@ -77,6 +80,15 @@ describe('ShuffleCentralView', () => {
 		await fireEvent.pointerMove(grid, at(3, 3));
 		await fireEvent.pointerUp(grid, at(3, 3));
 		expect(store.handleSliceSet.mock.calls).toEqual([[3, 5], [3, 3]]);
+	});
+
+	it('the row under the grid toggles the octave of its step', async () => {
+		const { container } = mount();
+		const cells = container.querySelectorAll<HTMLElement>('.octaves [data-step-index]');
+		expect(cells).toHaveLength(8);
+		cells[4].setPointerCapture = vi.fn();
+		await fireEvent.pointerDown(cells[4]);
+		expect(store.handleSliceOctaveToggle).toHaveBeenCalledExactlyOnceWith(4);
 	});
 
 	it('a drag fills every step it crossed, however far apart the moves', async () => {
