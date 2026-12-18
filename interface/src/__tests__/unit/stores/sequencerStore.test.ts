@@ -148,10 +148,11 @@ function mkParam(paramPath: string, index: number, value: number): ParamRecord {
 
 /**
  * Build a track record with a Permute device at the given chain index,
- * pre-populated with any subset of its 39 parameters (0 = Device On,
+ * pre-populated with any subset of its 57 parameters (0 = Device On,
  * 1..8 = Mute steps, 9 = Mute Length, 10 = Mute Rate, 11..18 = Pitch
  * steps, 19 = Pitch Length, 20 = Pitch Rate, 21 = Chance, 22 =
- * Temperature, 23..30 = Mute steps 9..16, 31..38 = Pitch steps 9..16).
+ * Temperature, 23..30 = Mute steps 9..16, 31..38 = Pitch steps 9..16,
+ * 39..56 = the shuffle lane).
  */
 function mkTrackWithPermute(
 	trackIdx: number,
@@ -205,7 +206,9 @@ const PERMUTE_NAMES_IN_ORDER = [
 	'Pitch 1', 'Pitch 2', 'Pitch 3', 'Pitch 4', 'Pitch 5', 'Pitch 6', 'Pitch 7', 'Pitch 8',
 	'Pitch Length', 'Pitch Rate', 'Chance', 'Temperature',
 	'Mute 9', 'Mute 10', 'Mute 11', 'Mute 12', 'Mute 13', 'Mute 14', 'Mute 15', 'Mute 16',
-	'Pitch 9', 'Pitch 10', 'Pitch 11', 'Pitch 12', 'Pitch 13', 'Pitch 14', 'Pitch 15', 'Pitch 16'
+	'Pitch 9', 'Pitch 10', 'Pitch 11', 'Pitch 12', 'Pitch 13', 'Pitch 14', 'Pitch 15', 'Pitch 16',
+	'Slice 1', 'Slice 2', 'Slice 3', 'Slice 4', 'Slice 5', 'Slice 6', 'Slice 7', 'Slice 8', 'Slice 9', 'Slice 10', 'Slice 11', 'Slice 12', 'Slice 13', 'Slice 14', 'Slice 15', 'Slice 16',
+	'Slice Length', 'Slice Rate'
 ];
 
 /** A 16-step lane (ADR-443): `head` for the first steps, `rest` for the others. */
@@ -867,7 +870,7 @@ describe('sequencerStore (Phase 10 PR-10c — v3 param-wire)', () => {
 			resetParamsToDefaultsForDevice('tracks/2/devices/0');
 
 			const calls = (send as any).mock.calls.filter((c: any[]) => c[0] === '/looping/v3/param/set');
-			expect(calls).toHaveLength(38);
+			expect(calls).toHaveLength(56);
 			const byPath = new Map(calls.map((c: any[]) => [c[1][0], c[1][1]]));
 			// Mute 1 at params/2 (offset 1) → 1; Mute Rate at params/11 → 3;
 			// Chance at params/22 → 1; Temperature at params/23 → 0;
@@ -895,7 +898,7 @@ describe('sequencerStore (Phase 10 PR-10c — v3 param-wire)', () => {
 			replaceTree(7, [mkTrackWithPermute(0, 0, { 1: 0, 22: 0.9 })]);
 			selectedTrackStore.handleTrackSelected(0);
 
-			expect(sequencerStore.layout?.positional).toHaveLength(38);
+			expect(sequencerStore.layout?.positional).toHaveLength(56);
 			expect(sequencerStore.muteSteps[0]).toBe(false);
 			expect(sequencerStore.temperature).toBe(0.9);
 		});
@@ -951,6 +954,26 @@ describe('sequencerStore (Phase 10 PR-10c — v3 param-wire)', () => {
 			expect(sequencerStore.device?.devicePath).toBe('tracks/0/devices/1');
 			expect(sequencerStore.muteSteps[0]).toBe(false);
 			expect(sequencerStore.temperatureInert).toBe(false);
+		});
+
+		it("keeps the shuffle lane on the track's Permute while a pad is scoped (ADR-567)", () => {
+			const slices = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`Slice ${i + 1}`, i + 1]));
+			const lane8 = { ...slices, 'Slice Length': 8, 'Slice Rate': 6 };
+			replaceTree(1, [mkTrackWithNamedPermute(0, 1, 0, { ...lane8, 'Slice 2': 7 })]);
+			mergePadChain(2, PAD, new Map([[PAD_PERMUTE, padPermute(lane8)]]));
+			scopePad38();
+			expect(sequencerStore.sliceSteps.slice(0, 8)).toEqual([0, 6, 2, 3, 4, 5, 6, 7]);
+			expect(sequencerStore.sliceEnabled).toBe(true);
+			vi.mocked(send).mockClear();
+			sequencerStore.handleSliceSet(3, 0);
+			expect(vi.mocked(send).mock.calls.map((c) => [c[0], (c[1] as unknown[]).slice(0, 2)])).toEqual([
+				['/looping/v3/param/set', ['tracks/0/devices/1/params/42', 1]]
+			]);
+			vi.mocked(send).mockClear();
+			sequencerStore.resetSlices();
+			// Only the steps that had moved are written.
+			expect(vi.mocked(send).mock.calls.map((c) => (c[1] as unknown[]).slice(0, 2))).toContainEqual(['tracks/0/devices/1/params/40', 2]);
+			expect(sequencerStore.sliceEnabled).toBe(false);
 		});
 
 		it("writes to the pad's own parameter paths", () => {

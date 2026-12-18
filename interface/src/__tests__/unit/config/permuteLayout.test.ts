@@ -12,6 +12,7 @@ import {
 	PERMUTE_PARAM_NAMES,
 	PERMUTE_ROLES,
 	PITCH_STEP_ROLES,
+	SLICE_STEP_ROLES,
 	positionalPermuteLayout,
 	resolvePermuteLayout
 } from '$lib/config/permuteLayout';
@@ -31,14 +32,16 @@ const NAMES_BEFORE_ADR_443 = [
 function measuredRecords(devicePath = DEVICE, offset = 0, names = [
 	...NAMES_BEFORE_ADR_443,
 	'Mute 9', 'Mute 10', 'Mute 11', 'Mute 12', 'Mute 13', 'Mute 14', 'Mute 15', 'Mute 16',
-	'Pitch 9', 'Pitch 10', 'Pitch 11', 'Pitch 12', 'Pitch 13', 'Pitch 14', 'Pitch 15', 'Pitch 16'
+	'Pitch 9', 'Pitch 10', 'Pitch 11', 'Pitch 12', 'Pitch 13', 'Pitch 14', 'Pitch 15', 'Pitch 16',
+	'Slice 1', 'Slice 2', 'Slice 3', 'Slice 4', 'Slice 5', 'Slice 6', 'Slice 7', 'Slice 8', 'Slice 9', 'Slice 10', 'Slice 11', 'Slice 12', 'Slice 13', 'Slice 14', 'Slice 15', 'Slice 16',
+	'Slice Length', 'Slice Rate'
 ]) {
 	return names.map((name, i) => ({ paramPath: `${devicePath}/params/${i + offset}`, name }));
 }
 
 describe('permuteLayout', () => {
-	it('covers all 38 pattern controls with names and fallback indices', () => {
-		expect(PERMUTE_ROLES).toHaveLength(38);
+	it('covers all 56 pattern controls with names and fallback indices', () => {
+		expect(PERMUTE_ROLES).toHaveLength(56);
 		expect(MUTE_STEP_ROLES).toHaveLength(PERMUTE_MAX_STEPS);
 		expect(PITCH_STEP_ROLES).toHaveLength(PERMUTE_MAX_STEPS);
 		for (const role of PERMUTE_ROLES) {
@@ -46,9 +49,9 @@ describe('permuteLayout', () => {
 			expect(PERMUTE_PARAM_INDEX_FALLBACK[role]).toBeGreaterThan(0);
 			expect(PERMUTE_PARAM_DEFAULTS[role]).toBeDefined();
 		}
-		// The device's order: fallback indices are 1..38 in role order.
+		// The device's order: fallback indices are 1..56 in role order.
 		expect(PERMUTE_ROLES.map((r) => PERMUTE_PARAM_INDEX_FALLBACK[r])).toEqual(
-			Array.from({ length: 38 }, (_, i) => i + 1)
+			Array.from({ length: 56 }, (_, i) => i + 1)
 		);
 	});
 
@@ -68,7 +71,7 @@ describe('permuteLayout', () => {
 			devicePath: DEVICE,
 			params: measuredRecords(DEVICE, 0, NAMES_BEFORE_ADR_443)
 		});
-		expect(layout.positional).toEqual([...MUTE_STEP_ROLES.slice(8), ...PITCH_STEP_ROLES.slice(8)]);
+		expect(layout.positional).toEqual([...MUTE_STEP_ROLES.slice(8), ...PITCH_STEP_ROLES.slice(8), ...SLICE_STEP_ROLES, 'sliceLength', 'sliceRate']);
 		expect(layout.paths.temperature).toBe(`${DEVICE}/params/22`);
 	});
 
@@ -95,12 +98,12 @@ describe('permuteLayout', () => {
 	});
 
 	it('is fully positional for records that carry no names', () => {
-		const records = Array.from({ length: 39 }, (_, i) => ({
+		const records = Array.from({ length: 57 }, (_, i) => ({
 			paramPath: `${DEVICE}/params/${i}`,
 			name: `p${i}`
 		}));
 		const layout = resolvePermuteLayout({ devicePath: DEVICE, params: records });
-		expect(layout.positional).toHaveLength(38);
+		expect(layout.positional).toHaveLength(56);
 		expect(layout.paths.mute3).toBe(`${DEVICE}/params/3`);
 		expect(positionalPermuteLayout(DEVICE).paths).toEqual(layout.paths);
 	});

@@ -10,6 +10,8 @@
 	import SectionDivider from '../SectionDivider.svelte';
 	import { readFxScope } from '../fxScope';
 	import { PERMUTE_MAX_STEPS } from '$lib/config/permuteLayout';
+	import { press } from '$lib/actions/press';
+	import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
 	import KnobFace from '$lib/components/v6/device-panel/KnobFace.svelte';
 
 	let device = $derived(sequencerStore.device);
@@ -202,7 +204,7 @@
   lengths and their own rates and only their ink said so; the seam between
   them says it in the layout (2026-09-13).
 -->
-<div class="h-full w-full p-(--central-inset) grid-layout" data-permute-scope={scope?.note ?? undefined}>
+<div class="h-full w-full p-(--central-inset) grid-layout" class:has-door={!inPane} data-permute-scope={scope?.note ?? undefined}>
 	<!-- Mute length — col 1, row 1 -->
 	<div
 		class="ctrl-cell cursor-ns-resize select-none" data-layout-box
@@ -276,6 +278,16 @@
 	<div class="grid-pitch-steps">
 		<PitchSequencerControl showLengthSlider={false} showRateSlider={false} />
 	</div>
+
+	<!-- The door to the Shuffle grid — its own column, full height -->
+	{#if !inPane}
+		<button
+			type="button"
+			class="physical-button shuffle-door"
+			class:lit={sequencerStore.sliceEnabled}
+			use:press={{ onPress: () => centralDisplayStore.setView('shuffle', undefined, null, 'Shuffle') }}
+		>Shuffle</button>
+	{/if}
 </div>
 
 <style>
@@ -287,14 +299,29 @@
 		gap: var(--central-gap);
 	}
 
+	.grid-layout.has-door {
+		grid-template-columns: repeat(10, 1fr) 0.8fr;
+	}
+
 	/* The seam spans the whole ruler, so it separates the two sequencers
 	   rather than only their step blocks. */
 	.permute-seam {
-		grid-column: 1 / -1;
+		grid-column: 1 / 11;
 		grid-row: 2;
 		display: flex;
 		align-items: center;
 		gap: 8px;
+	}
+	/* The door to the Shuffle grid (ADR-567), lit while the clip is shuffled. */
+	.shuffle-door {
+		grid-column: 11;
+		grid-row: 1 / -1;
+		min-width: 0;
+		font-size: 16px;
+	}
+	.shuffle-door.lit {
+		color: var(--act-pitch);
+		border-color: currentColor;
 	}
 	/* The pad's name on the seam while the view is a pad's (ADR-435): a
 	   small outlined chip in the mute row's ink, the way the FX grid's
@@ -318,6 +345,9 @@
 	   so the caption is set a step smaller here. */
 	.ctrl-cell :global(.knob-title) {
 		font-size: 14px;
+	}
+	.has-door .ctrl-cell :global(.knob-title) {
+		font-size: 13px;
 	}
 
 	/* col 1=length, 2-9=steps, 10=rate */

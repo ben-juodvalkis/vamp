@@ -293,6 +293,7 @@ class SessionComponent:
         self._song = song
         self._emit = emit
         self._disconnected = False
+        self._quantization_held = False
 
         # PR-5d listener bookkeeping. ``_pr5d_listeners[attr_name]`` is
         # the bound callback — stashed so ``disconnect`` removes exactly
@@ -491,6 +492,8 @@ class SessionComponent:
         def _fire() -> None:
             if self._disconnected:
                 return
+            if self._quantization_held and attr_name == "clip_trigger_quantization":
+                return
             try:
                 raw = getattr(self._song, lom_attr)
             except (RuntimeError, AttributeError) as e:
@@ -506,6 +509,12 @@ class SessionComponent:
             self._emit(address, wire_args)
 
         return _fire
+
+    def hold_quantization(self, held: bool) -> None:
+        """The shuffle lane borrows the launch quantization for the length of
+        one call (``sequencer_slices``) and puts it back: while it does, the
+        UI is not told."""
+        self._quantization_held = bool(held)
 
     def _emit_initial_values(self) -> None:
         """Emit one seed message per PR-5d attr after listener attach.

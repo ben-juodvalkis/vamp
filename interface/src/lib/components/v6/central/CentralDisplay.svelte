@@ -50,6 +50,8 @@ import { logger } from '$lib/utils/logger';
 				return 'Clip';
 			case 'permute':
 				return 'Permute';
+			case 'shuffle':
+				return 'Shuffle';
 			case 'groove':
 				return 'Groove';
 			case 'system':

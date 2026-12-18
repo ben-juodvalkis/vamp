@@ -230,6 +230,10 @@
         // Read before the select below, which is what makes it "already".
         const clipViewUp =
             view === 'clip' && trackData.isSelected && centralDisplayStore.view.type === 'clip';
+        // The same second tap on Permute goes between its steps and the
+        // Shuffle grid (ADR-567).
+        const permuteViewUp =
+            view === 'permute' && trackData.isSelected && centralDisplayStore.view.type === 'permute';
         instrumentDisplayCoordinator.suppressAutoViewSwitch();
         trackData.handleSelect({ showInstrumentView: false });
         // A pad held or latched on this track's Drum Rack (ADR-435): the
@@ -241,6 +245,10 @@
         if (view === 'permute' && openScopedPermutePane()) return;
         if (clipViewUp) {
             centralDisplayStore.toggleExpanded();
+            return;
+        }
+        if (permuteViewUp) {
+            centralDisplayStore.setView('shuffle', undefined, null, 'Shuffle');
             return;
         }
         centralDisplayStore.setView(view, undefined, null, view === 'permute' ? 'Permute' : 'Clip');

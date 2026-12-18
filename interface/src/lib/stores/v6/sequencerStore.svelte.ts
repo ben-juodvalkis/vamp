@@ -51,6 +51,7 @@ import {
   PERMUTE_PARAM_DEFAULTS,
   PERMUTE_ROLES,
   PITCH_STEP_ROLES,
+  SLICE_STEP_ROLES,
   findPermute,
   positionalPermuteLayout,
   resolvePermuteLayout
@@ -203,7 +204,7 @@ let loadingInitiated = $state(false);
 let lastLoadedDevicePath: string | null = null;
 let loadTimeout: ReturnType<typeof setTimeout> | null = null;
 
-function triggerLoad() {
+function triggerLoad(padPath: string = scope?.padPath ?? '') {
   if (isLoading || loadingInitiated) return;
   const trackPath = selectedTrackStore.selectedTrackPath;
   if (!trackPath) return;
@@ -212,7 +213,7 @@ function triggerLoad() {
   // Under a pad scope the Permute goes INTO the pad's chain (ADR-435):
   // the surface places a non-native preset through the browser and moves
   // it after the pad's instrument.
-  send('/looping/v3/device/load', deviceLoadArgs(trackPath, scope?.padPath ?? '', DEVICE_PRESETS.sequencer));
+  send('/looping/v3/device/load', deviceLoadArgs(trackPath, padPath, DEVICE_PRESETS.sequencer));
   if (loadTimeout) clearTimeout(loadTimeout);
   loadTimeout = setTimeout(() => {
     if (isLoading) {
@@ -352,6 +353,35 @@ let pitchCurrentStep = $derived.by<number>(() =>
 let muteEnabled = $derived(muteSteps.slice(0, muteLength).some((s) => !s));
 let pitchEnabled = $derived(pitchSteps.slice(0, pitchLength).some((s) => s));
 
+// The shuffle lane (ADR-567) moves the whole clip's playback position, which
+// a pad has none of: it is the TRACK's Permute whatever pad is scoped.
+let sliceDevice = $derived<DeviceRecord | undefined>(selectedTrackStore.sequencerByPath);
+let sliceLayout = $derived<PermuteLayout | undefined>(sliceDevice ? resolvePermuteLayout(sliceDevice) : undefined);
+
+function readSlice(role: PermuteRole): number {
+  if (sliceLayout) return readRole(sliceLayout, role) ?? PERMUTE_PARAM_DEFAULTS[role];
+  const key = selectedTrackStore.selectedTrackPath;
+  return (key ? readPending(key, role) : undefined) ?? PERMUTE_PARAM_DEFAULTS[role];
+}
+
+function writeSlice(role: PermuteRole, value: number) {
+  if (sliceLayout) {
+    if (readSlice(role) !== value) writeRole(sliceLayout, role, value);
+    return;
+  }
+  const key = selectedTrackStore.selectedTrackPath;
+  if (!key) return;
+  setPending(key, role, value);
+  triggerLoad('');
+}
+
+let sliceLength = $derived(readSlice('sliceLength'));
+let sliceRate = $derived(readSlice('sliceRate'));
+/** 0-based slice per step; a value past the length wraps into it, as the engine reads it. */
+let sliceSteps = $derived(SLICE_STEP_ROLES.map((r) => (Math.round(readSlice(r)) - 1) % Math.max(1, sliceLength)));
+let sliceCurrentStep = $derived(sliceDevice ? permuteStepStore.get(sliceDevice.devicePath).slice : -1);
+let sliceEnabled = $derived(sliceSteps.slice(0, sliceLength).some((s, i) => s !== i));
+
 let isPlaying = $derived(session.isPlaying);
 let color = $derived(DEVICE_PRESETS.sequencer?.color ?? DEVICE_PRESETS.utility.color);
 
@@ -408,6 +438,25 @@ function handleTemperatureChange(value: number) {
 }
 function handleChanceChange(value: number) {
   writeActive('chance', value);
+}
+
+// --- Shuffle lane: one path, live device or ghost ---
+function handleSliceSet(stepIndex: number, slice: number) {
+  writeSlice(SLICE_STEP_ROLES[stepIndex], slice + 1);
+}
+function handleSliceLengthChange(length: number) {
+  writeSlice('sliceLength', length);
+}
+function handleSliceRateChange(rateIndex: number) {
+  writeSlice('sliceRate', rateIndex);
+}
+/** Every step back to its own slice: the clip as it is. */
+function resetSlices() {
+  SLICE_STEP_ROLES.forEach((role, i) => writeSlice(role, i + 1));
+}
+/** A random slice on every playing step. */
+function diceSlices() {
+  for (let i = 0; i < sliceLength; i++) handleSliceSet(i, Math.floor(Math.random() * sliceLength));
 }
 
 // --- Ghost handlers (accumulate pending edits + trigger device load) ---
@@ -478,6 +527,13 @@ export const sequencerStore = {
   get pitchCurrentStep() { return pitchCurrentStep; },
   get muteEnabled() { return muteEnabled; },
   get pitchEnabled() { return pitchEnabled; },
+  // The shuffle lane (ADR-567), always the track's own Permute
+  get sliceDevice() { return sliceDevice; },
+  get sliceSteps() { return sliceSteps; },
+  get sliceLength() { return sliceLength; },
+  get sliceRate() { return sliceRate; },
+  get sliceCurrentStep() { return sliceCurrentStep; },
+  get sliceEnabled() { return sliceEnabled; },
   get temperature() { return temperature; },
   get chance() { return chance; },
   get device() { return device; },
@@ -510,6 +566,11 @@ export const sequencerStore = {
   handlePitchRateChange,
   handleTemperatureChange,
   handleChanceChange,
+  handleSliceSet,
+  handleSliceLengthChange,
+  handleSliceRateChange,
+  resetSlices,
+  diceSlices,
 
   // Ghost handlers
   handleMuteStepToggleGhost,

@@ -7,7 +7,7 @@
  * off `permuteStepStore.get(devicePath)` — no CustomEvent re-dispatch.
  *
  * Wire (see docs/reference/wire-protocol.md §2.15):
- *   /looping/v3/permute/step [devicePath:string, kind:"mute"|"pitch", step:int]
+ *   /looping/v3/permute/step [devicePath:string, kind:"mute"|"pitch"|"slice", step:int]
  *
  * `step` is raw: 0..7 while running, -1 when idle/stopped. No generation
  * arg — telemetry doesn't advance generation, same as meters.
@@ -32,7 +32,7 @@ export function handleV3PermuteStep(address: string, args: OSCArg[]): void {
 	}
 	const devicePath = typeof args[0] === 'string' ? args[0] : String(args[0]);
 	const kind = typeof args[1] === 'string' ? args[1] : String(args[1]);
-	if (kind !== 'mute' && kind !== 'pitch') {
+	if (kind !== 'mute' && kind !== 'pitch' && kind !== 'slice') {
 		logger.warn('v3 permute step unknown kind', { devicePath, kind });
 		return;
 	}

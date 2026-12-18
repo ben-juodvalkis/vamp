@@ -2,7 +2,7 @@
  * Permute's pattern parameters, resolved by NAME.
  *
  * The thin Permute (permute ADR-020; `Vamp Devices/Permute/`) is
- * nothing but the 38 `live.*` pattern controls after Live's built-in
+ * nothing but the 56 `live.*` pattern controls after Live's built-in
  * `Device On`. Their long names are the contract between the device and
  * both of its consumers — this UI and the surface's sequencer engine —
  * so the layout below is resolved by matching `ParamRecord.name` against
@@ -25,6 +25,9 @@
  *   22     Temperature   0..1         0
  *   23..30 Mute 9..16    0..1         1
  *   31..38 Pitch 9..16   0..1         0
+ *   39..54 Slice 1..16   1..16        its own number (ADR-567: the clip as it is)
+ *   55     Slice Length  1..16        8
+ *   56     Slice Rate    0..7 enum    6   (1/8)
  *
  * Both readers (`sequencerStore`, `useTinySequencer`) and the reset used
  * by the duplicate-track flow go through `resolvePermuteLayout`, so a
@@ -67,7 +70,10 @@ export type PermuteRole =
 	| 'pitch1' | 'pitch2' | 'pitch3' | 'pitch4' | 'pitch5' | 'pitch6' | 'pitch7' | 'pitch8'
 	| 'pitch9' | 'pitch10' | 'pitch11' | 'pitch12' | 'pitch13' | 'pitch14' | 'pitch15' | 'pitch16'
 	| 'pitchLength' | 'pitchRate'
-	| 'chance' | 'temperature';
+	| 'chance' | 'temperature'
+	| 'slice1' | 'slice2' | 'slice3' | 'slice4' | 'slice5' | 'slice6' | 'slice7' | 'slice8'
+	| 'slice9' | 'slice10' | 'slice11' | 'slice12' | 'slice13' | 'slice14' | 'slice15' | 'slice16'
+	| 'sliceLength' | 'sliceRate';
 
 export const MUTE_STEP_ROLES = [
 	'mute1', 'mute2', 'mute3', 'mute4', 'mute5', 'mute6', 'mute7', 'mute8',
@@ -77,6 +83,12 @@ export const MUTE_STEP_ROLES = [
 export const PITCH_STEP_ROLES = [
 	'pitch1', 'pitch2', 'pitch3', 'pitch4', 'pitch5', 'pitch6', 'pitch7', 'pitch8',
 	'pitch9', 'pitch10', 'pitch11', 'pitch12', 'pitch13', 'pitch14', 'pitch15', 'pitch16'
+] as const satisfies readonly PermuteRole[];
+
+/** The shuffle lane (ADR-567): which slice of the clip each step plays, 1-based. */
+export const SLICE_STEP_ROLES = [
+	'slice1', 'slice2', 'slice3', 'slice4', 'slice5', 'slice6', 'slice7', 'slice8',
+	'slice9', 'slice10', 'slice11', 'slice12', 'slice13', 'slice14', 'slice15', 'slice16'
 ] as const satisfies readonly PermuteRole[];
 
 /** The device's long parameter names, per role. The contract. */
@@ -94,7 +106,10 @@ export const PERMUTE_PARAM_NAMES: Readonly<Record<PermuteRole, string>> = {
 	mute9: 'Mute 9', mute10: 'Mute 10', mute11: 'Mute 11', mute12: 'Mute 12',
 	mute13: 'Mute 13', mute14: 'Mute 14', mute15: 'Mute 15', mute16: 'Mute 16',
 	pitch9: 'Pitch 9', pitch10: 'Pitch 10', pitch11: 'Pitch 11', pitch12: 'Pitch 12',
-	pitch13: 'Pitch 13', pitch14: 'Pitch 14', pitch15: 'Pitch 15', pitch16: 'Pitch 16'
+	pitch13: 'Pitch 13', pitch14: 'Pitch 14', pitch15: 'Pitch 15', pitch16: 'Pitch 16',
+	slice1: 'Slice 1', slice2: 'Slice 2', slice3: 'Slice 3', slice4: 'Slice 4', slice5: 'Slice 5', slice6: 'Slice 6', slice7: 'Slice 7', slice8: 'Slice 8', slice9: 'Slice 9', slice10: 'Slice 10', slice11: 'Slice 11', slice12: 'Slice 12', slice13: 'Slice 13', slice14: 'Slice 14', slice15: 'Slice 15', slice16: 'Slice 16',
+	sliceLength: 'Slice Length',
+	sliceRate: 'Slice Rate'
 };
 
 /**
@@ -111,7 +126,10 @@ export const PERMUTE_PARAM_INDEX_FALLBACK: Readonly<Record<PermuteRole, number>>
 	chance: 21,
 	temperature: 22,
 	mute9: 23, mute10: 24, mute11: 25, mute12: 26, mute13: 27, mute14: 28, mute15: 29, mute16: 30,
-	pitch9: 31, pitch10: 32, pitch11: 33, pitch12: 34, pitch13: 35, pitch14: 36, pitch15: 37, pitch16: 38
+	pitch9: 31, pitch10: 32, pitch11: 33, pitch12: 34, pitch13: 35, pitch14: 36, pitch15: 37, pitch16: 38,
+	slice1: 39, slice2: 40, slice3: 41, slice4: 42, slice5: 43, slice6: 44, slice7: 45, slice8: 46, slice9: 47, slice10: 48, slice11: 49, slice12: 50, slice13: 51, slice14: 52, slice15: 53, slice16: 54,
+	sliceLength: 55,
+	sliceRate: 56
 };
 
 /** Device defaults, per role — what a freshly loaded device stores. */
@@ -125,7 +143,10 @@ export const PERMUTE_PARAM_DEFAULTS: Readonly<Record<PermuteRole, number>> = {
 	chance: 1,
 	temperature: 0,
 	mute9: 1, mute10: 1, mute11: 1, mute12: 1, mute13: 1, mute14: 1, mute15: 1, mute16: 1,
-	pitch9: 0, pitch10: 0, pitch11: 0, pitch12: 0, pitch13: 0, pitch14: 0, pitch15: 0, pitch16: 0
+	pitch9: 0, pitch10: 0, pitch11: 0, pitch12: 0, pitch13: 0, pitch14: 0, pitch15: 0, pitch16: 0,
+	slice1: 1, slice2: 2, slice3: 3, slice4: 4, slice5: 5, slice6: 6, slice7: 7, slice8: 8, slice9: 9, slice10: 10, slice11: 11, slice12: 12, slice13: 13, slice14: 14, slice15: 15, slice16: 16,
+	sliceLength: 8,
+	sliceRate: 6
 };
 
 export const PERMUTE_ROLES = Object.keys(PERMUTE_PARAM_NAMES) as PermuteRole[];

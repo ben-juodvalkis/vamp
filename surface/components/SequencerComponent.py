@@ -1,10 +1,12 @@
 """SequencerComponent — the surface owns Permute's engine (permute ADR-020).
 
 The thin Permute device (``Vamp Devices/Permute/Permute.amxd``)
-is nothing but 38 ``live.*`` pattern controls: ``Mute 1 … Mute 16``,
+is nothing but 56 ``live.*`` pattern controls: ``Mute 1 … Mute 16``,
 ``Mute Length``, ``Mute Rate``, ``Pitch 1 … Pitch 16``, ``Pitch Length``,
 ``Pitch Rate``, ``Chance``, ``Temperature`` (steps 9–16 of each lane are
-appended after the other 22, ADR-443). It has no clock and no code.
+appended after the other 22, ADR-443), then the shuffle lane's ``Slice 1 …
+Slice 16``, ``Slice Length``, ``Slice Rate`` (ADR-567, run by
+:mod:`sequencer_slices`). It has no clock and no code.
 This component is the code: for every device named ``Permute`` (class
 ``MxDeviceAudioEffect``) on a regular track it runs the two step
 sequencers the fat device used to run in Max, and it emits the step
@@ -60,7 +62,7 @@ Per transition the engine records how early or late it was
 
 Pattern
 -------
-Read-only, and cached. The 38 values are read once per device (by
+Read-only, and cached. The 56 values are read once per device (by
 parameter **name**, never index) and kept fresh by the per-parameter
 value listeners ``LOMListeners`` already attaches to every parameter in
 the set: ``on_param_value_changed(parameter, path)`` maps the
@@ -173,7 +175,7 @@ chain needs to populate — so a device dropped into a pad in Live
 reaches the engine with no client connected. The track's value
 listeners never reach a chain device and the pad-chain component's
 exist only while a client holds the pad, so a pad instance keeps its
-own 38. The track-level Permute's Chance skips the pitches a pad
+own 56. The track-level Permute's Chance skips the pitches a pad
 Permute governs, so the pad's own value wins there (mute and pitch
 compose; a probability is one number per note).
 
@@ -216,6 +218,12 @@ from .DrumPadChainComponent import PadChainWatcher
 from .drum_vm_resolve import find_track_drum_rack
 from .LOMListeners import _safe_int_id
 from .listener_bag import ListenerBag
+from .sequencer_slices import (
+    KIND_SLICE,
+    SLICE_STEP_ROLES,
+    SliceMixin,
+    SliceState,
+)
 from .sequencer_temperature import (  # noqa: F401  (BASE_MODEL_FIELDS re-exported)
     BASE_MODEL_FIELDS,
     MIDI_PITCH_MAX,
@@ -290,13 +298,19 @@ ROLE_NAMES.update({
     "pitchRate": "Pitch Rate",
     "chance": "Chance",
     "temperature": "Temperature",
+    "sliceLength": "Slice Length",
+    "sliceRate": "Slice Rate",
 })
+for _i, _r in enumerate(SLICE_STEP_ROLES, 1):
+    ROLE_NAMES[_r] = "Slice %d" % _i
 NAME_ROLES: Dict[str, str] = {name: role for role, name in ROLE_NAMES.items()}
 #: What a missing role reads as (the device defaults, measured 2026-09-07).
 ROLE_DEFAULTS: Dict[str, float] = {
     "muteLength": 8, "muteRate": 3, "pitchLength": 8, "pitchRate": 3,
-    "chance": 1.0, "temperature": 0.0,
+    "chance": 1.0, "temperature": 0.0, "sliceLength": 8, "sliceRate": 6,
 }
+for _i, _r in enumerate(SLICE_STEP_ROLES, 1):
+    ROLE_DEFAULTS[_r] = float(_i)
 for _r in MUTE_STEP_ROLES:
     ROLE_DEFAULTS[_r] = 1.0
 for _r in PITCH_STEP_ROLES:
@@ -401,7 +415,7 @@ class _Instance:
 
     __slots__ = (
         "device", "device_id", "track", "track_idx", "device_path",
-        "params", "values", "mute", "pitch",
+        "params", "values", "mute", "pitch", "slices",
         "slot_idx", "clip_state", "pending_restore", "retired_path",
         "drum_shift", "rack", "rack_path", "solo_last", "chance_dirty",
         "temperature_dirty", "temperature_last", "pad_note", "own_listeners",
@@ -421,6 +435,7 @@ class _Instance:
         self.values: Dict[str, float] = dict(ROLE_DEFAULTS)
         self.mute = _Seq(KIND_MUTE)
         self.pitch = _Seq(KIND_PITCH)
+        self.slices = SliceState()
         # Playing-slot tracking: -1 when nothing plays; ``clip_state`` is
         # the clip at that slot (None when the slot is empty / unreadable).
         self.slot_idx = -1
@@ -465,6 +480,8 @@ class _Instance:
         if self.mute.current_step >= 0 or self.pitch.current_step >= 0:
             return True
         if self.drum_shift or self.simpler_written is not None:
+            return True
+        if self.slices.moved:
             return True
         cs = self.clip_state
         return cs is not None and cs.dirty()
@@ -513,7 +530,7 @@ class _LagStats:
 # --- component --------------------------------------------------------------
 
 
-class SequencerComponent(TemperatureMixin):
+class SequencerComponent(TemperatureMixin, SliceMixin):
     """The engine behind every thin Permute device in the set.
 
     Args:
@@ -528,6 +545,9 @@ class SequencerComponent(TemperatureMixin):
         drum_vm: ``DrumVirtualMacroComponent`` — the pitch action's drum
             path adds its shift term there (S2). ``None`` disables it.
         clock: monotonic seconds, injectable for tests.
+        quantization_hold: called with True before the shuffle lane borrows
+            Live's launch quantization for a jump and False once it is back
+            (``SessionComponent.hold_quantization``), so the UI never sees it.
         lookahead: evaluate steps ``lead_ticks`` ahead (see module doc).
             ``False`` evaluates at ``now`` — every transition then lands
             after its boundary. Tests use it to pin the un-led timing.
@@ -548,7 +568,9 @@ class SequencerComponent(TemperatureMixin):
         clock: Callable[[], float] = time.monotonic,
         lookahead: bool = True,
         rng: Optional[random.Random] = None,
+        quantization_hold: Optional[Callable[[bool], None]] = None,
     ) -> None:
+        self._quantization_hold = quantization_hold
         self._rng = rng or random.Random()
         self._song = song
         self._emit = emit
@@ -588,7 +610,7 @@ class SequencerComponent(TemperatureMixin):
             "transitions": 0, "stop_all": 0, "rescans": 0, "pad_rescans": 0, "retired": 0,
             "clip_changes": 0, "pitch_applies": 0, "mute_applies": 0,
             "chance_applies": 0, "temp_variations": 0, "temp_rebaselines": 0,
-            "gate_emits": 0,
+            "gate_emits": 0, "slice_jumps": 0, "slice_skips": 0,
         }
         self._warned: set = set()
         #: Next monotonic time the gate heartbeat is due.
@@ -793,7 +815,7 @@ class SequencerComponent(TemperatureMixin):
             self._warn_once(inst.device_path, "drum_rebind", "rebind raised: %s: %s" % (type(e).__name__, e))
 
     def _index_params(self, inst: _Instance) -> None:
-        """Resolve the 38 controls by name and sample their values."""
+        """Resolve the 56 controls by name and sample their values."""
         params: Dict[str, object] = {}
         try:
             plist = list(inst.device.parameters or ())
@@ -1069,6 +1091,7 @@ class SequencerComponent(TemperatureMixin):
         self._active = True
         for inst in list(self._instances.values()):
             self._tick_instance(inst, now_ticks, tempo, numer)
+            self._tick_slices(inst, song_time, tempo, numer)
 
     def _tick_instance(self, inst: _Instance, now_ticks: float, tempo: float, numer: int) -> None:
         self._refresh_clip(inst)
@@ -1423,6 +1446,7 @@ class SequencerComponent(TemperatureMixin):
                 self._set_clip_pitch(inst, cs, False)
             if cs.mute_applied:
                 self._set_clip_mute(inst, cs, False)
+        self._restore_slices(inst, reason)
         inst.drum_shift = 0
         inst.pending_restore = False
         for seq in inst.seqs():
@@ -1730,7 +1754,8 @@ class SequencerComponent(TemperatureMixin):
         self._safe_emit(V3_PERMUTE_STEP_ADDRESS, (inst.device_path, kind, int(step)))
 
     def _emit_idle(self, inst: _Instance, device_path: str) -> None:
-        for kind in KINDS:
+        # A pad's Permute never runs the shuffle lane, so has no step to clear.
+        for kind in KINDS + ((KIND_SLICE,) if inst.pad_note is None else ()):
             self._safe_emit(V3_PERMUTE_STEP_ADDRESS, (device_path, kind, -1))
 
     def _safe_emit(self, address: str, payload: tuple) -> None:
@@ -1766,6 +1791,8 @@ class SequencerComponent(TemperatureMixin):
                 "gate_open": inst.mute.last_value != 0,
                 "mute": {"step": inst.mute.current_step, "tps": inst.mute.ticks_per_step, "len": inst.mute.length, "value": inst.mute.last_value},
                 "pitch": {"step": inst.pitch.current_step, "tps": inst.pitch.ticks_per_step, "len": inst.pitch.length, "value": inst.pitch.last_value},
+                "slices": {"step": inst.slices.pattern[0], "tps": inst.slices.pattern[1], "len": inst.slices.pattern[2],
+                           "moved": inst.slices.moved, "origin": inst.slices.origin},
                 "values": {r: inst.values.get(r) for r in ("muteLength", "muteRate", "pitchLength", "pitchRate", "chance", "temperature")},
                 "missing": [r for r in ROLE_NAMES if r not in inst.params],
                 "drum_vm": self._drum_vm_state(inst),

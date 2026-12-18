@@ -178,7 +178,7 @@ function echoParams() {
 	return p;
 }
 
-export function permuteParams({ mute, pitch, muteLength = 8, pitchLength = 8 }) {
+export function permuteParams({ mute, pitch, muteLength = 8, pitchLength = 8, slices = [], sliceLength = 8, sliceRate = 6 }) {
 	const steps = (pattern, fill) => Array.from({ length: 16 }, (_, i) => pattern[i] ?? fill);
 	const m = steps(mute, 1);
 	const pt = steps(pitch, 0);
@@ -193,6 +193,9 @@ export function permuteParams({ mute, pitch, muteLength = 8, pitchLength = 8 }) 
 	p.push(['Temperature', 'Temp', 0, 1, 0.6, '']);
 	for (let i = 8; i < 16; i++) p.push([`Mute ${i + 1}`, `M${i + 1}`, 0, 1, m[i], '']);
 	for (let i = 8; i < 16; i++) p.push([`Pitch ${i + 1}`, `P${i + 1}`, 0, 1, pt[i], '']);
+	for (let i = 0; i < 16; i++) p.push([`Slice ${i + 1}`, `S${i + 1}`, 1, 16, slices[i] ?? i + 1, '']);
+	p.push(['Slice Length', 'S Len', 1, 16, sliceLength, '']);
+	p.push(['Slice Rate', 'S Rate', 0, 7, sliceRate, '']);
 	return p;
 }
 
@@ -1059,7 +1062,8 @@ const DEFAULT_TRACKS = [
 				params: permuteParams({
 					mute: [1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0, 0],
 					pitch: [0, 0, 1, 0, 0, 1, 0, 0],
-					muteLength: 16
+					muteLength: 16,
+					slices: [1, 2, 7, 7, 5, 4, 3, 8]
 				})
 			},
 			'Saturator'
@@ -1874,7 +1878,7 @@ export function buildDefaultScene({ trackCount = DEFAULT_TRACKS.length } = {}) {
 		(track.devices ?? []).forEach((entry, deviceIndex) => {
 			const name = typeof entry === 'string' ? entry : entry.name;
 			if (name === 'Permute') {
-				permuteSteps.push({ devicePath: `${trackPath}/devices/${deviceIndex}`, mute: 6, pitch: 2 });
+				permuteSteps.push({ devicePath: `${trackPath}/devices/${deviceIndex}`, mute: 6, pitch: 2, slice: 5 });
 			}
 			if (name === "Ben's Adaptive Tone Shaper") {
 				const bands = Array.from({ length: 59 }, (_, b) => b);

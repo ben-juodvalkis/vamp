@@ -3,7 +3,7 @@
 Fakes shaped like the measured LOM: a song with ``is_playing`` /
 ``current_song_time`` / ``tempo`` / ``signature_numerator``, regular
 tracks with ``devices`` / ``clip_slots`` / ``playing_slot_index``, and a
-thin Permute device whose 38 parameters carry the device's long names.
+thin Permute device whose 56 parameters carry the device's long names.
 The clock is driven by hand: each ``tick()`` call is one pump fire.
 
 Covers discovery (by name + class, top-level devices only), the
@@ -33,6 +33,7 @@ from components.SequencerComponent import (
     V3_PERMUTE_GATE_ADDRESS,
     V3_PERMUTE_STEP_ADDRESS,
 )
+from components.sequencer_slices import KIND_SLICE
 
 # --- fakes ------------------------------------------------------------------
 
@@ -84,12 +85,13 @@ class FakeDevice:
 
 
 def thin_permute(values: Optional[Dict[str, float]] = None) -> FakeDevice:
-    """The thin device as Live reports it: Device On + the 38 controls."""
+    """The thin device as Live reports it: Device On + the 56 controls."""
     values = values or {}
     params = [FakeParam("Device On", 1.0)]
     for role, name in ROLE_NAMES.items():
         default = {"muteLength": 8, "muteRate": 3, "pitchLength": 8, "pitchRate": 3,
-                   "chance": 1.0, "temperature": 0.0}.get(role, 1.0 if role.startswith("mute") else 0.0)
+                   "chance": 1.0, "temperature": 0.0,
+                   "sliceLength": 8, "sliceRate": 6, **{"slice%d" % i: i for i in range(1, 17)}}.get(role, 1.0 if role.startswith("mute") else 0.0)
         params.append(FakeParam(name, values.get(name, default)))
     return FakeDevice(PERMUTE_DEVICE_NAME, PERMUTE_CLASS_NAME, params)
 
@@ -312,6 +314,10 @@ def pitch_pattern(on_steps, rate=5):
     return thin_permute(values)
 
 
+def idle_steps(path):
+    return [(path, kind, -1) for kind in (KIND_MUTE, KIND_PITCH, KIND_SLICE)]
+
+
 def play_to(song, comp, clock, beats: float, step_s: float = 0.0108):
     """Advance the transport to ``beats`` in one tick (the fake clock moves
     one pump period)."""
@@ -368,7 +374,7 @@ def test_removed_device_is_retired_on_the_next_tick_with_idle_emits():
     comp.on_device_removed(track, dev._live_ptr)
     assert rec.steps() == []          # notification context: no emits yet
     comp.tick()
-    assert rec.steps() == [("tracks/0/devices/0", KIND_MUTE, -1), ("tracks/0/devices/0", KIND_PITCH, -1)]
+    assert rec.steps() == idle_steps("tracks/0/devices/0")
     assert comp.stats()["instances"] == []
 
 
@@ -409,7 +415,7 @@ def test_disabling_mid_play_restores_and_emits_idle_once():
     flag["on"] = False
     comp.tick()
     comp.tick()
-    assert rec.steps() == [("tracks/0/devices/0", KIND_MUTE, -1), ("tracks/0/devices/0", KIND_PITCH, -1)]
+    assert rec.steps() == idle_steps("tracks/0/devices/0")
     assert comp.stats()["instances"][0]["mute"]["step"] == -1
 
 
@@ -482,9 +488,9 @@ def test_transport_stop_emits_idle_and_resets_steps():
     rec.clear()
     song.is_playing = False
     comp.tick()
-    assert rec.steps() == [("tracks/0/devices/0", KIND_MUTE, -1), ("tracks/0/devices/0", KIND_PITCH, -1)]
+    assert rec.steps() == idle_steps("tracks/0/devices/0")
     comp.tick()
-    assert len(rec.steps()) == 2       # idle is emitted once, not per tick
+    assert len(rec.steps()) == 3       # idle is emitted once, not per tick
     # Restart from bar 1: fresh transitions, including step 0 again.
     play_to(song, comp, clock, 0.0)
     assert rec.steps(KIND_MUTE)[-1][2] == 0
@@ -663,11 +669,11 @@ def test_disconnect_emits_idle_for_active_devices_and_goes_quiet():
     play_to(song, comp, clock, 2.0)
     rec.clear()
     comp.disconnect()
-    assert rec.steps() == [("tracks/0/devices/0", KIND_MUTE, -1), ("tracks/0/devices/0", KIND_PITCH, -1)]
+    assert rec.steps() == idle_steps("tracks/0/devices/0")
     comp.tick()
     comp.on_structural_change()
     comp.disconnect()
-    assert len(rec.steps()) == 2
+    assert len(rec.steps()) == 3
     assert comp.stats()["instances"] == []
 
 
@@ -1020,7 +1026,8 @@ def test_pre_sixteen_step_device_plays_its_eight_steps():
     missing and read as the default, which its 1..8 length never reaches."""
     dev = mute_pattern([1])
     dev.parameters = [p for p in dev.parameters
-                      if not any(p.name == f"{lane} {i}" for lane in ("Mute", "Pitch") for i in range(9, 17))]
+                      if not any(p.name == f"{lane} {i}" for lane in ("Mute", "Pitch") for i in range(9, 17))
+                      and not p.name.startswith("Slice ")]
     assert len(dev.parameters) == 23
     clip = FakeClip(notes=[FakeNote(1, 60)])
     track = FakeTrack([FakeDevice("Operator", "Operator"), dev], slots=[FakeSlot(clip)], playing_slot_index=0)
@@ -1030,7 +1037,7 @@ def test_pre_sixteen_step_device_plays_its_eight_steps():
     assert clip.notes[1].mute is True
     play_to(song, comp, clock, 8.0)                    # length 8: back to step 0
     assert clip.notes[1].mute is False
-    assert len(comp.stats()["instances"][0]["missing"]) == 16
+    assert len(comp.stats()["instances"][0]["missing"]) == 34
 
 
 def test_mute_restores_on_stop_disable_disconnect_and_removal():
@@ -1554,9 +1561,9 @@ def test_toggle_off_while_stopped_restores_a_hot_temperature():
     comp.tick()                                            # OFF restores everything applied
     assert clip.pitches() == ORIGINAL
     assert clip.listener_count() == 0
-    assert rec.steps() == [("tracks/0/devices/1", KIND_MUTE, -1), ("tracks/0/devices/1", KIND_PITCH, -1)]
+    assert rec.steps() == idle_steps("tracks/0/devices/1")
     comp.tick()
-    assert len(rec.steps()) == 2                           # idle emitted once
+    assert len(rec.steps()) == 3                           # idle emitted once
     assert comp.stats()["instances"][0]["clip_temperature"] == {"hot": False, "base_notes": 0}
 
 

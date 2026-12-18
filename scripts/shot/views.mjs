@@ -855,6 +855,7 @@ export const TOURS = {
 				steps: [{ click: '[data-central-expand]' }, { wait: 400 }, { click: '.edit-chip:has-text("Fold")' }]
 			},
 			{ name: 'permute', description: 'Permute (Bass)', steps: [openPermute(1)] },
+			{ name: 'shuffle', description: 'Shuffle (Bass): the clip\'s slices re-ordered', steps: [openPermute(1), { wait: 300 }, openPermute(1)] },
 			// Touching Q opens it; the tiles are the Mac's own ticks
 			// (`logs/grooves.json`, else the twelve defaults) from Live's Core
 			// Library — on a Mac without Live there are none to draw.

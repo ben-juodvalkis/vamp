@@ -1494,6 +1494,7 @@ class LoopingSurface(ControlSurface):
             playhead=self._playhead_component,
             drum_vm=self._drum_vm_component,
             schedule_delayed=self._schedule_delayed,
+            quantization_hold=self._session_component.hold_quantization,
         ))
         self._transport.add_handler(
             SEQUENCER_STATS_ADDRESS, self._sequencer_component.handle_stats,
