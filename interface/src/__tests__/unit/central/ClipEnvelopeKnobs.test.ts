@@ -22,6 +22,8 @@ import type { OSCArg } from '$lib/types/osc';
 import { send } from '$lib/api/simpleClient';
 import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
 import { replaceTree, _resetForTests, type TrackRecord, type DeviceRecord, type ParamRecord } from '$lib/stores/v3/normalized.svelte';
+import { handleFocusedClipPath } from '$lib/stores/session.svelte';
+import { clipPropertiesStore } from '$lib/stores/v6/clipPropertiesStore.svelte';
 import ClipCentralView from '$lib/components/v6/central/views/ClipCentralView.svelte';
 
 const sendMock = vi.mocked(send);
@@ -139,6 +141,24 @@ describe("the Clip view's Attack and Release", () => {
 			expect(calls('/looping/v3/device/load')).toHaveLength(2);
 		} finally {
 			vi.useRealTimers();
+		}
+	});
+});
+
+describe("the Clip view's split circle", () => {
+	it('keeps the first half of the loop from the left, the second from the right', async () => {
+		const clip = `${TRACK}/slots/0/clip`;
+		handleFocusedClipPath(clip);
+		clipPropertiesStore.handleBatchProperties({ loop_start: 4, loop_end: 12 });
+		try {
+			const container = await show([DRUMS]);
+			const [left, right] = container.querySelectorAll<HTMLElement>('.halves button');
+			await fireEvent.keyDown(left, { key: 'Enter' });
+			expect(sendMock.mock.lastCall).toEqual(['/looping/v3/clip/set/loop_end', [clip, 8]]);
+			await fireEvent.keyDown(right, { key: 'Enter' });
+			expect(sendMock.mock.lastCall).toEqual(['/looping/v3/clip/set/loop_start', [clip, 8]]);
+		} finally {
+			handleFocusedClipPath('');
 		}
 	});
 });

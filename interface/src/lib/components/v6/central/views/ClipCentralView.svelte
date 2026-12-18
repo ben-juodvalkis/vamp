@@ -335,10 +335,6 @@ import { logger } from '$lib/utils/logger';
 
 	let permuteDevice = $derived(sequencerStore.device);
 	let chance = $derived(sequencerStore.chance);
-	let temperature = $derived(sequencerStore.temperature);
-	// ADR-435: under a pad scope the store is the pad's Permute, and
-	// Temperature does nothing there — one pitch has nothing to swap.
-	let temperatureInert = $derived(sequencerStore.temperatureInert);
 
 	const envelope = useClipEnvelope();
 </script>
@@ -352,7 +348,7 @@ import { logger } from '$lib/utils/logger';
 	{#snippet controls()}
 
 <!--
-	7 equal columns (9 on audio) over two rows,
+	6 equal columns (9 on audio) over two rows,
 	each always grid-placed by number (the class names are the DOM's order,
 	not the screen's — see the `.col-N { grid-column }` table for where each
 	one actually lands). Every column spans both rows; each slider has a
@@ -395,27 +391,11 @@ import { logger } from '$lib/utils/logger';
 			{/if}
 		</div>
 
-		<!-- Col 2: TEMP (MIDI) | GAIN (audio), the last column's upper box,
-		     beside Pitch: the two faders that set how the clip sounds. to
-		     Simpler moved under Rev for it (2026-09-27). Temp is dimmed and
-		     inert under a pad scope (ADR-435). -->
-		<div class="col col-2 transition-opacity duration-200 {trackType === 'midi' ? ((permuteDevice === null || temperatureInert) ? 'opacity-30' : 'opacity-100') : (!hasClip ? 'opacity-30' : 'opacity-100')}" data-temperature-inert={temperatureInert ? '' : undefined}>
-			{#if trackType === 'midi'}
-				<DeviceSlider
-					value={temperature}
-					title="Temp"
-					face="knob"
-					knobInside
-					icon="temperature"
-					color={trackScheme}
-					onInteraction={(val) => {
-						if (temperatureInert) return;
-						(permuteDevice
-							? sequencerStore.handleTemperatureChange
-							: sequencerStore.handleTemperatureChangeGhost)(val);
-					}}
-				/>
-			{:else if trackType === 'audio'}
+		<!-- Audio only: GAIN, beside Pitch: the two faders that set how the
+		     clip sounds. MIDI's Temp stood here until 2026-12-18; the Shuffle
+		     view has its own. -->
+		{#if trackType === 'audio'}
+			<div class="col col-2 transition-opacity duration-200 {!hasClip ? 'opacity-30' : 'opacity-100'}">
 				<DeviceSlider
 					value={gain}
 					title="Gain"
@@ -425,8 +405,8 @@ import { logger } from '$lib/utils/logger';
 				>
 					{#snippet label()}<span class="flex flex-col items-center leading-tight"><span>Gain</span>{#if gainDisplay}<span class="gain-db">{gainDisplay}</span>{/if}</span>{/snippet}
 				</DeviceSlider>
-			{/if}
-		</div>
+			</div>
+		{/if}
 
 		<!-- Col 3: Delete top + Dup Trk bottom. Delete moved here from col 5
 		     on 2026-11-06, trading places with the left loop arrow so both
@@ -552,32 +532,27 @@ import { logger } from '$lib/utils/logger';
 			</div>
 		{/if}
 
-		<!-- Col 5: > top + < bottom, the two loop arrows (Delete top until
-		     2026-11-06; both track types). The loop-halving
-			 arrows used to share cols 4/5 with the transpose buttons, then were
-			 stacked together to free a full column for the PITCH slider; since
-			 2026-09-13 > sits under REC in col 3 and Delete took its place. -->
+		<!-- Col 5: the loop's two halves, one circle split down the middle: the
+		     left keeps the first half looping, the right the second. -->
 		<div class="col col-5">
-			<div class="stacked-btns">
-				<div class="btn-cell">
-					<button
-						use:press={{ onPress: () => halveLoop('end'), disabled: !hasClip }}
-						disabled={!hasClip}
-						class="btn btn-well btn-action fam-quant"
-						aria-label="Clip left"
-					>
-						<!-- The clip, with the loop bar over the half that keeps looping and an arrow the way its start moves --><svg class="w-16 h-16" fill="none" viewBox="0 0 36 24"><path d="M4 3.5h11M12 1l3 2.5-3 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><rect x="20" y="2" width="14" height="3" rx="1" fill="currentColor" /><rect x="2" y="8" width="32" height="13" rx="1.5" stroke="currentColor" stroke-width="2" /><rect x="6" y="15" width="6" height="2.5" rx="0.75" fill="currentColor" /><rect x="13" y="11" width="5" height="2.5" rx="0.75" fill="currentColor" /><rect x="20" y="16" width="6" height="2.5" rx="0.75" fill="currentColor" /><rect x="27" y="12" width="4.5" height="2.5" rx="0.75" fill="currentColor" /></svg><span class="btn-word">2nd half</span>
-					</button>
-				</div>
-				<div class="btn-cell">
-					<button
-						use:press={{ onPress: () => halveLoop('start'), disabled: !hasClip }}
-						disabled={!hasClip}
-						class="btn btn-well btn-action fam-quant"
-						aria-label="Clip right"
-					>
-						<!-- The clip, with the loop bar over the half that keeps looping and an arrow the way its end moves --><svg class="w-16 h-16" fill="none" viewBox="0 0 36 24"><rect x="2" y="2" width="14" height="3" rx="1" fill="currentColor" /><path d="M32 3.5H21M24 1l-3 2.5 3 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><rect x="2" y="8" width="32" height="13" rx="1.5" stroke="currentColor" stroke-width="2" /><rect x="6" y="15" width="6" height="2.5" rx="0.75" fill="currentColor" /><rect x="13" y="11" width="5" height="2.5" rx="0.75" fill="currentColor" /><rect x="20" y="16" width="6" height="2.5" rx="0.75" fill="currentColor" /><rect x="27" y="12" width="4.5" height="2.5" rx="0.75" fill="currentColor" /></svg><span class="btn-word">1st half</span>
-					</button>
+			<div class="btn-cell halves-cell">
+				<div class="halves" role="group" aria-label="Halve the loop">
+					{#each [{ keep: 'start', word: '1st', name: 'Keep 1st half' }, { keep: 'end', word: '2nd', name: 'Keep 2nd half' }] as const as half (half.keep)}
+						<button
+							use:press={{ onPress: () => halveLoop(half.keep), disabled: !hasClip }}
+							disabled={!hasClip}
+							class="half"
+							aria-label={half.name}
+						>
+							<!-- The clip, the half that keeps looping filled -->
+							<svg class="half-mark" fill="none" viewBox="0 0 28 16" aria-hidden="true">
+								<rect x="1" y="1" width="26" height="14" rx="1.5" stroke="currentColor" stroke-width="2" />
+								<rect x={half.keep === 'start' ? 1 : 14} y="1" width="13" height="14" rx="1.5" fill="currentColor" />
+							</svg>
+							<span class="btn-word">{half.word}</span>
+							<span class="btn-word">half</span>
+						</button>
+					{/each}
 				</div>
 			</div>
 		</div>
@@ -586,7 +561,7 @@ import { logger } from '$lib/utils/logger';
 		     bottom (audio). Its Replace button moved up to share Dup Trk's
 		     column (user's call, 2026-09-13): Replace and Dup Trk act on the
 		     track, Loop X2 and Reverse change what the clip plays, so this one
-		     crossed seam-a to Temp and Chance. to Simpler joined Rev when Gain
+		     crossed seam-a to Chance. to Simpler joined Rev when Gain
 		     took its column (2026-09-27): both are one-tap audio transforms. -->
 		<div class="col col-6">
 			<!-- Without the AX helper there is no Reverse, and to Simpler
@@ -746,19 +721,19 @@ import { logger } from '$lib/utils/logger';
 	}
 
 	/* Equal columns at fixed positions (audio adds Pitch's):
-	     REC/Group · Del/Dup Trk · nav · Loop X2 · ±12 · Temp · Chance · Attack/Release
+	     REC/Group · Del/Dup Trk · loop halves/Chance · Loop X2 · ±12 · Attack/Release
 	   A hairline seam split them in two from 2026-09-13 until 2026-11-30,
 	   when it went on the user's call. The grouping it marked (2026-09-13): what acts on the track or the clip | what shapes what the
 	   clip plays (Loop X2 or Reverse, ±12 or the audio pitch slider, Temp,
 	   Chance). Timing — Shuffle and the base grid it swung against — left
 	   for the Groove view on 2026-09-29. Two rows, every column spanning
-	   both. Temp and Chance (Gain and the warp modes on audio) stacked in
+	   both. MIDI's Temp left on 2026-12-18. Temp and Chance (Gain and the warp modes on audio) stacked in
 	   one column as two value boxes (ADR-477) until 2026-11-06, when every
 	   slider took a full-height column of its own again, audio's Pitch
 	   included (it sat between +12 and −12). */
 	.outer {
 		display: grid;
-		grid-template-columns: repeat(8, 1fr);
+		grid-template-columns: repeat(6, 1fr);
 		grid-template-rows: repeat(2, minmax(0, 1fr));
 		gap: var(--central-gap);
 		min-height: 0;
@@ -772,12 +747,9 @@ import { logger } from '$lib/utils/logger';
 	.col-5 { grid-column: 3; }
 	.col-6 { grid-column: 4; }
 	.col-4 { grid-column: 5; }
-	/* Every slider has a full-height column of its own (2026-11-06): Temp
-	   and Chance on MIDI; Pitch, Gain and the warp modes on audio, which
-	   makes that rail five columns. */
-	.col-2 { grid-column: 6; }
-	.col-1 { grid-column: 7; }
-	.col-env { grid-column: 8; }
+	/* Audio's Pitch, Gain and warp modes have a full-height column each
+	   (2026-11-06). */
+	.col-env { grid-column: 6; }
 	.outer.audio { grid-template-columns: repeat(9, 1fr); }
 	.outer.audio .col-pitch { grid-column: 6; }
 	.outer.audio .col-2 { grid-column: 7; }
@@ -806,6 +778,10 @@ import { logger } from '$lib/utils/logger';
 	.outer.one-row .col { flex: 1 1 0; }
 	.outer.one-row .col:has(.stacked-btns:not(.single)) { flex-grow: 2; }
 	.outer.one-row .col:has(.stacked-switches) { flex-grow: 3; }
+	/* A wide, short cell: the split circle is a split pill, so each half
+	   stays a finger wide. */
+	.outer.one-row .col-5 { flex-grow: 2; }
+	.outer.one-row .halves { width: 100%; height: min(100cqh, 50cqw); }
 	.outer.one-row .stacked-btns { grid-template-rows: minmax(0, 1fr); grid-template-columns: 1fr 1fr; }
 	.outer.one-row .stacked-btns.single { grid-template-columns: 1fr; }
 	.outer.one-row .stacked-switches { grid-template-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -867,6 +843,37 @@ import { logger } from '$lib/utils/logger';
 		justify-content: center;
 		min-height: 0;
 		min-width: 0;
+	}
+
+	/* One circle, two buttons: each answers to its half of the circle. */
+	.halves-cell { flex: 1; }
+	.halves {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 2px;
+		width: min(100cqw, 100cqh);
+		height: min(100cqw, 100cqh);
+		border-radius: 9999px;
+		overflow: hidden;
+	}
+	.half {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		background: var(--surface-well);
+		color: var(--label);
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+	.half:hover:not(:disabled) { background: var(--secondary); }
+	.half:active:not(:disabled) { background: var(--muted); }
+	.half:disabled { color: var(--flat-disabled-fg); cursor: not-allowed; }
+	.half:disabled .btn-word { color: inherit; }
+	.half-mark { width: 1.75rem; height: 1rem; margin-bottom: 4px; }
+	@container (height < 84px) {
+		.half-mark { display: none; }
 	}
 
 	/* Shared button styles — always circular: size = min(cell-width, cell-height) */
@@ -1118,22 +1125,15 @@ import { logger } from '$lib/utils/logger';
 	}
 
 
-	/* Temp and Chance are set once, so they are knobs (ADR-509's rule), the
-	   size of the round buttons beside them, sharing one column (two
-	   full-height boxes until ADR-544). MIDI only: audio's Gain is ridden,
-	   and keeps its box, as do Pitch and the warp modes. */
-	.outer:not(.audio):not(.one-row) {
-		grid-template-columns: repeat(7, 1fr);
-	}
-	.outer:not(.audio):not(.one-row) .col-env {
-		grid-column: 7;
-	}
-	.outer:not(.audio):not(.one-row) .col-2 {
-		grid-column: 6;
+	/* Chance is set once, so it is a knob (ADR-509's rule), the size of the
+	   round buttons beside it. On MIDI it shares the split circle's column.
+	   Audio's Gain is ridden, and keeps its box, as do Pitch and the warp
+	   modes. */
+	.outer:not(.audio):not(.one-row) .col-5 {
 		grid-row: 1;
 	}
 	.outer:not(.audio):not(.one-row) .col-1 {
-		grid-column: 6;
+		grid-column: 3;
 		grid-row: 2;
 	}
 </style>
