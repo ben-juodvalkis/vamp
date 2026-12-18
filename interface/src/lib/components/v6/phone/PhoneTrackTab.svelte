@@ -2,13 +2,17 @@
 	/**
 	 * The phone's Track tab (ADR-503): the selected track's effect chain,
 	 * the whole tab. No central view: the phone keeps the track to its
-	 * chain, so an instrument or clip opens nothing larger here.
+	 * chain, so an instrument or clip opens nothing larger here. The chain
+	 * itself, not `DevicesPanelV6`: its effect rows need the iPad's width
+	 * (ADR-563).
 	 */
-	import DevicesPanelV6 from '$lib/components/v6/layout/DevicesPanelV6.svelte';
+	import ChainOverview from '$lib/components/v6/device-panel/ChainOverview.svelte';
+	import { usePadHand } from '$lib/components/v6/device-panel/usePadHand.svelte';
+	usePadHand();
 </script>
 
 <div class="phone-track" data-debug="phone-track">
-	<div class="chain" data-debug="phone-chain"><DevicesPanelV6 /></div>
+	<div class="chain" data-debug="phone-chain"><ChainOverview /></div>
 </div>
 
 <style>
