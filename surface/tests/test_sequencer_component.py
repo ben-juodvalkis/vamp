@@ -2011,3 +2011,16 @@ def test_a_failing_gate_sender_does_not_break_the_tick():
     play_to(song, comp, clock, 0.0)
     assert comp.stats()["ticks"] == 1
     assert comp.stats()["counters"]["gate_emits"] == 0
+
+
+def test_the_shipped_device_names_every_control_as_the_engine_looks_it_up():
+    """Live reports a Max parameter by its SHORT name (2026-12-18: the octave
+    switches shipped as "Oct 1" and the engine found none of them)."""
+    import json
+    from pathlib import Path
+
+    raw = (Path(__file__).resolve().parents[2] / "Vamp Devices/Permute/Permute.amxd").read_bytes()
+    patcher = json.loads(raw[raw.index(b"{"):raw.rindex(b"}") + 1])["patcher"]
+    values = [b["box"].get("saved_attribute_attributes", {}).get("valueof", {}) for b in patcher["boxes"]]
+    shipped = {v["parameter_shortname"]: v["parameter_longname"] for v in values if "parameter_longname" in v}
+    assert shipped == {name: name for name in ROLE_NAMES.values()}
