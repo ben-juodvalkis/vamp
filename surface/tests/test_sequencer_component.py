@@ -17,6 +17,7 @@ and the per-instance restore bookkeeping the action phases build on.
 from __future__ import annotations
 
 import json
+import types
 from typing import Dict, List, Optional
 
 import pytest
@@ -731,6 +732,38 @@ def test_drum_route_adds_the_shift_term_and_needs_no_clip():
     comp.tick()                              # transport stop zeroes the term
     assert vm.shifts() == [12, 0, 12, 0]
     assert comp.stats()["instances"][0]["drum_shift"] == 0
+
+
+@pytest.mark.parametrize("route", ["drum", "simpler"])
+def test_octaves_leave_the_instrument_alone_while_the_track_plays_the_arrangement(route):
+    cls = "DrumGroupDevice" if route == "drum" else "OriginalSimpler"
+    inst = FakeDevice("I", cls, [FakeParam("Transpose", 0.0)])
+    track = FakeTrack([inst, pitch_pattern(range(8))], slots=[FakeSlot(FakeClip())])
+    track.back_to_arranger = False
+    track.arrangement_clips = []
+    song = FakeSong([track])
+    vm = FakeDrumVM()
+    comp, rec, clock = build(song, drum_vm=vm)
+    assert comp.stats()["instances"][0]["route"] == route
+
+    def held():
+        return (vm.shifts() or [0])[-1] if route == "drum" else int(inst.parameters[0].value)
+
+    play_to(song, comp, clock, 0.0)
+    assert held() == 12                       # nothing arranged: played live
+    track.playing_slot_index, track.back_to_arranger = 0, True
+    track.arrangement_clips = [types.SimpleNamespace(is_recording=False)]
+    play_to(song, comp, clock, 1.0)
+    assert held() == 12                       # a Session clip
+    track.playing_slot_index, track.back_to_arranger = -1, False
+    play_to(song, comp, clock, 1.1)
+    assert held() == 0                        # Back to Arrangement, mid-step
+    track.playing_slot_index, track.back_to_arranger = 0, True
+    play_to(song, comp, clock, 1.2)
+    assert held() == 12                       # launched again
+    track.playing_slot_index = -2
+    play_to(song, comp, clock, 1.3)
+    assert held() == 12                       # stopped in the Session
 
 
 def test_drum_route_finds_a_rack_nested_in_an_instrument_rack():

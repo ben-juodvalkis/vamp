@@ -9,7 +9,9 @@ none. A third lane adds its term to ``_wanted_shift``.
 Where it goes, by the track's class (``SequencerComponent``'s module doc,
 **Pitch**): the drum rack's shift term, a Simpler's ``Transpose``, the notes of
 a MIDI clip, or an audio clip's ``pitch_coarse``. Every route takes the shift
-wanted in semitones, remembers home, and takes 0 as "go home".
+wanted in semitones, remembers home, and takes 0 as "go home". The first two
+need no clip, so they alone could reach a track playing the Arrangement: there
+the shift wanted is 0 (the engine is for Session clips and live playing).
 
 :class:`PitchMixin` is inherited by ``SequencerComponent``; it leans on the
 host's note I/O (``_read_notes``, ``_apply_notes``, ``_note_id``,
@@ -28,12 +30,27 @@ PITCH_COARSE_MIN = -48
 PITCH_COARSE_MAX = 48
 
 
+def _plays_arrangement(track) -> bool:
+    """Whether ``track``, with no Session clip playing, follows an Arrangement
+    that has clips for it. One with none is a track played live, and so is a
+    take being recorded there: both keep their octaves."""
+    try:
+        if bool(track.back_to_arranger):  # it was taken over by the Session
+            return False
+        return any(not c.is_recording for c in track.arrangement_clips)
+    except LOM_ERRORS:
+        return False
+
+
 class PitchMixin:
     """``SequencerComponent``'s pitch shifting."""
 
     @staticmethod
     def _wanted_shift(inst) -> int:
-        """The semitones the lanes ask for now, added up."""
+        """The semitones the lanes ask for now, added up; none while the
+        track plays the Arrangement."""
+        if inst.clip_state is None and _plays_arrangement(inst.track):
+            return 0
         octaves = int(inst.pitch.last_value == 1) + int(inst.slices.octave)
         return octaves * OCTAVE_SEMITONES
 
@@ -73,6 +90,7 @@ class PitchMixin:
                 self._drum_vm.set_sequencer_shift(inst.rack, inst.rack_path, shift)
         except Exception as e:
             self._warn_once(inst.device_path, "drum_shift", "sequencer shift raised: %s: %s" % (type(e).__name__, e))
+
     def _shift_simpler(self, inst, shift: int) -> None:
         """The Simpler's ``Transpose``, ``shift`` above its own value, clamped
         ±48. A re-pitch made while shifted is adopted (the audio rule)."""

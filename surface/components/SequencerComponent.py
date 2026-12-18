@@ -88,7 +88,8 @@ name** (issue #489 addendum, the user's rule):
   is a term on ``DrumVirtualMacroComponent``'s pitch —
   ``pitch = clamp(global + offsets[note] + shift)`` per member, through
   the same fan-out / legacy-macro / undo path as ``vm.pitch``; the UI
-  never sees the term. Needs no clip, so it applies with none playing.
+  never sees the term. Needs no clip, so it applies with none playing,
+  except while the track plays the Arrangement.
 - the track's instrument *is a Simpler* (a top-level ``OriginalSimpler``)
   → the Simpler's own ``Transpose`` (−48..48) moves +12 relative to what
   it had, clamped, and back, the notes untouched; the restore adopts a
@@ -1184,9 +1185,11 @@ class SequencerComponent(PitchMixin, MuteMixin, TemperatureMixin, SliceMixin):
                     clip, cid if cid is not None else -1, sidx,
                     self._safe_bool(clip, "is_midi_clip"), self._safe_bool(clip, "is_audio_clip"),
                 )
+        inst.clip_state = new
+        if inst.rack is not None or inst.simpler_param is not None:
+            self._sync_pitch(inst)  # the track may have joined or left the Arrangement
         if cs is None and new is None:
             return
-        inst.clip_state = new
         self._counters["clip_changes"] += 1
         self._on_clip_changed(inst, cs, new)
 
