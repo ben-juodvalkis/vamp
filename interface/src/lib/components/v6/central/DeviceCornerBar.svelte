@@ -9,7 +9,7 @@
 	 */
 	import { press } from '$lib/actions/press';
 	import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
-	import { selectedTrackStore, type DeviceRecord } from '$lib/stores/v6/selectedTrackStore.svelte';
+	import { selectedTrackStore, type DeviceRecord, type SlotKey } from '$lib/stores/v6/selectedTrackStore.svelte';
 	import { fxChainStore } from '$lib/stores/v6/fxChainStore.svelte';
 	import { instrumentService } from '$lib/services/instrumentService';
 	import { moveDevice } from '$lib/services/deviceMoveService';
@@ -20,13 +20,24 @@
 
 	const HOLD_MS = 300;
 
-	/** The device this view shows: the chain's pick for its type, else the one the view was opened with. */
+	/**
+	 * The device this view shows: the chain's pick for its type, else the one
+	 * the view was opened with, else the type's slot on the selected track,
+	 * which is what the view itself draws. The last is the common case after a
+	 * track change: the view stays up holding the other track's device, and a
+	 * tile tap on a view already showing does not hand it the new one.
+	 */
 	const device = $derived.by((): DeviceRecord | null => {
 		const v = centralDisplayStore.view;
-		if (v.type !== 'device') return null;
+		if (v.type !== 'device' || !v.subType) return null;
+		const chain = selectedTrackStore.devicesByPath;
+		const onChain = (path: string | null | undefined) => (path ? (chain.find((d) => d.devicePath === path) ?? null) : null);
 		const trackPath = selectedTrackStore.selectedTrackPath;
-		const path = fxChainStore.pickFor(trackPath, v.subType ?? '') ?? v.data?.device?.devicePath;
-		return path ? (selectedTrackStore.devicesByPath.find((d) => d.devicePath === path) ?? null) : null;
+		return (
+			onChain(fxChainStore.pickFor(trackPath, v.subType)) ??
+			onChain(v.data?.device?.devicePath) ??
+			onChain(selectedTrackStore.getFxGridSlot(v.subType as SlotKey).device?.devicePath)
+		);
 	});
 
 	const zone = $derived(
