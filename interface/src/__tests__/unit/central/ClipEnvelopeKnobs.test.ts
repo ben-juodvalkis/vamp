@@ -152,7 +152,7 @@ describe("the Clip view's split circle", () => {
 		clipPropertiesStore.handleBatchProperties({ loop_start: 4, loop_end: 12 });
 		try {
 			const container = await show([DRUMS]);
-			const [left, right] = container.querySelectorAll<HTMLElement>('.halves button');
+			const [left, right] = container.querySelectorAll<HTMLElement>('.split button');
 			await fireEvent.keyDown(left, { key: 'Enter' });
 			expect(sendMock.mock.lastCall).toEqual(['/looping/v3/clip/set/loop_end', [clip, 8]]);
 			await fireEvent.keyDown(right, { key: 'Enter' });

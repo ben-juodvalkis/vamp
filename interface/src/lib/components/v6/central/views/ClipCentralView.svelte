@@ -348,7 +348,7 @@ import { logger } from '$lib/utils/logger';
 	{#snippet controls()}
 
 <!--
-	6 equal columns (9 on audio) over two rows,
+	6 equal columns (8 on audio) over two rows,
 	each always grid-placed by number (the class names are the DOM's order,
 	not the screen's — see the `.col-N { grid-column }` table for where each
 	one actually lands). Every column spans both rows; each slider has a
@@ -473,23 +473,19 @@ import { logger } from '$lib/utils/logger';
 			 slider could reflect — transpose there shifts the notes). -->
 		<div class="col col-4 transition-opacity duration-200 {trackType === 'audio' && !hasClip ? 'opacity-30' : 'opacity-100'}">
 			{#if trackType === 'audio'}
-				<!-- +12 over −12; the Pitch slider they jump an octave has
-					 its own column beside them (2026-11-06). They stop at
-					 its ends. -->
-				<div class="stacked-btns">
-					<div class="btn-cell">
-						<button
-							use:press={{ onPress: () => setAudioClipPitch(pitchCoarseDisplay + 12), disabled: !hasClip || pitchCoarseDisplay >= AUDIO_CLIP_PITCH_RANGE }}
-							disabled={!hasClip || pitchCoarseDisplay >= AUDIO_CLIP_PITCH_RANGE}
-							class="btn btn-well btn-action fam-quant"
-						>+12</button>
-					</div>
-					<div class="btn-cell">
-						<button
-							use:press={{ onPress: () => setAudioClipPitch(pitchCoarseDisplay - 12), disabled: !hasClip || pitchCoarseDisplay <= -AUDIO_CLIP_PITCH_RANGE }}
-							disabled={!hasClip || pitchCoarseDisplay <= -AUDIO_CLIP_PITCH_RANGE}
-							class="btn btn-well btn-action fam-quant"
-						>−12</button>
+				<!-- −12 and +12 in one split circle, under the loop's halves and
+				     beside the Pitch slider they jump an octave, where they stop
+				     at its ends. -->
+				<div class="btn-cell split-cell">
+					<div class="split" role="group" aria-label="Octave">
+						{#each [{ by: -12, word: '−12' }, { by: 12, word: '+12' }] as octave (octave.by)}
+							{@const atEnd = pitchCoarseDisplay * Math.sign(octave.by) >= AUDIO_CLIP_PITCH_RANGE}
+							<button
+								use:press={{ onPress: () => setAudioClipPitch(pitchCoarseDisplay + octave.by), disabled: !hasClip || atEnd }}
+								disabled={!hasClip || atEnd}
+								class="half half-number"
+							>{octave.word}</button>
+						{/each}
 					</div>
 				</div>
 			{:else}
@@ -535,8 +531,8 @@ import { logger } from '$lib/utils/logger';
 		<!-- Col 5: the loop's two halves, one circle split down the middle: the
 		     left keeps the first half looping, the right the second. -->
 		<div class="col col-5">
-			<div class="btn-cell halves-cell">
-				<div class="halves" role="group" aria-label="Halve the loop">
+			<div class="btn-cell split-cell">
+				<div class="split" role="group" aria-label="Halve the loop">
 					{#each [{ keep: 'start', word: '1st', name: 'Keep 1st half' }, { keep: 'end', word: '2nd', name: 'Keep 2nd half' }] as const as half (half.keep)}
 						<button
 							use:press={{ onPress: () => halveLoop(half.keep), disabled: !hasClip }}
@@ -750,11 +746,18 @@ import { logger } from '$lib/utils/logger';
 	/* Audio's Pitch, Gain and warp modes have a full-height column each
 	   (2026-11-06). */
 	.col-env { grid-column: 6; }
-	.outer.audio { grid-template-columns: repeat(9, 1fr); }
-	.outer.audio .col-pitch { grid-column: 6; }
-	.outer.audio .col-2 { grid-column: 7; }
-	.outer.audio .col-1 { grid-column: 8; }
-	.outer.audio .col-env { grid-column: 9; }
+	.col-5 { grid-row: 1; }
+	.outer.audio .col-4 { grid-row: 2; }
+	/* Audio: REC/Group · Del/Dup Trk · Rev/to Simpler · loop halves/∓12 ·
+	   Pitch · Gain · warp modes · Attack/Release. */
+	.outer.audio { grid-template-columns: repeat(8, 1fr); }
+	.outer.audio .col-6 { grid-column: 3; }
+	.outer.audio .col-5,
+	.outer.audio .col-4 { grid-column: 4; }
+	.outer.audio .col-pitch { grid-column: 5; }
+	.outer.audio .col-2 { grid-column: 6; }
+	.outer.audio .col-1 { grid-column: 7; }
+	.outer.audio .col-env { grid-column: 8; }
 
 	/* Full screen (ADR-526): the controls in one strip across the top, the
 	   note editor's toolbar at its right end (ADR-527), the note editor
@@ -778,10 +781,10 @@ import { logger } from '$lib/utils/logger';
 	.outer.one-row .col { flex: 1 1 0; }
 	.outer.one-row .col:has(.stacked-btns:not(.single)) { flex-grow: 2; }
 	.outer.one-row .col:has(.stacked-switches) { flex-grow: 3; }
-	/* A wide, short cell: the split circle is a split pill, so each half
+	/* A wide, short cell: a split circle is a split pill, so each half
 	   stays a finger wide. */
-	.outer.one-row .col-5 { flex-grow: 2; }
-	.outer.one-row .halves { width: 100%; height: min(100cqh, 50cqw); }
+	.outer.one-row .col:has(.split) { flex-grow: 2; }
+	.outer.one-row .split { width: 100%; height: min(100cqh, 50cqw); }
 	.outer.one-row .stacked-btns { grid-template-rows: minmax(0, 1fr); grid-template-columns: 1fr 1fr; }
 	.outer.one-row .stacked-btns.single { grid-template-columns: 1fr; }
 	.outer.one-row .stacked-switches { grid-template-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -846,8 +849,8 @@ import { logger } from '$lib/utils/logger';
 	}
 
 	/* One circle, two buttons: each answers to its half of the circle. */
-	.halves-cell { flex: 1; }
-	.halves {
+	.split-cell { flex: 1; }
+	.split {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 2px;
@@ -871,6 +874,7 @@ import { logger } from '$lib/utils/logger';
 	.half:active:not(:disabled) { background: var(--muted); }
 	.half:disabled { color: var(--flat-disabled-fg); cursor: not-allowed; }
 	.half:disabled .btn-word { color: inherit; }
+	.half-number { font-size: 1.125rem; font-weight: 600; }
 	.half-mark { width: 1.75rem; height: 1rem; margin-bottom: 4px; }
 	@container (height < 84px) {
 		.half-mark { display: none; }
@@ -1129,9 +1133,6 @@ import { logger } from '$lib/utils/logger';
 	   round buttons beside it. On MIDI it shares the split circle's column.
 	   Audio's Gain is ridden, and keeps its box, as do Pitch and the warp
 	   modes. */
-	.outer:not(.audio):not(.one-row) .col-5 {
-		grid-row: 1;
-	}
 	.outer:not(.audio):not(.one-row) .col-1 {
 		grid-column: 3;
 		grid-row: 2;
