@@ -188,7 +188,8 @@ anything outside it is clipped) and a **scope chip** naming the pad,
 absolutely placed so it takes no cell from the tiles (a pad Live left
 uncoloured would otherwise leave the grid looking unchanged while
 meaning something else). A tile's amounts are the selected track's ink
-(ADR-544): a device family has no colour of its own.
+(ADR-544): a device family has no colour of its own, except in the effect
+rows (ADR-563), where `TileInk` draws each place in its palette family's ink.
 
 **Every tile's `device` prop is resolved against the scope too**
 (`getFxGridSlot(position, scopeKey)`, 2026-09-11): a tile derives the
@@ -223,8 +224,5 @@ lift inside the surface's 150 ms composite window used to leave the slot
 `loading` until the timeout.
 A track change clears every scope, so the grid is always the track's on
 arrival (2026-09-11).
-A pad held on the Move scopes the grid the same way (ADR-432): the hold
-arrives from the surface and is pressed on `drumPadScope` as an external
-hold, so no tile needs to know where the finger is.
 `data-fx-scope` on the tile root carries the pad note for tests and
 shot recipes.

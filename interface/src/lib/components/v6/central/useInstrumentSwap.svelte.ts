@@ -6,8 +6,7 @@
  * surface recorded on the track (`TrackRecord.preset`) — a Drum Rack kit
  * included (2026-09-27). The one exception is a held or latched Drum Sampler
  * pad, which steps Live's own similar samples for that pad, driven by the
- * bridge through the AX helper — a pad held on the Move included, since it
- * lands on `drumPadScope` like a finger (ADR-432). See `drumSwapKind`.
+ * bridge through the AX helper. See `drumSwapKind`.
  *
  * What the pill says is pure (`describeSimilar`, `describePreset`), so the
  * wording is tested without a component; the hook binds it to the stores.

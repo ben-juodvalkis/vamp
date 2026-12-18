@@ -4,12 +4,14 @@
    * Grain Delay's view (Live's Grain Delay, the `grainDelay` type; the user,
    * 2026-11-11: "a custom view, not generic"): the rest of the device.
    *
-   *   Grain [Frequency] [Spray] [Random] | Delay [Sync · Time] [Swing] |
+   *   Grain [Pitch] [Frequency] [Spray] [Random] | Delay [Sync · Time] [Swing] |
    *   Mix [Dry/Wet]
    *
-   * On the face grid (ADR-510), sections [3, 2, 1], in Live's order. Pitch
+   * On the face grid (ADR-510), sections [4, 2, 1], in Live's order. Pitch
    * and Feedback are the chain cell's XY (`deviceControls.grainDelay`),
-   * drawn above this view, so the view does not draw them again. The delay
+   * drawn above this view, so the view does not draw Feedback again. The
+   * effect rows draw Grain one unit wide, its Feedback alone (`ySlider`),
+   * so Pitch is a slider here, leading the Grain section (Ben, 2026-12-11). The delay
    * time is a beat count while Sync is on and milliseconds while it is off,
    * one knob in the same place either way, as Live's own panel swaps them.
    *
@@ -32,9 +34,9 @@
 
   const grain = useFxGridSlot('grainDelay');
 
-  const GRAIN = { spray: 1, frequency: 2, random: 4, dryWet: 6, sync: 7, beats: 8, swing: 9, time: 10 } as const;
+  const GRAIN = { spray: 1, frequency: 2, pitch: 3, random: 4, dryWet: 6, sync: 7, beats: 8, swing: 9, time: 10 } as const;
   /** Live's values on a freshly inserted Grain Delay, what a ghost shows. */
-  const REST: Record<number, number> = { 1: 0, 2: 0.817, 4: 0, 6: 1, 7: 1, 8: 1, 9: 0, 10: 40 };
+  const REST: Record<number, number> = { 1: 0, 2: 0.817, 3: 0, 4: 0, 6: 1, 7: 1, 8: 1, 9: 0, 10: 40 };
 
   let ink = $derived({
     primary: trackInk(grain.color.primary, paintModeReactive()),
@@ -47,6 +49,8 @@
 
   type Knob = { index: number; title: string; min: number; max: number; face?: 'knob' | 'slider'; icon?: 'mix' };
   const GRAINS: Knob[] = [
+    // Live's -36..+12 semitones (the `grainDelay` control's X), whole steps.
+    { index: GRAIN.pitch, title: 'Pitch', min: -36, max: 12, face: 'slider' },
     { index: GRAIN.frequency, title: 'Frequency', min: 0, max: 1 },
     { index: GRAIN.spray, title: 'Spray', min: 0, max: 1 },
     { index: GRAIN.random, title: 'Random', min: 0, max: 1 }
@@ -71,14 +75,14 @@
       isGhost={grain.isGhost}
       color={ink}
       readout={grain.paramDisplay(k.index)}
-      onInteraction={(v) => grain.sendParam(k.index, k.index === GRAIN.beats ? Math.round(v) : v)}
+      onInteraction={(v) => grain.sendParam(k.index, k.index === GRAIN.beats || k.index === GRAIN.pitch ? Math.round(v) : v)}
     />
   </div>
 {/snippet}
 
 <div class="grain-layout" data-view="grainDelay" style="--btn-tint: {ink.primary};">
-  <FaceGrid sections={[3, 2, 1]}>
-    <FaceSection span={3}>
+  <FaceGrid sections={[4, 2, 1]}>
+    <FaceSection span={4}>
       {#snippet head()}<PanelEyebrow title="Grain" color={ink.primary} />{/snippet}
       {#each GRAINS as k (k.index)}{@render control(k)}{/each}
     </FaceSection>
@@ -108,7 +112,7 @@
 </div>
 
 <style>
-  /* The face is the FaceGrid (ADR-510): six equal columns. */
+  /* The face is the FaceGrid (ADR-510): seven equal columns. */
   .grain-layout {
     height: 100%;
     width: 100%;

@@ -118,6 +118,23 @@ export interface EqControl {
 }
 export type Control = XyControl | SliderControl | EqControl;
 
+/**
+ * An XY's Y alone, as a slider (Ben, 2026-12-11): a place one unit wide in
+ * the effect rows draws its XY this way, and the X stays where it is (the
+ * device's own view carries it as a slider). One rule for every XY, so a
+ * place's width alone decides which face it gets.
+ */
+export function ySlider(c: XyControl): SliderControl {
+	return {
+		kind: 'slider',
+		title: c.title,
+		picture: c.picture,
+		icon: c.icon,
+		read: (g) => c.read(g).y,
+		write: (t, g) => c.write(c.read(g).x, t, g)
+	};
+}
+
 /** A preset file's saved values: its class and each parameter by the file's own name. */
 export interface SavedPreset {
 	className: string;

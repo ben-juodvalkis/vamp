@@ -144,6 +144,14 @@ function makeTap(page, fingers) {
 }
 
 /** Centre of the nth match, in CSS pixels. Throws if it isn't there. */
+/** The FX section opens on the effect rows (ADR-563): tap Chain to bring the chain and its palette up. */
+async function showChain(page, fingers) {
+	if (await page.locator('[data-debug="chain-overview"]').count()) return;
+	const button = await centreOf(page, '[data-debug="effect-rows-chain"]');
+	await fingers.tap(button.x, button.y);
+	await wait(300);
+}
+
 async function centreOf(page, selector, index = 0) {
 	const box = await page.evaluate(
 		({ selector, index }) => {
@@ -460,6 +468,7 @@ const SCENARIOS = [
 		view: 'default',
 		description: 'a short hold on a palette chip opens the bar; sliding to a third-row chip and letting go loads that one, and the bar closes',
 		async run({ page, fingers, sent, reset }) {
+			await showChain(page, fingers);
 			const first = await centreOf(page, '[aria-label="Add Glue Compressor"]');
 			reset();
 			const id = await fingers.down(first.x, first.y);
@@ -487,6 +496,7 @@ const SCENARIOS = [
 		view: 'default',
 		description: 'a palette chip held and let go without moving loads that chip',
 		async run({ page, fingers, sent, reset }) {
+			await showChain(page, fingers);
 			const glue = await centreOf(page, '[aria-label="Add Glue Compressor"]');
 			reset();
 			const id = await fingers.down(glue.x, glue.y);
@@ -503,6 +513,7 @@ const SCENARIOS = [
 		view: 'default',
 		description: 'a quick tap on a palette chip loads it and never opens the bar',
 		async run({ page, fingers, sent, reset }) {
+			await showChain(page, fingers);
 			const chip = await centreOf(page, '[aria-label="Add Glue Compressor"]');
 			reset();
 			const id = await fingers.down(chip.x, chip.y);
@@ -522,6 +533,7 @@ const SCENARIOS = [
 		view: 'default',
 		description: 'a held palette chip let go over the chain loads nothing',
 		async run({ page, fingers, sent, reset }) {
+			await showChain(page, fingers);
 			const chip = await centreOf(page, '[aria-label="Add Glue Compressor"]');
 			reset();
 			const id = await fingers.down(chip.x, chip.y);
@@ -542,6 +554,7 @@ const SCENARIOS = [
 		view: 'default',
 		description: 'the palette chevron latches the bar open, a tap on its Utility chip loads one, and the chevron closes it',
 		async run({ page, fingers, sent, reset }) {
+			await showChain(page, fingers);
 			const chev = await centreOf(page, '[data-debug="chain-add"]');
 			await fingers.tap(chev.x, chev.y);
 			await wait(300);
@@ -567,6 +580,7 @@ const SCENARIOS = [
 		view: 'default',
 		description: 'the latched palette lies over the chain, which keeps its place; a tap on the chain closes the bar and presses nothing',
 		async run({ page, fingers, sent, reset }) {
+			await showChain(page, fingers);
 			const before = await centreOf(page, '[data-debug="chain-overview"]');
 			const chev = await centreOf(page, '[data-debug="chain-add"]');
 			await fingers.tap(chev.x, chev.y);
@@ -589,6 +603,7 @@ const SCENARIOS = [
 		view: 'default',
 		description: 'the latched palette points its chevron up; a tap outside the bar and the chain closes it and still does its own job',
 		async run({ page, fingers, sent, reset }) {
+			await showChain(page, fingers);
 			const chev = await centreOf(page, '[data-debug="chain-add"]');
 			await fingers.tap(chev.x, chev.y);
 			await wait(300);

@@ -893,29 +893,19 @@ UI tracks the pedal on either rack. Sending raw `device/load` +
 track selection and the append index, and repeated `device/load` stacks
 duplicate racks (append, no dedupe).
 
-### 2.10.2 Move drum-chain volume knob and pad hold
+### 2.10.2 Move drum-chain volume knob
 
 See ADR-412. The drum-chain knob was the second Ableton Move encoder
 (CC 72 ch 1); since ADR-537 nothing sends it, and its row below stays
 because the surface still answers it. The Move reaches the surface
 through the bridge's own MIDI inputs (ADR-537, `features.midiControllers`),
 which send these wires to the surface like any bridge→surface message — no
-`trackPath`. Owned by `SelectedTrackComponent`. **ADR-432 (2026-09-11) adds
-the pad hold:** the bridge times a Move pad held past
-`ui.gestures.momentaryHoldMs` (300 ms) and sends the first row below; the surface names the pad Live selected — the pad struck,
-which Live's selection follows (measured 2026-09-11: with a Random at
-+12 before the rack every hit sounded an octave up and the selection
-stayed on the struck pad), never the raw note, whose map onto the rack's
-pages is the Move script's and moves with the page — and tells the
-interface with the second,
-where it lands on the pad scope as an external hold (momentary, never
-a latch; released on every handshake accept). Ungated on the surface:
-`features.midiControllers` is the switch.
+`trackPath`. Owned by `SelectedTrackComponent`. The pad hold (ADR-432,
+`/looping/v3/move/pad_hold` and `/looping/v3/drum/pad_hold`) was removed
+on 2026-12-17 (ADR-566): the bridge ignores the Move's notes.
 
 | Address                                                | Dir           | Args            | Semantics |
 | ------------------------------------------------------ | ------------- | --------------- | --------- |
-| `/looping/v3/move/pad_hold` | Hardware→Surf | `note:int, held:int(0\|1)` | A Move pad crossed the hold threshold (`1`) or lifted after crossing it (`0`); a pad released sooner sends nothing. `note` is the raw note the Move sent, used only to pair a release with its hold. On `1` the surface reads the first `DrumGroupDevice` on `song.view.selected_track` and its `view.selected_drum_pad` and emits the row below; a repeated `1` for a tag already announced is ignored, a `0` for one never announced is silent. Two pads hit together both read the one selection, so a pad named by more than one tag is announced once and released only when the last of its tags lifts. Context misses (no selected track, no rack, no selected pad, an empty pad) drop with a one-shot INFO line; malformed args → `write-rejected`. |
-| `/looping/v3/drum/pad_hold` | Surf→UI | `rackPath:string, note:int, held:int(0\|1)` | The pad the hold names — the rack's device path and the pad's MIDI note — held or released. The release names the pad that was announced, never the current selection (a quick hit on another pad mid-hold moves Live's selection but not the hold). The interface presses/releases it on `drumPadScope` under a reserved pointer id per note (`externalPointerId`), keyed on the rack as well — the same note announced on another rack replaces the hold, a release for another rack is ignored — so every reader of the scope — the FX grid, the Drum Rack view, the pad grid — treats it as a held tile; the release is a `cancel`, so it never latches. Broadcast like every emit: each client scopes. |
 | `/looping/v3/selected_track/drum_chain/volume_relative` | Hardware→Surf | `midiValue:int` | `1` = up, `127` = down, ±`MOVE_VOLUME_STEP` (0.002) per tick, clamp `[0.0, 1.0]` — identical encoding to `…/volume_relative`. Target: the **currently-selected drum-pad chain** of the first `DrumGroupDevice` on `song.view.selected_track` — `rack.view.selected_drum_pad` → `pad.chains[0]` → `chain.mixer_device.volume`. `selected_chain` is the fallback only when no pad is selected; an **empty** selected pad drops the message with no fallback (`selected_chain` would still point at the previously-selected pad's chain). Context misses (non-drum track in view / no pad selected / empty pad) drop silently with a one-shot INFO line — they're performance states, not protocol errors. Malformed args reject on `/looping/v3/error`. Gated by `move_volume_knob` (same switch as the track-volume knob). No echo on success: chain mixers aren't in the v3 tree; Live's own UI reflects the write. |
 
 ### 2.10.3 TotalMix monitor levels

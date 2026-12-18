@@ -14,7 +14,8 @@
 	import BaseDeviceControl from './BaseDeviceControl.svelte';
 	import FaceControl from '$lib/components/v6/browser/FaceControl.svelte';
 	import type { ControlGlyphName } from './ControlGlyph.svelte';
-	import { controlFor, resolveParam, type Get, type ParamRef, type Writes } from './deviceControls';
+	import { controlFor, resolveParam, ySlider, type Get, type ParamRef, type Writes } from './deviceControls';
+	import { readTileNarrow } from './tileInk';
 	import { isViewRegistered } from '$lib/components/v6/central/viewRegistry';
 	import ReductionNeedle from './ReductionNeedle.svelte';
 	import SpectrumFill from '$lib/components/v6/central/views/panel/SpectrumFill.svelte';
@@ -59,7 +60,12 @@
 		return [];
 	}
 
-	const control = $derived(controlFor(type));
+	// A place one unit wide in the effect rows draws an XY as its Y slider.
+	const narrow = readTileNarrow();
+	const control = $derived.by(() => {
+		const c = controlFor(type);
+		return c?.kind === 'xy' && narrow() ? ySlider(c) : c;
+	});
 	/** The Glue's needle swings with the gain reduction Live shows, while there is a reading (ADR-541). */
 	let reduction = $state<number | undefined>();
 	/** The Compressor's activity has a reading: it stands in for the device's picture (ADR-543). */

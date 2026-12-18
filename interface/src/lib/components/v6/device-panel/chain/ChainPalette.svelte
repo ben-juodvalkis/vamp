@@ -12,10 +12,9 @@
   import { addEffectToChain, type ChainEffect } from '$lib/services/chainEffects.svelte';
   import { drag as dragGesture } from '$lib/actions/drag';
   import { press } from '$lib/actions/press';
-  import { chipFamily, fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail, type PaletteKind } from '$lib/services/effectPalette';
+  import { chipFamily, familyInkHex, fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail, type PaletteKind } from '$lib/services/effectPalette';
   import { shouldRestoreOnRelease } from '../../tracks/TrackStrip/utils/momentaryPress';
   import { swallowNextClick } from '$lib/utils/swallowNextClick';
-  import { DEVICE_FAMILY_INKS, type DeviceFamily } from '$lib/config/devicePresets';
 
   interface Props {
     /** Which effects: by the kind of track (or a pad's chain). */
@@ -166,14 +165,8 @@
   /* A chip's colour is its own family's (ADR-547), not its column's,
      since a column can mix them: the raw table, since a preset's scheme
      answers with the track's ink. */
-  const BLOCK_FAMILY: Record<string, DeviceFamily> = {
-    midi: 'pitchSeq', guitar: 'guitar', tone: 'filter', dynamics: 'dynamics',
-    distortion: 'distortion', modulation: 'modulation', glitch: 'glitch', time: 'timeSpace',
-    utility: 'utility'
-  };
   function chipInk(fx: ChainEffect, column: string): string | undefined {
-    const family = BLOCK_FAMILY[chipFamily(fx) ?? column];
-    return family ? DEVICE_FAMILY_INKS[family].primary : undefined;
+    return familyInkHex(chipFamily(fx) ?? column);
   }
 </script>
 

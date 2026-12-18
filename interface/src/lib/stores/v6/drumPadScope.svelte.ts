@@ -195,27 +195,6 @@ function writePad(devicePath: string, note: number, fn: string, value: number): 
 	selectedTrackStore.setPropertyValue(devicePath, vmPadProperty(note, fn), value);
 }
 
-/**
- * External holds (ADR-432) — a pad held on the Move, timed by the Max
- * Utility patch and named by the surface (`/looping/v3/drum/pad_hold`).
- * They live in the same `holds` map as fingers, under pointer ids no
- * browser can mint: `pointerId` is a non-negative integer on every
- * platform, so everything at or below this base is ours, one id per
- * note. The store then needs no second code path — `heldNotes`,
- * `scopeNote`, the multi-pad delta and the pane all see a Move pad
- * exactly as a finger on its tile.
- */
-export const EXTERNAL_POINTER_BASE = -1000;
-
-/** The pointer id an external hold of `note` uses. */
-export function externalPointerId(note: number): number {
-	return EXTERNAL_POINTER_BASE - note;
-}
-
-function isExternalPointer(pointerId: number): boolean {
-	return pointerId <= EXTERNAL_POINTER_BASE;
-}
-
 function pressPad(devicePath: string, note: number, pointerId: number, now: number): void {
 	// A pad pressed again is the performer choosing a scope by hand; the
 	// pinned one is over. Dropped rather than released, so the delta
@@ -253,9 +232,8 @@ function releasePad(pointerId: number, reason: MomentaryReleaseReason, now: numb
 	// A hold (or a press that did not finish cleanly) leaves the latch AS
 	// IT IS — it never moved the latch, so there is nothing of its own to
 	// put back, and writing the pre-press snapshot would destroy a latch
-	// made deliberately during the hold: a Move pad held (ADR-432) while
-	// a finger taps a pad on the glass, then the Move lifts. That tap is
-	// the newer act and stands (code review, 2026-09-12).
+	// made deliberately during the hold: one finger holds a pad while
+	// another taps one. That tap is the newer act and stands.
 	// Only a FINGER makes the per-gesture memory worth keeping: it
 	// exists so a multi-pad delta is measured against our own writes,
 	// and a lone latched pad is written absolutely.
@@ -294,47 +272,6 @@ export const drumPadScope = {
 	 */
 	release(pointerId: number, reason: MomentaryReleaseReason = 'up', now = Date.now()): void {
 		releasePad(pointerId, reason, now);
-	},
-
-	/**
-	 * A pad held on the Move (ADR-432): scoped exactly as a finger would
-	 * scope it, and released with `cancel` so it can never latch — a
-	 * latch is a deliberate tap on the glass, and a pad lifted on the
-	 * Move is not one. The identity is the pad ON ITS RACK, as the
-	 * surface keys it: a repeat for the same pad on the same rack is
-	 * ignored, and the same note announced on another rack — the track
-	 * switched under the hold, or the rack's path shifted — replaces
-	 * the hold rather than being swallowed by it.
-	 */
-	pressExternal(devicePath: string, note: number, now = Date.now()): void {
-		const pointerId = externalPointerId(note);
-		const current = holds.get(pointerId);
-		if (current !== undefined) {
-			if (current.devicePath === devicePath) return;
-			releasePad(pointerId, 'cancel', now);
-		}
-		pressPad(devicePath, note, pointerId, now);
-	},
-
-	/** Releases the external hold of `note` only if it is on `devicePath` — a release for another rack's pad is not ours. */
-	releaseExternal(devicePath: string, note: number, now = Date.now()): void {
-		const pointerId = externalPointerId(note);
-		const current = holds.get(pointerId);
-		if (current === undefined || current.devicePath !== devicePath) return;
-		releasePad(pointerId, 'cancel', now);
-	},
-
-	/**
-	 * Drop every external hold and nothing else — fingers and latches
-	 * stay. Called on a handshake accept: the surface that announced
-	 * the holds may have restarted and forgotten them, and a release
-	 * that fell in a reconnect gap would otherwise leave a scope no
-	 * gesture on the glass can clear.
-	 */
-	releaseExternalHolds(now = Date.now()): void {
-		for (const pointerId of [...holds.keys()]) {
-			if (isExternalPointer(pointerId)) releasePad(pointerId, 'cancel', now);
-		}
 	},
 
 	/**

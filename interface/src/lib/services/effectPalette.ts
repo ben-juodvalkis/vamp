@@ -10,7 +10,7 @@
  * Every entry loads as the defaults did: a Live device by name, one of
  * Vamp's effects by name from the user's effects folder (`effectSources`).
  */
-import { DEVICE_PRESETS, deviceLoadArgs } from '$lib/config/devicePresets';
+import { DEVICE_FAMILY_INKS, DEVICE_PRESETS, deviceLoadArgs, type DeviceFamily } from '$lib/config/devicePresets';
 import { effectAvailable, effectSource } from '$lib/services/effectSources.svelte';
 import type { ChainEffect } from '$lib/services/chainEffects.svelte';
 import type { ItemKind } from '$lib/utils/placeKinds';
@@ -104,6 +104,24 @@ const CHIP_FAMILY: Record<string, string> = {
 /** A palette chip's family (`midi`, `tone`, … `time`, `utility`), by its type or, for a file, its name. */
 export function chipFamily(effect: Pick<ChainEffect, 'name' | 'preset'>): string | undefined {
 	return CHIP_FAMILY[effect.preset ?? ''] ?? CHIP_FAMILY[effect.name];
+}
+
+/** Each palette family's ink: the chips' colours, and the effect rows' (ADR-563). */
+const FAMILY_INK: Record<string, DeviceFamily> = {
+	midi: 'pitchSeq', guitar: 'guitar', tone: 'filter', dynamics: 'dynamics',
+	distortion: 'distortion', modulation: 'modulation', glitch: 'glitch', time: 'timeSpace',
+	utility: 'utility'
+};
+
+/** A palette family's ink (`dynamics` gold, `tone` azure, …), as a hex. */
+export function familyInkHex(family: string | undefined): string | undefined {
+	const f = family ? FAMILY_INK[family] : undefined;
+	return f ? DEVICE_FAMILY_INKS[f].primary : undefined;
+}
+
+/** An effect type's family ink, by its `DEVICE_PRESETS` key. */
+export function effectInkHex(type: string): string | undefined {
+	return familyInkHex(CHIP_FAMILY[type]);
 }
 
 const MIDI_KEYS = new Set(['arpeggiator', 'chance', 'velocity', 'chord', 'random', 'randomOctave']);

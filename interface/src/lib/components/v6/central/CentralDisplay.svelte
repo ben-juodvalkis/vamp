@@ -10,6 +10,7 @@ import { logger } from '$lib/utils/logger';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
 	import { selectedTrackInk } from '$lib/utils/selectedTrackInk';
 	import SwapControl from './SwapControl.svelte';
+	import DeviceCornerBar from './DeviceCornerBar.svelte';
 	import { useInstrumentSwap } from './useInstrumentSwap.svelte';
 	import { useClipSwap } from './useClipSwap.svelte';
 	import { provideSwapHost } from './swapHost.svelte';
@@ -302,6 +303,9 @@ import { logger } from '$lib/utils/logger';
 		{/if}
 	</div>
 	</div>
+
+	<!-- The device's on/off and its move arrows (ADR-564), top-left. -->
+	<DeviceCornerBar />
 
 	{#if expandable}
 		<!-- Full screen and back (ADR-511), in the frame's top-right corner,

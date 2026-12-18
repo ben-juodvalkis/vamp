@@ -14,6 +14,9 @@
   import { useReverbIrPicture } from '../central/views/reverb/useReverbIrPicture.svelte';
   import { HYBRID, LIVE_DEFAULTS, ROUTING_CONVOLUTION, algorithmFor } from './hybridReverbParams';
   import { controlFor, resolveParam, type ParamRef, type XyControl } from './deviceControls';
+  import { getContext } from 'svelte';
+  import DevicePicture from '../browser/DevicePicture.svelte';
+  import { PICTURE_CONTEXT } from '../browser/devicePictures';
 
   interface Props {
     device: DeviceRecord | null;
@@ -58,6 +61,10 @@
   let runsIr = $derived(!!device && raw(HYBRID.routing) === ROUTING_CONVOLUTION);
   let tail = $derived(device && !runsIr ? reverbTail(raw, session.tempo) : null);
   const irPicture = useReverbIrPicture(() => devicePath, () => runsIr);
+  // Where tiles draw pictures (the chain's cells, the effect rows), a
+  // Reverb with no portrait yet (a ghost, one loading) draws the control's
+  // own tail picture behind its pad, as every other ghost does.
+  const pictured = getContext<boolean>(PICTURE_CONTEXT) === true;
 
   /**
    * The pad names what the reverb is (user, 2026-11-06): the algorithm, or
@@ -108,6 +115,9 @@
         }}
       />
     {:else}
+    {#snippet tailBackground()}
+      <DevicePicture kind={REVERB.picture!} x={decayTimeValue} y={dryWetValue} ink={color.primary} />
+    {/snippet}
     {#snippet irBackground()}
       <ReverbIrDisplay
         wave={irPicture.wave}
@@ -127,7 +137,7 @@
       title={padTitle}
       isGhost={isGhost || isLoading}
       {color}
-      background={runsIr && !isGhost && !isLoading ? irBackground : undefined}
+      background={runsIr && !isGhost && !isLoading ? irBackground : pictured ? tailBackground : undefined}
       onTap={handleTap}
       onInteraction={(x, y) => {
         // Update central display immediately on interaction

@@ -8,6 +8,7 @@
   import { TRACK_DEFAULTS } from '$lib/components/v6/tracks/TrackStrip/utils/trackConstants';
   import { rgbToHex } from '$lib/utils/formatters/trackFormatters';
   import BaseDeviceControl from './BaseDeviceControl.svelte';
+  import { readTileNamed } from './tileInk';
   import DeviceSlider from './DeviceSlider.svelte';
 
   interface Props {
@@ -60,6 +61,8 @@
     };
   });
 
+  // In the effect rows the place names it and its ink is the family's (ADR-563).
+  const named = readTileNamed();
   const trackColor = $derived(
     selectedTrackIndex >= 0 ? rgbToHex(trackRecord?.color ?? TRACK_DEFAULTS.color) : undefined
   );
@@ -71,7 +74,7 @@
          trackTint device (ADR-400), grey utility family when no track. -->
     <DeviceSlider
       value={widthValue}
-      title="Gain"
+      title={named ? '' : 'Gain'}
       labelOrientation="horizontal"
       labelSize="small"
       orientation={chip ? 'horizontal' : 'vertical'}
@@ -83,7 +86,7 @@
       max={1}
       track={selectedTrackIndex >= 0 ? track : null}
       trackIndex={selectedTrackIndex}
-      meterColor={trackColor}
+      meterColor={named ? color.primary : trackColor}
       onTap={() => {
         // Update central display (follows standard pattern)
         openView();

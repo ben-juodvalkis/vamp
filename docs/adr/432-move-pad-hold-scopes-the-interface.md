@@ -1,7 +1,7 @@
 # ADR-432: A Move Pad Held Past 300 ms Scopes the Interface to That Pad
 
 ## Status
-**Accepted** (2026-09-11). Builds on ADR-412 (the Move's drum-chain knob
+**Superseded** by ADR-566 (2026-12-17): the pad hold is removed. Was Accepted (2026-09-11). Builds on ADR-412 (the Move's drum-chain knob
 reads Live's selected pad), the hold-to-scope pad grid of 2026-09-08/09
 and the FX-grid scope of ADR-430.
 

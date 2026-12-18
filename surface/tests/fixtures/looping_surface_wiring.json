@@ -386,10 +386,6 @@
    "SelectedTrackComponent.handle_drum_chain_relative_volume"
   ],
   [
-   "/looping/v3/move/pad_hold",
-   "SelectedTrackComponent.handle_pad_hold"
-  ],
-  [
    "/looping/v3/selected_clip",
    "SelectedTrackComponent.handle_select_clip"
   ],

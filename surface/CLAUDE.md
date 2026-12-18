@@ -44,7 +44,7 @@ was gutted to zero live handlers across pr12-5 and ROWs 6.5–6.9
 (2026-04-21). **The surface claims no MIDI** (ADR-538): the bridge reads
 every pedal and the owner's Move from any input and sends the surface
 the same OSC wires (`/looping/v3/foot/*`, `/looping/v3/wah/*`,
-`/looping/v3/move/pad_hold`, `selected_track/volume_relative`) — see
+`selected_track/volume_relative`) — see
 "Pedals" below.
 
 Address routing is controlled by `backendScope` in
@@ -1031,7 +1031,7 @@ the `build_midi_map` / `receive_midi` overrides, and
 `config_loader.feature_on` (nothing here reads a feature switch now). The
 surface's Input in Live's MIDI settings can be None.
 
-## Move encoders and pad hold (ADR-320 → ROW 5, ADR-412, ADR-432)
+## Move encoders (ADR-320 → ROW 5, ADR-412)
 
 The Ableton Move is a dumb MIDI controller here: the bridge (ADR-537)
 converts its encoder CCs (ch 1) into relative-volume OSC — no
@@ -1039,9 +1039,9 @@ converts its encoder CCs (ch 1) into relative-volume OSC — no
 with nothing sending to it. Both encoder handlers live on
 `SelectedTrackComponent`, share the MIDI-relative encoding (`1` =
 +`MOVE_VOLUME_STEP`, `127` = −`MOVE_VOLUME_STEP`, 0.002/tick, clamp
-`[0,1]`) and are gated by the single `move_volume_knob` session toggle;
-the pad hold (third bullet) shares the lane and the component but is
-ungated — `features.midiControllers` is its switch:
+`[0,1]`) and are gated by the single `move_volume_knob` session toggle. The pad hold
+(ADR-432) was removed on 2026-12-17 (ADR-566): it fired on ordinary hits
+that lasted 300 ms and scoped the iPad to a pad nobody chose.
 
 - **CC 71** → `/looping/v3/selected_track/volume_relative` —
   selected-track volume (`handle_relative_volume`, master supported).
@@ -1056,35 +1056,6 @@ ungated — `features.midiControllers` is its switch:
   (non-drum track in view / empty pad) drop silently with a one-shot
   INFO — performance states, not protocol errors. No success echo:
   chains aren't in the v3 tree; Live's own UI reflects the write.
-- **A pad held ≥ 300 ms** → `/looping/v3/move/pad_hold [note, held]`
-  (ADR-432, 2026-09-11) — the bridge (`handlers/midiControllers.js`,
-  ADR-537; `move_pad_hold.js` in Max until then) times every pad note and sends `1` when a hold
-  crosses the threshold and `0` when that pad lifts; a plain hit sends
-  nothing. The note is only a tag pairing a release with its hold.
-  `handle_pad_hold` names the pad **Live selected** — the same
-  `rack.view.selected_drum_pad` read as the knob, on the first
-  `DrumGroupDevice` of the selected track — because the selection is the
-  pad struck (measured 2026-09-11: a Random at +12 before the rack made
-  every hit sound an octave up and the selection stayed on the struck
-  pad), while the raw note is the Move script's own grid (`68 + 8·row +
-  col` for pad `36 + 4·row + col` on the first page) and moves with the
-  page. It emits `/looping/v3/drum/pad_hold [rackPath, padNote, held]`
-  to the interface, remembering what it announced per tag so the
-  release names the held pad even after a quick hit on another pad
-  moved the selection; two pads hit together both read the one
-  selection, so a pad named by two tags is announced once and released
-  when the last lifts; forgotten on disconnect. A fresh `1` for a tag
-  still recorded — its `0` lost on the wire, or the patch restarted
-  mid-hold — releases the stale hold first, then announces the new pad
-  (the same pad: nothing to do), so a lost release cannot block that
-  Move pad for the session (2026-09-12). The
-  interface presses the pad on `drumPadScope` under a reserved pointer
-  id — the FX grid, the Drum Rack view and the pad grid all see a held
-  tile — and releases it with `cancel`, so a Move hold never latches;
-  every handshake accept drops the external holds, so a dead patch
-  cannot leave a stuck scope. Same context misses, same silent
-  one-shot INFO drops. Tests: the `pad_hold` block of
-  `tests/test_selected_track_component.py`.
 
 CC map on the Move ch 1: 71/72 above, 75–78 TotalMix
 (room/playback/click/phones), 73/74 free.
