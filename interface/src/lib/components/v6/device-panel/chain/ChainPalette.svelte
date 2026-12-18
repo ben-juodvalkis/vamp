@@ -5,9 +5,15 @@
    * kind, closed by the chevron. Lives in `ChainOverview`'s grid: the bar
    * on its first row, and, while latched open,
    * `.palette-catch` over the chain so a touch there only closes it.
+   *
+   * On the effect rows (ADR-569) it is `corner`: at rest a + alone in the
+   * host's top-right corner, open the same four rows over the whole host,
+   * and a pick closes it.
    */
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
+  import Plus from '@lucide/svelte/icons/plus';
+  import X from '@lucide/svelte/icons/x';
   import PaletteChip from './PaletteChip.svelte';
   import { addEffectToChain, type ChainEffect } from '$lib/services/chainEffects.svelte';
   import { drag as dragGesture } from '$lib/actions/drag';
@@ -21,9 +27,13 @@
     kind: PaletteKind;
     /** Out: the bar is open over the chain, latched or held. */
     barOpen?: boolean;
+    /** Only a + in the host's corner at rest (ADR-569); a pick closes the bar. */
+    corner?: boolean;
+    /** The open bar's width, from the host: a corner's own box is the +'s until it opens. */
+    width?: number;
   }
 
-  let { kind, barOpen = $bindable(false) }: Props = $props();
+  let { kind, barOpen = $bindable(false), corner = false, width }: Props = $props();
 
   /*
    * The palette bar (the user, 2026-11-11; `services/effectPalette`): ghost
@@ -71,7 +81,7 @@
     hotChip = null;
     if (target) {
       loadChip(target);
-      paletteOpen = wasOpen;
+      paletteOpen = wasOpen && !corner;
     } else if (wasOpen) {
       paletteOpen = false;
     } else if (moved || shouldRestoreOnRelease({ elapsedMs: Date.now() - downAt, reason })) {
@@ -120,7 +130,7 @@
     barOpen = isOpen;
   });
   /* At rest the bar shows its first row of chips alone (Ben, 2026-12-02). */
-  const shownRows = $derived(isOpen ? PALETTE_ROWS : 1);
+  const shownRows = $derived(isOpen ? PALETTE_ROWS : corner ? 0 : 1);
   const chipById = $derived.by(() => {
     const map = new Map<string, ChainEffect>();
     for (const { block, start } of placed.blocks) {
@@ -138,7 +148,10 @@
     if (fx) void addEffectToChain(fx);
   }
   function endChipGesture(load: boolean) {
-    if (chipGesture && load) loadChip(hotChip);
+    if (chipGesture && load && hotChip) {
+      loadChip(hotChip);
+      if (corner) closePalette();
+    }
     chipGesture = false;
     palettePeek = false;
     hotChip = null;
@@ -146,9 +159,10 @@
   /** The blocks that fit, each placed: its first column, after the seams before it. */
   const placed = $derived.by(() => {
     const all = paletteBlocks(kind);
-    const room = paletteColumns(paletteWidth, PALETTE_TILE_MIN, 0);
+    const barWidth = width ?? paletteWidth;
+    const room = paletteColumns(barWidth, PALETTE_TILE_MIN, 0);
     // The chevron closes the bar, a chip's width, three chips under it.
-    const blocks = paletteWidth > 0 ? fitBlocks(all, room - 1) : all;
+    const blocks = barWidth > 0 ? fitBlocks(all, room - 1) : all;
     // One grid, no seams between the families: their washes divide them.
     let col = 1;
     const out = blocks.map((block) => {
@@ -176,9 +190,10 @@
 <div
   class="palette"
   class:open={isOpen}
+  class:corner
   bind:this={paletteEl}
   bind:clientWidth={paletteWidth}
-  style:grid-template-columns={placed.template}
+  style:grid-template-columns={corner && !isOpen ? 'minmax(0, 1fr)' : placed.template}
   data-debug="chain-palette"
   data-palette-kind={kind}
   data-palette-open={isOpen}
@@ -245,8 +260,8 @@
   {/each}
   <!-- The last column's first row: Utility, a little narrower, and the
        chevron beside it (Ben, 2026-12-02). -->
-  <div class="palette-slot tail-head" style:grid-column={placed.tail} style:grid-row="1">
-    {#each placed.tailChips.filter((c) => c.row === 1) as { family, fx } (family)}
+  <div class="palette-slot tail-head" style:grid-column={corner && !isOpen ? 1 : placed.tail} style:grid-row="1">
+    {#each placed.tailChips.filter((c) => c.row === 1 && c.row <= shownRows) as { family, fx } (family)}
       <div class="palette-slot family-head" class:blank={!fx} data-family={family} data-chip-id={fx ? `1:${placed.tail}` : undefined}>
         {#if fx}<PaletteChip {fx} label={paletteLabel(fx)} ink={chipInk(fx, family)} passive hot={hotChip === `1:${placed.tail}`} />{/if}
       </div>
@@ -260,11 +275,11 @@
       data-debug="chain-add"
       onkeydown={keyToggle}
     >
-      <span class="chain-add-plus" aria-hidden="true">{#if paletteOpen}<ChevronUp />{:else}<ChevronDown />{/if}</span>
+      <span class="chain-add-plus" aria-hidden="true">{#if corner}{#if isOpen}<X />{:else}<Plus />{/if}{:else if paletteOpen}<ChevronUp />{:else}<ChevronDown />{/if}</span>
     </button>
   </div>
 </div>
-{#if paletteOpen}
+{#if paletteOpen && !corner}
   <div
     class="palette-catch"
     aria-hidden="true"
@@ -411,6 +426,34 @@
   }
   :global([data-phone-layout]) .palette-catch {
     grid-row: 2 / span 2;
+  }
+  /* The corner (ADR-569): at rest a bare + over the host's top-right
+     corner, a 40px touch box; open, the whole host. The button keeps its
+     place under the finger, so a press on the + can slide onto a chip. */
+  .palette.corner {
+    position: absolute;
+    grid-area: auto;
+    top: 0;
+    right: 0;
+    width: 40px;
+    height: 40px;
+    z-index: 5;
+  }
+  .palette.corner.open {
+    inset: 0;
+    width: auto;
+    height: auto;
+  }
+  .palette.corner:not(.open) .tail-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .palette.corner:not(.open) .chain-add {
+    border: 0;
+    color: var(--foreground);
+  }
+  .palette.corner:not(.open) .chain-add-plus :global(svg) {
+    height: 20px;
+    stroke-width: 2;
   }
   .palette-slot {
     min-width: 0;

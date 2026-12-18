@@ -55,7 +55,7 @@ export const VIEWS = {
 		prefs: {}
 	},
 	'palette-open': {
-		description: 'The FX palette opened by its chevron: four rows of chips lying over the chain (ADR-548, ADR-549).',
+		description: 'The effect palette opened by the + in the effect rows\' corner: four rows of chips over them (ADR-569).',
 		prefs: {},
 		steps: [{ click: '[data-debug="chain-add"]' }]
 	},

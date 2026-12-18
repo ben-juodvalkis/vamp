@@ -64,7 +64,15 @@ overview's cells and the browser's tiles (they provide `PICTURE_CONTEXT`),
 never in a central view; a control's
 `icon` (the Gtr, Bass and Wah racks' marks) follows the same rule.
 
-### The FX section is the chain overview (ADR-485)
+### The FX section is the effect rows; the chain is the phone's (ADR-563, ADR-569)
+
+**On the iPad the FX section is `EffectRows`**: two rows of effects in fixed
+places (`effectRowsLayout.ts`), with a + in the top-right corner that opens
+the palette's four rows of chips over them until one is picked
+(`ChainPalette`'s `corner` mode). `ChainOverview`, described below, is the
+phone's Track tab.
+
+### The chain overview (ADR-485)
 
 **The FX grid is gone (2026-10-26, the user's call).** The FX section is
 `ChainOverview` alone: the selected track's chain (or a scoped pad's), one

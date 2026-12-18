@@ -144,13 +144,16 @@ function makeTap(page, fingers) {
 }
 
 /** Centre of the nth match, in CSS pixels. Throws if it isn't there. */
-/** The FX section opens on the effect rows (ADR-563): tap Chain to bring the chain and its palette up. */
+/** The chain and its resting palette are the phone's Track tab; the iPad's FX section is the effect rows (ADR-563). */
 async function showChain(page, fingers) {
-	if (await page.locator('[data-debug="chain-overview"]').count()) return;
-	const button = await centreOf(page, '[data-debug="effect-rows-chain"]');
-	await fingers.tap(button.x, button.y);
+	const tab = await centreOf(page, '[data-phone-tab="track"]');
+	await fingers.tap(tab.x, tab.y);
+	await page.waitForSelector('[data-debug="chain-overview"]', { timeout: 5000 });
 	await wait(300);
 }
+
+/** Whether the effect palette is open. */
+const paletteOpen = async (page) => (await page.getAttribute('[data-debug="chain-palette"]', 'data-palette-open')) === 'true';
 
 async function centreOf(page, selector, index = 0) {
 	const box = await page.evaluate(
@@ -465,7 +468,7 @@ const SCENARIOS = [
 	// ---- The FX palette's hold (ADR-548) ----------------------------------
 	{
 		name: 'palette-hold-slides-to-load',
-		view: 'default',
+		view: 'phone',
 		description: 'a short hold on a palette chip opens the bar; sliding to a third-row chip and letting go loads that one, and the bar closes',
 		async run({ page, fingers, sent, reset }) {
 			await showChain(page, fingers);
@@ -493,7 +496,7 @@ const SCENARIOS = [
 	},
 	{
 		name: 'palette-hold-release-in-place',
-		view: 'default',
+		view: 'phone',
 		description: 'a palette chip held and let go without moving loads that chip',
 		async run({ page, fingers, sent, reset }) {
 			await showChain(page, fingers);
@@ -510,7 +513,7 @@ const SCENARIOS = [
 	},
 	{
 		name: 'palette-tap-loads',
-		view: 'default',
+		view: 'phone',
 		description: 'a quick tap on a palette chip loads it and never opens the bar',
 		async run({ page, fingers, sent, reset }) {
 			await showChain(page, fingers);
@@ -530,7 +533,7 @@ const SCENARIOS = [
 	},
 	{
 		name: 'palette-hold-release-off-cancels',
-		view: 'default',
+		view: 'phone',
 		description: 'a held palette chip let go over the chain loads nothing',
 		async run({ page, fingers, sent, reset }) {
 			await showChain(page, fingers);
@@ -550,34 +553,75 @@ const SCENARIOS = [
 	},
 
 	{
-		name: 'palette-chevron-opens-utility-loads',
+		name: 'effect-add-tap-picks-one',
 		view: 'default',
-		description: 'the palette chevron latches the bar open, a tap on its Utility chip loads one, and the chevron closes it',
+		description: "the effect rows' + opens the palette over them (ADR-569); a tap on Phaser loads one and closes it",
 		async run({ page, fingers, sent, reset }) {
-			await showChain(page, fingers);
-			const chev = await centreOf(page, '[data-debug="chain-add"]');
-			await fingers.tap(chev.x, chev.y);
-			await wait(300);
-			const open = await page.getAttribute('[data-debug="chain-palette"]', 'data-palette-open');
-			expect(open === 'true', 'the chevron must open the bar');
-			const util = await centreOf(page, '[data-debug="chain-chip"][aria-label="Add Utility"]');
+			const plus = await centreOf(page, '[data-debug="chain-add"]');
 			reset();
-			await fingers.tap(util.x, util.y);
+			await fingers.tap(plus.x, plus.y);
+			await wait(300);
+			expect(await paletteOpen(page), 'the + must open the palette');
+			expect(!sent().some((m) => m.address.startsWith('/looping/v3/device')), 'the + must press nothing under it');
+			const chip = await centreOf(page, '[data-debug="chain-chip"][aria-label^="Add Phaser"]');
+			await fingers.tap(chip.x, chip.y);
 			await wait(300);
 			const loads = sent().filter((m) => m.address === '/looping/v3/device/load');
-			log(`utility tap: ${JSON.stringify(loads.map((m) => m.args))}`);
-			expect(loads.length === 1 && JSON.stringify(loads[0].args).includes('Utility'), 'a tap on Utility must load a Utility');
-			const still = await page.getAttribute('[data-debug="chain-palette"]', 'data-palette-open');
-			expect(still === 'true', 'a latched bar stays open after a pick');
-			await fingers.tap(chev.x, chev.y);
+			log(`loads: ${JSON.stringify(loads.map((m) => m.args))}`);
+			expect(loads.length === 1 && JSON.stringify(loads[0].args).includes('Phaser'), 'a tap on Phaser must load one Phaser');
+			expect(!(await paletteOpen(page)), 'a pick must close the palette');
+		}
+	},
+	{
+		name: 'effect-add-slide-picks-one',
+		view: 'default',
+		description: "a finger down on the effect rows' + slides onto Gate and lets go: one load, and the palette closes",
+		async run({ page, fingers, sent, reset }) {
+			const plus = await centreOf(page, '[data-debug="chain-add"]');
+			reset();
+			const id = await fingers.down(plus.x, plus.y);
+			await wait(60);
+			expect(await paletteOpen(page), 'the + must open the palette at finger-down');
+			const gate = await centreOf(page, '[data-debug="chain-chip"][aria-label="Add Gate"]');
+			for (let i = 1; i <= 8; i++) {
+				await fingers.move(id, plus.x + ((gate.x - plus.x) * i) / 8, plus.y + ((gate.y - plus.y) * i) / 8);
+				await wait(16);
+			}
+			await fingers.up(id);
 			await wait(300);
-			const closed = await page.getAttribute('[data-debug="chain-palette"]', 'data-palette-open');
-			expect(closed === 'false', 'a second chevron tap must close the bar');
+			const loads = sent().filter((m) => m.address === '/looping/v3/device/load');
+			expect(loads.length === 1 && JSON.stringify(loads[0].args).includes('Gate'), `one load, the Gate (got ${JSON.stringify(loads.map((m) => m.args))})`);
+			expect(!(await paletteOpen(page)), 'the palette must close on release');
+		}
+	},
+	{
+		name: 'effect-add-closes-without-a-pick',
+		view: 'default',
+		description: "the effect rows' open palette closes on its X, loading nothing, and on a touch outside it, which still does its own job",
+		async run({ page, fingers, sent, reset }) {
+			const plus = await centreOf(page, '[data-debug="chain-add"]');
+			reset();
+			await fingers.tap(plus.x, plus.y);
+			await wait(300);
+			expect(await paletteOpen(page), 'the + must open the palette');
+			// The X is under the finger that opened it.
+			await fingers.tap(plus.x, plus.y);
+			await wait(300);
+			expect(!(await paletteOpen(page)), 'a second tap in place must close it');
+			expect(!sent().some((m) => m.address.startsWith('/looping/v3/device')), 'closing must load and press nothing');
+			await fingers.tap(plus.x, plus.y);
+			await wait(300);
+			const name = await centreOf(page, '.header-name', 1);
+			reset();
+			await fingers.tap(name.x, name.y);
+			await wait(300);
+			expect(!(await paletteOpen(page)), 'a tap outside must close it');
+			expect(sent().length > 0, 'the tap outside must still do its own job (the track name mutes)');
 		}
 	},
 	{
 		name: 'palette-latched-chain-tap-closes',
-		view: 'default',
+		view: 'phone',
 		description: 'the latched palette lies over the chain, which keeps its place; a tap on the chain closes the bar and presses nothing',
 		async run({ page, fingers, sent, reset }) {
 			await showChain(page, fingers);
@@ -596,32 +640,6 @@ const SCENARIOS = [
 			const closed = await page.getAttribute('[data-debug="chain-palette"]', 'data-palette-open');
 			expect(closed === 'false', 'a tap on the chain must close a latched bar');
 			expect(!sent().some((m) => m.address.startsWith('/looping/v3/device')), 'the tap must press nothing under it');
-		}
-	},
-	{
-		name: 'palette-latched-outside-tap-closes',
-		view: 'default',
-		description: 'the latched palette points its chevron up; a tap outside the bar and the chain closes it and still does its own job',
-		async run({ page, fingers, sent, reset }) {
-			await showChain(page, fingers);
-			const chev = await centreOf(page, '[data-debug="chain-add"]');
-			await fingers.tap(chev.x, chev.y);
-			await wait(300);
-			const open = await page.getAttribute('[data-debug="chain-palette"]', 'data-palette-open');
-			expect(open === 'true', 'the chevron must open the bar');
-			const up = await page.locator('[data-debug="chain-add"] svg.lucide-chevron-up').count();
-			expect(up === 1, 'open, the chevron must point up');
-			const name = await centreOf(page, '.header-name', 1);
-			reset();
-			await fingers.tap(name.x, name.y);
-			await wait(300);
-			const closed = await page.getAttribute('[data-debug="chain-palette"]', 'data-palette-open');
-			expect(closed === 'false', 'a tap outside the bar must close it');
-			const down = await page.locator('[data-debug="chain-add"] svg.lucide-chevron-down').count();
-			expect(down === 1, 'closed, the chevron must point down');
-			const msgs = sent().map((m) => m.address);
-			log(`outside tap sent: ${JSON.stringify(msgs)}`);
-			expect(msgs.length > 0, 'the tap outside must still do its own job (the track name mutes)');
 		}
 	},
 
@@ -1676,7 +1694,7 @@ try {
 		await useScene(scenario.trackCount ?? null);
 		const view = resolveView(scenario.view);
 		const context = await browser.newContext({
-			viewport: DEFAULT_VIEWPORT,
+			viewport: view.viewport ?? DEFAULT_VIEWPORT,
 			deviceScaleFactor: 1,
 			// Real touch input, and the media queries that come with it.
 			hasTouch: true,

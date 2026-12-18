@@ -5,8 +5,9 @@
 	 * Every effect has a place that never moves, as the FX grid's ghosts had
 	 * (ADR-438), drawn with the chain's cells' faces (ADR-485): a quiet
 	 * effect is a ghost the first drag on its control loads (ADR-167), a
-	 * loaded one is live. One of each type per track; a second copy, a rack
-	 * or a plug-in is the chain's, a tap away on the Chain button.
+	 * loaded one is live. One of each type per track. The + in the top-right
+	 * corner opens the palette's four rows of chips over the rows, for the
+	 * effects with no place here (ADR-569).
 	 *
 	 * Laid out by Ben in the Effect rows planner (2026-12-11): twelve
 	 * units across, an effect one or two of them wide, Utility one of them
@@ -26,6 +27,7 @@
 	import { provideFxScope } from '$lib/components/v6/central/fxScope';
 	import { usePadChainRows } from '$lib/components/v6/central/usePadChainRows.svelte';
 	import { activeDrumRackScope, selectedDrumRack } from '$lib/services/deviceViewRouter.svelte';
+	import { v3Store } from '$lib/stores/v3/normalized.svelte';
 	import { trackHoldScope } from '$lib/stores/v6/trackHoldScope.svelte';
 	import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
 	import { press } from '$lib/actions/press';
@@ -39,7 +41,8 @@
 	import SquashControl from './SquashControl.svelte';
 	import ControlTile from './ControlTile.svelte';
 	import TileInk from './TileInk.svelte';
-	import { effectInkHex } from '$lib/services/effectPalette';
+	import ChainPalette from './chain/ChainPalette.svelte';
+	import { effectInkHex, type PaletteKind } from '$lib/services/effectPalette';
 	import { EFFECT_ROWS, LABELS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
 
 	interface Props {
@@ -80,6 +83,14 @@
 		...EFFECT_ROWS
 	]);
 
+	// The palette's kind follows the track a chip loads onto: a held strip's
+	// while one is held, else the selected one (`addEffectToChain`).
+	const loadTrack = $derived(v3Store.tracks.get(trackHoldScope.primary ?? selectedTrackStore.selectedTrackPath));
+	const paletteKind = $derived<PaletteKind>(
+		padScope ? 'kit' : loadTrack && !loadTrack.isFoldable && !loadTrack.hasMidiInput && loadTrack.hasAudioInput ? 'audio' : 'instrument'
+	);
+	let rowsWidth = $state(0);
+
 	function slotOf(type: DeviceTypeKey) {
 		return selectedTrackStore.getFxGridSlot(type, scopeKey);
 	}
@@ -94,6 +105,7 @@
 <div
 	class="effect-rows"
 	class:pad-scoped={padScope !== null}
+	bind:clientWidth={rowsWidth}
 	style:--row-units={ROW_UNITS}
 	style={padInk ? `--scope-ink: ${padInk}` : undefined}
 	data-debug="effect-rows"
@@ -137,6 +149,7 @@
 			data-debug="effect-rows-chain"
 		>Chain</button>
 	{/if}
+	<ChainPalette kind={paletteKind} corner width={rowsWidth} />
 	{#if padScope}
 		<div class="pad-chip scope-chip" aria-label="Effects of pad {padScope.note}">
 			{padTileLabel(padScope.name) || `Pad ${padScope.note}`}
@@ -150,6 +163,10 @@
 	.effect-rows {
 		position: relative;
 		isolation: isolate;
+		/* The palette's ghosts, as the chain sets them. */
+		--ghost-radius: 4px;
+		--ghost-line: color-mix(in oklab, var(--fg-tertiary) 45%, transparent);
+		--ghost-line-strong: color-mix(in oklab, var(--fg-tertiary) 70%, transparent);
 		display: grid;
 		grid-template-columns: repeat(var(--row-units), minmax(0, 1fr));
 		grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
@@ -165,6 +182,8 @@
 	/* A place is a chain cell's panel, its name inside the face. */
 	.place {
 		position: relative;
+		/* Nothing raised in a face (a pad's dot) draws over the open palette. */
+		isolation: isolate;
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
@@ -241,7 +260,8 @@
 		--chip-ink: var(--scope-ink, var(--track-ink));
 		position: absolute;
 		top: 6px;
-		right: 6px;
+		/* Clear of the +. */
+		right: 44px;
 		z-index: 3;
 		pointer-events: none;
 	}
