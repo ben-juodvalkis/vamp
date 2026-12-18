@@ -193,7 +193,7 @@ export function permuteParams({ mute, pitch, muteLength = 8, pitchLength = 8, sl
 	p.push(['Temperature', 'Temp', 0, 1, 0.6, '']);
 	for (let i = 8; i < 16; i++) p.push([`Mute ${i + 1}`, `M${i + 1}`, 0, 1, m[i], '']);
 	for (let i = 8; i < 16; i++) p.push([`Pitch ${i + 1}`, `P${i + 1}`, 0, 1, pt[i], '']);
-	for (let i = 0; i < 16; i++) p.push([`Slice ${i + 1}`, `S${i + 1}`, 1, 16, slices[i] ?? i + 1, '']);
+	for (let i = 0; i < 16; i++) p.push([`Slice ${i + 1}`, `S${i + 1}`, 0, 16, slices[i] ?? i + 1, '']);
 	p.push(['Slice Length', 'S Len', 1, 16, sliceLength, '']);
 	p.push(['Slice Rate', 'S Rate', 0, 7, sliceRate, '']);
 	p.push(['Slice Temperature', 'S Temp', 0, 1, sliceTemperature, '']);
@@ -1064,7 +1064,7 @@ const DEFAULT_TRACKS = [
 					mute: [1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0, 0],
 					pitch: [0, 0, 1, 0, 0, 1, 0, 0],
 					muteLength: 16,
-					slices: [1, 2, 7, 7, 5, 4, 3, 8],
+					slices: [1, 2, 7, 0, 5, 4, 3, 8],
 					sliceTemperature: 0.35
 				})
 			},

@@ -33,6 +33,10 @@ pattern again on the next step. Each pass of the pattern draws one random
 number a step; a step deviates while Temperature is above its number, so
 turning it up adds deviations to the ones already heard and turning it down
 takes them away. See :func:`vary`.
+
+**Rests** (ADR-569): a ``Slice`` of 0 is a step that is off. The track is
+silent for it, by the mute lane's own means (``_sync_silence``), and the clip
+is left to play on unheard until the next step that is on.
 """
 
 from __future__ import annotations
@@ -73,6 +77,9 @@ MOVED_BEATS = 0.12
 SEEK_BEATS = 0.25
 #: The notice a jump home asks for when it is the lane's last.
 HOME_NOTICE_MS = 45.0
+
+#: What a step that is off plays.
+REST = -1
 
 #: ``Song.Quantization`` numbers for the lane's grids, finest first:
 #: ``(beats, number)``. A longer step uses 1/4: its lines are all on it.
@@ -125,6 +132,9 @@ def vary(pattern: Sequence[int], draws, temperature: float, group: int) -> List[
     out: List[int] = []
     anywhere = max(0.0, temperature - 0.5) * 2.0
     for i, home in enumerate(pattern):
+        if home == REST:  # a rest stays one
+            out.append(REST)
+            continue
         whether, how, where = draws[i]
         weight = 0.3 if i == 0 else 0.5 if i % group == 0 else 0.75
         if i >= n - max(1, n // 4):
@@ -139,7 +149,7 @@ def vary(pattern: Sequence[int], draws, temperature: float, group: int) -> List[
         beats = (n - 1) // group
         if beats:
             moves.append((home + group * (1 + int(where * beats))) % n)
-        moves = [m for m in moves if m != home]
+        moves = [m for m in moves if m not in (home, REST)]
         if not moves or how < anywhere * 0.5:
             out.append((home + 1 + int(where * (n - 1))) % n)
         else:
@@ -152,7 +162,7 @@ class SliceState:
     """One Permute's shuffle lane at runtime."""
 
     __slots__ = ("k", "clip_id", "origin", "loop", "moved", "relaunch", "pattern",
-                 "cycle", "draws", "seen", "jump", "now", "wall", "pass_home")
+                 "cycle", "draws", "seen", "jump", "now", "wall", "pass_home", "resting")
 
     def __init__(self) -> None:
         self.k: Optional[int] = None      # the step decided last, counted from song start
@@ -161,6 +171,7 @@ class SliceState:
         self.draws: List[Tuple[float, float, float]] = []
         self.now: Optional[float] = None  # song beat and clock at the last tick
         self.wall = 0.0
+        self.resting = False              # the step sounding now is off
         self.forget()
 
     def forget(self) -> None:
@@ -178,6 +189,7 @@ class SliceState:
         self.k = None
         self.cycle = None
         self.now = None
+        self.resting = False
         self.forget()
 
 
@@ -185,11 +197,12 @@ class SliceMixin:
     """``SequencerComponent``'s shuffle lane. Runs on the tick only."""
 
     def _slice_at(self, inst, step: int, length: int) -> int:
-        """The 0-based slice drawn at ``step``. A value past the length (the
-        pattern was shortened) wraps into it."""
+        """The 0-based slice drawn at ``step``, or ``REST``. A value past the
+        length (the pattern was shortened) wraps into it."""
         v = inst.values.get(SLICE_STEP_ROLES[step])
         try:
-            return (int(round(float(v))) - 1) % length
+            n = int(round(float(v)))
+            return (n - 1) % length if n > 0 else REST
         except (TypeError, ValueError):
             return step
 
@@ -227,6 +240,7 @@ class SliceMixin:
         tps = sm.ticks_for_rate_enum(inst.values.get("sliceRate"), numer)
         length = min(SLICE_STEPS, sm.clamp_length(inst.values.get("sliceLength")))
         step_beats = tps / float(sm.TICKS_PER_QUARTER_NOTE)
+        self._tick_rest(inst, song_time, tempo, tps, length)
         lead = min(LEAD_MS * per_ms, step_beats * MAX_LEAD_SHARE)
         k = int(math.floor((song_time + lead) / step_beats))
         if k == s.k:
@@ -236,8 +250,8 @@ class SliceMixin:
         s.pattern = (step, tps, length)
         pattern = self._slices_now(inst, k, length, step_beats)
         self._safe_emit(V3_PERMUTE_STEP_ADDRESS, (inst.device_path, KIND_SLICE, step, pattern[step]))
-        shuffled = any(v != i for i, v in enumerate(pattern))
-        if cs is None or not (s.moved or shuffled):
+        shuffled = any(v not in (i, REST) for i, v in enumerate(pattern))
+        if cs is None or pattern[step] == REST or not (s.moved or shuffled):
             return
         line = k * step_beats
         if line - song_time < MIN_NOTICE_MS * per_ms:
@@ -247,6 +261,21 @@ class SliceMixin:
             self._play_slice(inst, s, cs, song_time, line, (pattern[step] - step) * step_beats, shuffled, step_beats, numer)
         except LOM_ERRORS as e:
             self._warn_once(inst.device_path, "slices", "slice jump raised: %s: %s" % (type(e).__name__, e))
+
+    def _tick_rest(self, inst, song_time: float, tempo: float, tps: float, length: int) -> None:
+        """Silence the track while the step sounding is off. Notes need the
+        mute lane's lead, since Live reads a note's mute as it starts it. An
+        audio clip's gain acts at once, so it gets one tick: any earlier and
+        the end of the rest would let the clip be heard before its jump."""
+        if inst.clip_state is not None and inst.clip_state.is_audio:
+            lead = self._interval_ema * tempo / 60.0
+        else:
+            lead = sm.lead_ticks(self._interval_ema, tempo, tps) / float(sm.TICKS_PER_QUARTER_NOTE)
+        step = int(math.floor((song_time + lead) * sm.TICKS_PER_QUARTER_NOTE / tps)) % length
+        resting = self._slice_at(inst, step, length) == REST
+        if resting != inst.slices.resting:
+            inst.slices.resting = resting
+            self._sync_silence(inst)
 
     def _play_slice(self, inst, s, cs, song_time, line, shift, shuffled, step_beats, numer) -> None:
         clip = cs.clip

@@ -359,3 +359,62 @@ def test_the_slice_played_is_reported_with_the_step():
     run(song, comp, clip, 0.0, 4.0)
     sent = [a for a in rec.steps(KIND_SLICE)]
     assert [(a[2], a[3]) for a in sent[:3]] == [(0, 7), (1, 6), (2, 5)]
+
+
+# --- Rests (ADR-569) ----------------------------------------------------------
+
+
+def gains(song, comp, clip, start, end):
+    """(beat, gain) each time the gain changed."""
+    out, t = [], start
+    while t < end:
+        run(song, comp, clip, t, t + 0.01)
+        if not out or out[-1][1] != clip.gain:
+            out.append((t, clip.gain))
+        t += 0.022
+    return out
+
+
+def test_a_step_that_is_off_is_silent_and_the_rest_play_their_slices():
+    song, comp, clip, *_ = rig([8, 7, 0, 5, 4, 3, 2, 1], is_midi=False)
+    clip.gain = 0.7
+    heard = run(song, comp, clip, 0.0, 8.0)[16:]
+    assert heard[:4] + heard[6:] == REVERSED_16THS[:4] + REVERSED_16THS[6:]
+    changes = gains(song, comp, clip, 8.0, 12.0)
+    assert [g for _, g in changes] == [0.7, 0.0, 0.7]
+    assert changes[1][0] == pytest.approx(9.0, abs=0.06) and changes[2][0] == pytest.approx(9.5, abs=0.06)
+
+
+def test_a_rest_alone_moves_nothing():
+    song, comp, clip, *_ = rig([1, 0, 3, 4, 5, 6, 7, 8], is_midi=False)
+    run(song, comp, clip, 0.0, 8.0)
+    assert clip.scrubs == []
+
+
+def test_a_rest_and_a_mute_step_do_not_undo_each_other():
+    song, comp, clip, _t, dev, _r = rig([1, 0, 3, 4, 5, 6, 7, 8], is_midi=False)
+    clip.gain = 0.7
+    for name, v in (("Mute Rate", 5.0), ("Mute Length", 4.0), ("Mute 1", 0.0)):
+        dev.param(name).value = v
+    comp.rescan()
+    # The mute step holds beat 0-1, the rest 0.5-1: silent for the whole beat.
+    changes = gains(song, comp, clip, 4.0, 8.0)
+    assert [g for _, g in changes] == [0.0, 0.7]
+    assert changes[1][0] == pytest.approx(5.0, abs=0.1)
+
+
+def test_stopping_in_a_rest_gives_the_gain_back():
+    song, comp, clip, *_ = rig([0] * 8, is_midi=False)
+    clip.gain = 0.7
+    run(song, comp, clip, 0.0, 2.0)
+    assert clip.gain == 0.0
+    song.is_playing = False
+    comp.tick()
+    assert clip.gain == 0.7
+
+
+def test_temperature_leaves_rests_alone():
+    rng = random.Random(2)
+    for _ in range(200):
+        out = vary([0, -1, 2, 3, -1, 5, 6, 7], draw(8, rng), 1.0, 2)
+        assert [i for i, v in enumerate(out) if v == -1] == [1, 4]

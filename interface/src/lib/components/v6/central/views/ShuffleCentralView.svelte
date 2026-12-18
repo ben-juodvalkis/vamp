@@ -6,7 +6,9 @@
 	 * is the clip as it is. A flat row repeats a slice, a falling line plays
 	 * them backwards in order.
 	 *
-	 * One slice a step, so a finger drawn across the grid draws the order. The
+	 * One slice a step, so a finger drawn across the grid draws the order. A
+	 * tap on a lit cell turns its step off: an empty column is silent
+	 * (ADR-569), and any cell in it turns it on again. The
 	 * steps are the track Permute's `Slice` parameters; the surface moves the
 	 * clip's playback position (`sequencer_slices.py`) and never edits it.
 	 *
@@ -46,6 +48,8 @@
 	// quick drag fills the columns it crossed between two moves.
 	let grid = $state<HTMLDivElement>();
 	const fingers = new Map<number, { col: number; row: number }>();
+	// Fingers that came down on a lit cell and have not left it: a tap, so far.
+	const onLit = new Set<number>();
 
 	function cellAt(e: PointerEvent): { col: number; row: number } | null {
 		const box = grid?.getBoundingClientRect();
@@ -71,15 +75,27 @@
 		if (!cell) return;
 		e.preventDefault();
 		grid?.setPointerCapture?.(e.pointerId);
-		paint(e.pointerId, cell);
+		if (steps[cell.col] === cell.row) {
+			fingers.set(e.pointerId, cell);
+			onLit.add(e.pointerId);
+		} else paint(e.pointerId, cell);
 	}
 	function onMove(e: PointerEvent) {
 		if (!fingers.has(e.pointerId)) return;
 		const cell = cellAt(e);
-		if (cell) paint(e.pointerId, cell);
+		if (!cell) return;
+		const from = fingers.get(e.pointerId)!;
+		if (cell.col !== from.col || cell.row !== from.row) onLit.delete(e.pointerId);
+		paint(e.pointerId, cell);
 	}
 	function onUp(e: PointerEvent) {
+		const cell = fingers.get(e.pointerId);
+		if (cell && onLit.has(e.pointerId)) sequencerStore.handleSliceSet(cell.col, -1);
+		onCancel(e);
+	}
+	function onCancel(e: PointerEvent) {
 		fingers.delete(e.pointerId);
+		onLit.delete(e.pointerId);
 	}
 </script>
 
@@ -136,12 +152,12 @@
 			class:off={!sequencerStore.sliceEnabled}
 			bind:this={grid}
 			role="application"
-			aria-label="Slice order: {steps.slice(0, length).map((s) => s + 1).join(' ')}"
+			aria-label="Slice order: {steps.slice(0, length).map((s) => (s < 0 ? 'off' : s + 1)).join(' ')}"
 			style:--n={length}
 			onpointerdown={onDown}
 			onpointermove={onMove}
 			onpointerup={onUp}
-			onpointercancel={onUp}
+			onpointercancel={onCancel}
 		>
 			{#each { length } as _, r (r)}
 				{@const row = length - 1 - r}

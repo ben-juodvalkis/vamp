@@ -976,6 +976,19 @@ describe('sequencerStore (Phase 10 PR-10c — v3 param-wire)', () => {
 			expect(sequencerStore.sliceEnabled).toBe(false);
 		});
 
+		it('a step that is off reads -1, and Dice leaves it off', () => {
+			const lane = { ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`Slice ${i + 1}`, i + 1])), 'Slice Length': 8, 'Slice Rate': 6, 'Slice 3': 0 };
+			replaceTree(1, [mkTrackWithNamedPermute(0, 1, 0, lane)]);
+			selectedTrackStore.handleTrackSelected(0);
+			expect(sequencerStore.sliceSteps.slice(0, 4)).toEqual([0, 1, -1, 3]);
+			expect(sequencerStore.sliceEnabled).toBe(true);
+			sequencerStore.diceSlices();
+			expect(sequencerStore.sliceSteps[2]).toBe(-1);
+			vi.mocked(send).mockClear();
+			sequencerStore.handleSliceSet(3, -1);
+			expect(vi.mocked(send).mock.calls.map((c) => (c[1] as unknown[]).slice(0, 2))).toEqual([['tracks/0/devices/1/params/42', 0]]);
+		});
+
 		it('says when a Permute predates the shuffle lane, or only its Temperature', () => {
 			const strip = (from: number) => {
 				const track = mkTrackWithNamedPermute(0, 1, 0);

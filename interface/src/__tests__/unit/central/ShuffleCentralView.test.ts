@@ -61,6 +61,24 @@ describe('ShuffleCentralView', () => {
 		expect(store.handleSliceSet.mock.calls).toEqual([[5, 6]]);
 	});
 
+	it('a tap on the lit cell turns its step off when the finger lifts', async () => {
+		const { grid } = mount();
+		await fireEvent.pointerDown(grid, at(3, 3));
+		await fireEvent.pointerMove(grid, at(3, 3));
+		expect(store.handleSliceSet).not.toHaveBeenCalled();
+		await fireEvent.pointerUp(grid, at(3, 3));
+		expect(store.handleSliceSet.mock.calls).toEqual([[3, -1]]);
+	});
+
+	it('a drag that starts on a lit cell draws, even when it comes back', async () => {
+		const { grid } = mount();
+		await fireEvent.pointerDown(grid, at(3, 3));
+		await fireEvent.pointerMove(grid, at(3, 5));
+		await fireEvent.pointerMove(grid, at(3, 3));
+		await fireEvent.pointerUp(grid, at(3, 3));
+		expect(store.handleSliceSet.mock.calls).toEqual([[3, 5], [3, 3]]);
+	});
+
 	it('a drag fills every step it crossed, however far apart the moves', async () => {
 		const { grid } = mount();
 		await fireEvent.pointerDown(grid, at(0, 7));
@@ -72,10 +90,10 @@ describe('ShuffleCentralView', () => {
 
 	it('two fingers paint apart', async () => {
 		const { grid } = mount();
-		await fireEvent.pointerDown(grid, at(0, 0));
+		await fireEvent.pointerDown(grid, at(0, 2));
 		await fireEvent.pointerDown(grid, { ...at(7, 7), pointerId: 2 });
-		await fireEvent.pointerMove(grid, at(1, 0));
-		expect(store.handleSliceSet.mock.calls).toEqual([[0, 0], [7, 7], [1, 0]]);
+		await fireEvent.pointerMove(grid, at(1, 2));
+		expect(store.handleSliceSet.mock.calls).toEqual([[0, 2], [7, 7], [1, 2]]);
 	});
 
 	it('brightens the slice that sounds, not the one drawn, while Temperature moves it', () => {

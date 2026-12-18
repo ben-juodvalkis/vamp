@@ -1497,7 +1497,8 @@ the fat device is what its last tag ships.
 re-orders the playing clip by `Clip.scrub`, borrowing the launch quantization
 for the length of each call. Its step wire is kind `slice`.
 `Slice Temperature` (ADR-568) plays a variation of the pattern each pass and
-never writes the `Slice` parameters.
+never writes the `Slice` parameters. A `Slice` of 0 is a step that is off
+(ADR-569): silent by the mute lane's means, through one `_silent` answer.
 
 **16 steps (ADR-443, 2026-09-18).** Each lane has 16 cells and both Lengths
 run 1..16; the default length stays 8, so a fresh device plays as before.

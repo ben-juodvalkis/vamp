@@ -1163,10 +1163,21 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
             self._apply_pitch(inst, value == 1)
         else:
             self._counters["mute_applies"] += 1
-            # The gate is how a clip-less instrument hears this lane at
-            # all, so it goes out whether or not there is a clip below.
-            self._emit_gate(inst, value == 1)
-            self._apply_mute(inst, value == 0)
+            self._sync_silence(inst)
+
+    @staticmethod
+    def _silent(inst: _Instance) -> bool:
+        """Whether the track is to be silent now: a mute step, or a step of
+        the shuffle lane that is off. One answer, so neither lane's end
+        unmutes what the other still holds."""
+        return inst.mute.last_value == 0 or inst.slices.resting
+
+    def _sync_silence(self, inst: _Instance) -> None:
+        # The gate is how a clip-less instrument hears this at all, so it
+        # goes out whether or not there is a clip below.
+        silent = self._silent(inst)
+        self._emit_gate(inst, not silent)
+        self._apply_mute(inst, silent)
 
     def _apply_pitch(self, inst: _Instance, shifted: bool) -> None:
         """+12 st while a pitch step is on: drum shift term / notes /
@@ -1420,7 +1431,7 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
         cost a heartbeat instead of a silent instrument. ``last_value``
         is None before the first transition, which reads as open."""
         for inst in list(self._instances.values()):
-            self._emit_gate(inst, inst.mute.last_value != 0)
+            self._emit_gate(inst, not self._silent(inst))
 
     def _restore_instance(self, inst: _Instance, reason: str) -> None:
         """Undo everything applied for ``inst`` (transport stop, disable,
@@ -1471,7 +1482,7 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
         if new is not None:
             if inst.rack is None and inst.simpler_param is None and inst.pitch.last_value == 1:
                 self._set_clip_pitch(inst, new, True)
-            if inst.mute.last_value == 0:
+            if self._silent(inst):
                 self._set_clip_mute(inst, new, True)
             self._apply_chance(inst, force=False)
             self._temp_start(inst)
@@ -1790,7 +1801,7 @@ class SequencerComponent(TemperatureMixin, SliceMixin):
                 "clip_chance": (cs.chance_applied if cs else None),
                 "clip_temperature": ({"hot": cs.base_model is not None, "base_notes": len(cs.base_model or {})} if cs else None),
                 "solo": inst.solo_last,
-                "gate_open": inst.mute.last_value != 0,
+                "gate_open": not self._silent(inst),
                 "mute": {"step": inst.mute.current_step, "tps": inst.mute.ticks_per_step, "len": inst.mute.length, "value": inst.mute.last_value},
                 "pitch": {"step": inst.pitch.current_step, "tps": inst.pitch.ticks_per_step, "len": inst.pitch.length, "value": inst.pitch.last_value},
                 "slices": {"step": inst.slices.pattern[0], "tps": inst.slices.pattern[1], "len": inst.slices.pattern[2],

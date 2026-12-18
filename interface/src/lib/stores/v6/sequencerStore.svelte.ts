@@ -377,8 +377,13 @@ function writeSlice(role: PermuteRole, value: number) {
 
 let sliceLength = $derived(readSlice('sliceLength'));
 let sliceRate = $derived(readSlice('sliceRate'));
-/** 0-based slice per step; a value past the length wraps into it, as the engine reads it. */
-let sliceSteps = $derived(SLICE_STEP_ROLES.map((r) => (Math.round(readSlice(r)) - 1) % Math.max(1, sliceLength)));
+/** 0-based slice per step, -1 for a step that is off (ADR-569); a value past the length wraps into it, as the engine reads it. */
+let sliceSteps = $derived(
+  SLICE_STEP_ROLES.map((r) => {
+    const n = Math.round(readSlice(r));
+    return n > 0 ? (n - 1) % Math.max(1, sliceLength) : -1;
+  })
+);
 let sliceCurrentStep = $derived(sliceDevice ? permuteStepStore.get(sliceDevice.devicePath).slice : -1);
 let slicePlayed = $derived(sliceDevice ? permuteStepStore.get(sliceDevice.devicePath).slicePlayed : -1);
 let sliceTemperature = $derived(readSlice('sliceTemperature'));
@@ -450,6 +455,7 @@ function handleChanceChange(value: number) {
 }
 
 // --- Shuffle lane: one path, live device or ghost ---
+/** `slice` is 0-based; -1 turns the step off. */
 function handleSliceSet(stepIndex: number, slice: number) {
   writeSlice(SLICE_STEP_ROLES[stepIndex], slice + 1);
 }
@@ -467,9 +473,9 @@ function resetSlices() {
   if (sliceTemperature !== 0) writeSlice('sliceTemperature', 0);
   SLICE_STEP_ROLES.forEach((role, i) => writeSlice(role, i + 1));
 }
-/** A random slice on every playing step. */
+/** A random slice on every step that is on. */
 function diceSlices() {
-  for (let i = 0; i < sliceLength; i++) handleSliceSet(i, Math.floor(Math.random() * sliceLength));
+  for (let i = 0; i < sliceLength; i++) if (sliceSteps[i] >= 0) handleSliceSet(i, Math.floor(Math.random() * sliceLength));
 }
 
 // --- Ghost handlers (accumulate pending edits + trigger device load) ---
