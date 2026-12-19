@@ -19,6 +19,10 @@
 	 * three or four times, drawn as that many blocks. A finger dragged up a
 	 * cell makes the repeats finer, dragged down fewer, down to one: off.
 	 *
+	 * The grid and its two rows are one family: each a framed well, a step
+	 * that is off hatched down the grid. Dice and Reset are round one-shots;
+	 * Permute, under them, is the way back.
+	 *
 	 * Temperature (ADR-568) plays variations of the drawn order without
 	 * changing it: the grid keeps showing what was drawn, and the bright cell
 	 * in the playing column is the slice that sounds.
@@ -31,6 +35,8 @@
 	import DeviceSlider from '$lib/components/v6/device-panel/DeviceSlider.svelte';
 	import SequencerPatternGrid from '$lib/components/v6/clips/SequencerPatternGrid.svelte';
 	import SectionDivider from '../SectionDivider.svelte';
+	import Dices from '@lucide/svelte/icons/dices';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 
 	const MIN_LENGTH = 2;
 	const LENGTHS = PERMUTE_MAX_STEPS - MIN_LENGTH;
@@ -220,6 +226,7 @@
 							class:on={steps[col] === row}
 							class:now={current === col}
 							class:sounding={current === col && played === row}
+							class:rest={steps[col] < 0}
 							data-step={col}
 							data-slice={row}
 						></div>
@@ -243,10 +250,20 @@
 	{/if}
 
 	<div class="seam"><SectionDivider orientation="vertical" /></div>
+	<!-- One-shots are round (.btn-action), their mark over their word; the
+	     way back to Permute is the plain door the Permute view has for this one. -->
 	<div class="side">
-		<button type="button" class="physical-button act" disabled={sequencerStore.sliceMissing} use:press={{ onPress: sequencerStore.diceSlices }}>Dice</button>
-		<button type="button" class="physical-button act" disabled={!sequencerStore.sliceEnabled} use:press={{ onPress: sequencerStore.resetSlices }}>Reset</button>
-		<button type="button" class="physical-button act" use:press={{ onPress: () => centralDisplayStore.setView('permute', undefined, null, 'Permute') }}>Permute</button>
+		<div class="act-cell">
+			<button type="button" class="act-btn btn-action" disabled={sequencerStore.sliceMissing} use:press={{ onPress: sequencerStore.diceSlices }}>
+				<Dices class="act-mark" aria-hidden="true" /><span>Dice</span>
+			</button>
+		</div>
+		<div class="act-cell">
+			<button type="button" class="act-btn btn-action" disabled={!sequencerStore.sliceEnabled} use:press={{ onPress: sequencerStore.resetSlices }}>
+				<RotateCcw class="act-mark" aria-hidden="true" /><span>Reset</span>
+			</button>
+		</div>
+		<button type="button" class="physical-button door" use:press={{ onPress: () => centralDisplayStore.setView('permute', undefined, null, 'Permute') }}>Permute</button>
 	</div>
 </div>
 
@@ -280,13 +297,46 @@
 		flex: 1 1 0;
 		min-height: 0;
 	}
-	.act {
+	/* Each one-shot is a circle as big as its cell allows. */
+	.act-cell {
 		flex: 1 1 0;
-		min-height: 44px;
-		font-size: 16px;
+		min-height: 0;
+		container-type: size;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
-	.act:disabled {
+	.act-btn {
+		width: min(100cqw, 100cqh);
+		height: min(100cqw, 100cqh);
+		min-width: 44px;
+		min-height: 44px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		background: var(--surface-well);
+		border: 1px solid var(--line-strong);
+		color: var(--label);
+		font-size: 15px;
+		touch-action: manipulation;
+	}
+	.act-btn:active:not(:disabled) {
+		transform: scale(0.96);
+	}
+	.act-btn:disabled {
 		opacity: 0.4;
+	}
+	.act-btn :global(.act-mark) {
+		width: 26px;
+		height: 26px;
+		stroke-width: 1.5;
+	}
+	.door {
+		flex: 0 0 auto;
+		min-height: 56px;
+		font-size: 16px;
 	}
 	.seam {
 		flex: 0 0 auto;
@@ -360,9 +410,14 @@
 		flex: 0 0 18%;
 		min-height: 32px;
 	}
+	/* The grid sits in the same framed well as the two rows around it. */
 	.grid {
 		flex: 1 1 0;
 		min-height: 0;
+		padding: 2px;
+		background: var(--surface-well);
+		border: 2px solid var(--line);
+		border-radius: var(--radius-lg);
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		grid-template-rows: repeat(var(--n), minmax(0, 1fr));
@@ -391,6 +446,20 @@
 	}
 	.grid.off .slot.on {
 		background: color-mix(in srgb, var(--ink) 50%, transparent);
+	}
+	/* A step that is off (ADR-569): its column hatched, so it never reads
+	   as a step with nothing drawn yet. */
+	.slot.rest {
+		background:
+			repeating-linear-gradient(
+				135deg,
+				transparent 0 5px,
+				color-mix(in oklab, var(--muted-foreground) 25%, transparent) 5px 6px
+			),
+			var(--surface-well);
+	}
+	:global([data-grammar='flat']) .grid {
+		border-color: var(--line-strong);
 	}
 	.slot.sounding {
 		background: color-mix(in srgb, var(--ink), white 45%);
