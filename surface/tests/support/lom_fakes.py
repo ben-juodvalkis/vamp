@@ -13,6 +13,8 @@ device ``type`` on top.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 
@@ -449,6 +451,29 @@ def drumcell(enabled=True, values: Optional[Dict[str, float]] = None, omit=()):
         params.append(FakeParam(name, v(name, 0.5), enabled=enabled))
     params = [p for p in params if p.name not in omit]
     return FakeDevice("DrumCell", params)
+
+
+# Drum Synth as the running Live listed it (`80s Drum Synth Kit`, pad 36,
+# 2026-12-19): the dump the surface's model table is checked against.
+DRUM_SYNTH_DUMP = (
+    Path(__file__).resolve().parents[3] / "docs/reference/instruments/dumps/Drum_Synth.json"
+)
+
+
+def drumsynth(values: Optional[Dict[str, float]] = None, enabled=True, name="Drum Synth"):
+    """A pad Drum Synth: the 57 parameters of the dump, with its names,
+    ranges and quantized flags, at the dump's values (a `Kick 90x`) unless
+    ``values`` says otherwise (``{"Sound Type": 3, "HiHat Model": 1}``)."""
+    values = values or {}
+    params = [
+        FakeParam(
+            p["name"], values.get(p["name"], p["value"]), p["min"], p["max"],
+            quantized=bool(p.get("is_quantized")),
+            enabled=enabled or p["name"] == "Device On",
+        )
+        for p in json.loads(DRUM_SYNTH_DUMP.read_text())["parameters"]
+    ]
+    return FakeDevice("DrumSynth", params, name=name)
 
 
 def simpler(enabled=True, transpose=0.0):

@@ -141,7 +141,10 @@ def test_property_names_and_legacy_indices():
         "vm.fx1", "vm.fx2", "vm.fxType", "vm.pitch", "vm.attack", "vm.decay", "vm.start",
         "vm.release", "vm.oscAmount", "vm.oscCoarse", "vm.pitchEnvAmount", "vm.pitchEnvAttack",
         "vm.sustain", "vm.spread", "vm.selector", "vm.filterFreq", "vm.filterRes", "vm.gain",
+        # Drum Synth's own (ADR-574): four kit-wide, then one pad's sound.
+        "vm.tune", "vm.color", "vm.volMod", "vm.timbreMod",
         "vm.chainVolume", "vm.chainMute",
+        "vm.synthType", "vm.synthModel", "vm.voice1", "vm.voice2", "vm.voice3", "vm.voiceMode",
     )
     legacy = {name: fn.legacy_macro for name, fn in FUNCTIONS.items()}
     assert legacy == {
@@ -150,7 +153,9 @@ def test_property_names_and_legacy_indices():
         "oscAmount": 0, "oscCoarse": 0, "pitchEnvAmount": 0, "pitchEnvAttack": 0,
         "sustain": 0, "spread": 0, "selector": 0, "filterFreq": 0, "filterRes": 0,
         "gain": 0,   # none of the later functions ever had one
+        "tune": 0, "color": 0, "volMod": 0, "timbreMod": 0,
         "chainVolume": 0, "chainMute": 0,
+        "synthType": 0, "synthModel": 0, "voice1": 0, "voice2": 0, "voice3": 0, "voiceMode": 0,
     }
     # Sustain and Spread are both sample instruments' (the Simpler kit's
     # Time pad and Trnsp use attack / release / pitch, bound long since).
@@ -163,7 +168,7 @@ def test_property_names_and_legacy_indices():
     assert FUNCTIONS["release"].bindings == {
         "OriginalSimpler": ("Ve Release",), "MultiSampler": ("Ve Release",),
     }
-    assert BOUND_CLASSES == {"DrumCell", "OriginalSimpler", "MultiSampler"}
+    assert BOUND_CLASSES == {"DrumCell", "OriginalSimpler", "MultiSampler", "DrumSynth"}
     assert set(FUNCTIONS["fx1"].bindings["DrumCell"]) == set(FX1_MEMBERS)
     assert set(FUNCTIONS["fx2"].bindings["DrumCell"]) == set(FX2_MEMBERS)
     assert "MultiSampler" not in FUNCTIONS["start"].bindings  # Sampler has no start
@@ -199,8 +204,11 @@ def test_resolves_drumcell_members_by_name(comp):
         "release": 0, "oscAmount": 0, "oscCoarse": 0, "pitchEnvAmount": 0, "pitchEnvAttack": 0,
         # filterFreq counts the switch AND the amount, like oscAmount.
         "sustain": 0, "spread": 0, "selector": 0, "filterFreq": 4, "filterRes": 2, "gain": 2,
+        # Drum Synth's own: nothing on a Drum Sampler kit.
+        "tune": 0, "color": 0, "volMod": 0, "timbreMod": 0,
         # The pad's own mixer strip: every pad with a chain.
         "chainVolume": 2, "chainMute": 2,
+        "synthType": 0, "synthModel": 0, "voice1": 0, "voice2": 0, "voice3": 0, "voiceMode": 0,
     }
     assert st.member_pads == 2
     assert st.family is True

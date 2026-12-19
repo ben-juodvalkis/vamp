@@ -20,7 +20,7 @@
 /** iPad Pro 12.9" landscape, the machine this interface is built for. */
 import { DUMPED_DEVICES } from './dumpedDevices.mjs';
 import { readFileSync } from 'node:fs';
-import { CHAIN_DEMO_DEVICES, CHAIN_DEMO_TRACK, OMNISPHERE_STANDIN, PERMUTE_16_DEVICE, driftParams, permuteParams, setTrackDevices } from './scene.mjs';
+import { CHAIN_DEMO_DEVICES, CHAIN_DEMO_TRACK, DRUM_SYNTH_KIT_DEVICE, OMNISPHERE_STANDIN, PERMUTE_16_DEVICE, driftParams, permuteParams, setTrackDevices } from './scene.mjs';
 
 // The rig's "106 Bass 01" Analog, all 172 parameters as the running Live
 // reported them (device_dump.js, 2026-10-22): [name, min, max, value].
@@ -234,6 +234,7 @@ const FX_VIEWS = [
 ];
 
 /** Open Settings from the master strip's gear. */
+const drumSynthKit = (scene) => setTrackDevices(scene, 10, [DRUM_SYNTH_KIT_DEVICE, 'Reverb']);
 const chainDemo = (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, CHAIN_DEMO_DEVICES);
 // Chains of other lengths, for the adaptive layout: the instrument, then effects.
 /** Live's Shifter as the rig dumped it (2026-10-26), in Ring with a drive and a slow LFO. */
@@ -1077,6 +1078,25 @@ export const TOURS = {
 			},
 			{ name: 'drumrack-rack-macros', description: 'Drum Rack, nested-rack kit (Ethnic)', steps: [openInstrument(9)] },
 			{ name: 'drumrack-sampler-kit', description: 'Drum Rack, Sampler kit (Autumn)', steps: [openInstrument(10)] },
+			// A kit of Drum Synths (ADR-574), put on the Autumn track for the shot.
+			{
+				name: 'drumrack-drumsynth-kit',
+				description: 'Drum Rack, Drum Synth kit: the kit row, the Model section waiting for a pad',
+				scenePatch: drumSynthKit,
+				steps: [openInstrument(10)]
+			},
+			{
+				name: 'drumrack-drumsynth-pad',
+				description: 'Drum Synth kit with the kick (pad 36) held: its type, model and the model\'s own knobs',
+				scenePatch: drumSynthKit,
+				steps: [openInstrument(10), { hold: '.pad-tile[data-note="36"]' }]
+			},
+			{
+				name: 'drumrack-drumsynth-hat',
+				description: 'Drum Synth kit with the hat (pad 42) held: a model with a switch',
+				scenePatch: drumSynthKit,
+				steps: [openInstrument(10), { hold: '.pad-tile[data-note="42"]' }]
+			},
 			{ name: 'inst-wavetable', description: 'Wavetable (Bass)', steps: [openInstrument(1)] },
 			// Osc 2 up by touching its level box (off in this patch, so ghosted);
 			// both envelopes are always in view (ADR-477).

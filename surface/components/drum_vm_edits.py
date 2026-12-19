@@ -178,6 +178,19 @@ class EditAbsorbMixin:
             fn = self._function(st, name)
             if fn is None or fn.kind != KIND_T:
                 continue
+            if fn.pad_only:
+                # A Drum Synth model knob turned in Live (ADR-574): no kit
+                # value and no deviation to sort it into, the pad's row is
+                # the parameter itself. The listener is one per function,
+                # so every watched pad row of it is read again.
+                for sub in sorted(st.subscribed):
+                    parsed = parse_pad_function(sub)
+                    if parsed is not None and parsed[1] == name:
+                        self._safe_emit(
+                            V3_PROPERTY_VALUE_ADDRESS,
+                            (st.device_path, PROPERTY_PREFIX + sub, self._pad_read(st, parsed[0], name)),
+                        )
+                continue
             try:
                 moved, touched = self._absorb_function(st, fn)
             except Exception as e:

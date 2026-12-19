@@ -1,0 +1,2035 @@
+{
+  "identity": {
+    "path": "tracks/1/devices/0/chains/0/devices/0/pads/36/devices/0",
+    "pythonType": "Device",
+    "name": "Kick 90x",
+    "class_name": "DrumSynth",
+    "class_display_name": "Drum Synth",
+    "type": "Device.DeviceType.instrument",
+    "can_have_chains": false,
+    "can_have_drum_pads": false,
+    "is_active": true
+  },
+  "parameters": [
+    {
+      "index": 0,
+      "name": "Device On",
+      "original_name": "Device On",
+      "min": 0,
+      "max": 1,
+      "value": 1,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Off"
+        },
+        {
+          "value": 1,
+          "label": "On"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "name": "Sound Type",
+      "original_name": "Sound Type",
+      "min": 0,
+      "max": 8,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Kick"
+        },
+        {
+          "value": 1,
+          "label": "Snare"
+        },
+        {
+          "value": 2,
+          "label": "Rim Shot"
+        },
+        {
+          "value": 3,
+          "label": "HiHat"
+        },
+        {
+          "value": 4,
+          "label": "Clap"
+        },
+        {
+          "value": 5,
+          "label": "Tom"
+        },
+        {
+          "value": 6,
+          "label": "Percussion"
+        },
+        {
+          "value": 7,
+          "label": "Cymbal"
+        },
+        {
+          "value": 8,
+          "label": "FX"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "name": "Transpose",
+      "original_name": "Transpose",
+      "min": -24,
+      "max": 24,
+      "value": 3,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": -24,
+          "label": "-24 st"
+        },
+        {
+          "value": -23,
+          "label": "-23 st"
+        },
+        {
+          "value": -22,
+          "label": "-22 st"
+        },
+        {
+          "value": -21,
+          "label": "-21 st"
+        },
+        {
+          "value": -20,
+          "label": "-20 st"
+        },
+        {
+          "value": -19,
+          "label": "-19 st"
+        },
+        {
+          "value": -18,
+          "label": "-18 st"
+        },
+        {
+          "value": -17,
+          "label": "-17 st"
+        },
+        {
+          "value": -16,
+          "label": "-16 st"
+        },
+        {
+          "value": -15,
+          "label": "-15 st"
+        },
+        {
+          "value": -14,
+          "label": "-14 st"
+        },
+        {
+          "value": -13,
+          "label": "-13 st"
+        },
+        {
+          "value": -12,
+          "label": "-12 st"
+        },
+        {
+          "value": -11,
+          "label": "-11 st"
+        },
+        {
+          "value": -10,
+          "label": "-10 st"
+        },
+        {
+          "value": -9,
+          "label": "-9 st"
+        },
+        {
+          "value": -8,
+          "label": "-8 st"
+        },
+        {
+          "value": -7,
+          "label": "-7 st"
+        },
+        {
+          "value": -6,
+          "label": "-6 st"
+        },
+        {
+          "value": -5,
+          "label": "-5 st"
+        },
+        {
+          "value": -4,
+          "label": "-4 st"
+        },
+        {
+          "value": -3,
+          "label": "-3 st"
+        },
+        {
+          "value": -2,
+          "label": "-2 st"
+        },
+        {
+          "value": -1,
+          "label": "-1 st"
+        },
+        {
+          "value": 0,
+          "label": "0 st"
+        },
+        {
+          "value": 1,
+          "label": "1 st"
+        },
+        {
+          "value": 2,
+          "label": "2 st"
+        },
+        {
+          "value": 3,
+          "label": "3 st"
+        },
+        {
+          "value": 4,
+          "label": "4 st"
+        },
+        {
+          "value": 5,
+          "label": "5 st"
+        },
+        {
+          "value": 6,
+          "label": "6 st"
+        },
+        {
+          "value": 7,
+          "label": "7 st"
+        },
+        {
+          "value": 8,
+          "label": "8 st"
+        },
+        {
+          "value": 9,
+          "label": "9 st"
+        },
+        {
+          "value": 10,
+          "label": "10 st"
+        },
+        {
+          "value": 11,
+          "label": "11 st"
+        },
+        {
+          "value": 12,
+          "label": "12 st"
+        },
+        {
+          "value": 13,
+          "label": "13 st"
+        },
+        {
+          "value": 14,
+          "label": "14 st"
+        },
+        {
+          "value": 15,
+          "label": "15 st"
+        },
+        {
+          "value": 16,
+          "label": "16 st"
+        },
+        {
+          "value": 17,
+          "label": "17 st"
+        },
+        {
+          "value": 18,
+          "label": "18 st"
+        },
+        {
+          "value": 19,
+          "label": "19 st"
+        },
+        {
+          "value": 20,
+          "label": "20 st"
+        },
+        {
+          "value": 21,
+          "label": "21 st"
+        },
+        {
+          "value": 22,
+          "label": "22 st"
+        },
+        {
+          "value": 23,
+          "label": "23 st"
+        },
+        {
+          "value": 24,
+          "label": "24 st"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "name": "Tune",
+      "original_name": "Tune",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "-100 %"
+        },
+        {
+          "value": 0.25,
+          "label": "-50 %"
+        },
+        {
+          "value": 0.5,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.75,
+          "label": "50 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "name": "Decay",
+      "original_name": "Decay",
+      "min": 0,
+      "max": 1,
+      "value": 0.1230158731341362,
+      "default_value": 0.30000001192092896,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.123016,
+          "label": "12 %"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "name": "Color",
+      "original_name": "Color",
+      "min": 0,
+      "max": 1,
+      "value": 0.4682539701461792,
+      "default_value": 0.30000001192092896,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.468254,
+          "label": "47 %"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "name": "Volume",
+      "original_name": "Volume",
+      "min": 0,
+      "max": 1,
+      "value": 0.7484126687049866,
+      "default_value": 0.800000011920929,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.748413,
+          "label": "75 %"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "name": "Kick Model",
+      "original_name": "Kick Model",
+      "min": 0,
+      "max": 2,
+      "value": 1,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Kick 80x"
+        },
+        {
+          "value": 1,
+          "label": "Kick 90x"
+        },
+        {
+          "value": 2,
+          "label": "Kick 78"
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "name": "Kick 80x Click",
+      "original_name": "Kick 80x Click",
+      "min": 0,
+      "max": 1,
+      "value": 0.1953125,
+      "default_value": 0.25,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.195313,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "name": "Kick 78 Click",
+      "original_name": "Kick 78 Click",
+      "min": 0,
+      "max": 1,
+      "value": 1,
+      "default_value": 0.4000000059604645,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "name": "Kick 78 Bend",
+      "original_name": "Kick 78 Bend",
+      "min": 0,
+      "max": 1,
+      "value": 0.578125,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.578125,
+          "label": "58 %"
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "name": "Kick 90x Attack",
+      "original_name": "Kick 90x Attack",
+      "min": 0,
+      "max": 1,
+      "value": 0.015625,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.015625,
+          "label": "1.6 %"
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "name": "Kick 90x Bend",
+      "original_name": "Kick 90x Bend",
+      "min": 0,
+      "max": 1,
+      "value": 0.1015625,
+      "default_value": 0.3199999928474426,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.101563,
+          "label": "10 %"
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "name": "Snare Model",
+      "original_name": "Snare Model",
+      "min": 0,
+      "max": 2,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Snare TR"
+        },
+        {
+          "value": 1,
+          "label": "Snare Modal"
+        },
+        {
+          "value": 2,
+          "label": "Snare Acoustic"
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "name": "Snare TR Snap",
+      "original_name": "Snare TR Snap",
+      "min": 0,
+      "max": 1,
+      "value": 1,
+      "default_value": 0.75,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "name": "Snare Modal Body",
+      "original_name": "Snare Modal Body",
+      "min": 0,
+      "max": 1,
+      "value": 0.800000011920929,
+      "default_value": 0.3499999940395355,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.8,
+          "label": "80 %"
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "name": "Snare Modal Hiss",
+      "original_name": "Snare Modal Hiss",
+      "min": 0,
+      "max": 1,
+      "value": 0.800000011920929,
+      "default_value": 0.800000011920929,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.8,
+          "label": "80 %"
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "name": "Snare Acoustic Tone",
+      "original_name": "Snare Acoustic Tone",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0.75,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "name": "Rim Model",
+      "original_name": "Rim Model",
+      "min": 0,
+      "max": 1,
+      "value": 1,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Rim TR"
+        },
+        {
+          "value": 1,
+          "label": "Zapp"
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "name": "Zapp Snap",
+      "original_name": "Zapp Snap",
+      "min": 0,
+      "max": 1,
+      "value": 0.800000011920929,
+      "default_value": 0.800000011920929,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.8,
+          "label": "80 %"
+        }
+      ]
+    },
+    {
+      "index": 20,
+      "name": "HiHat Model",
+      "original_name": "HiHat Model",
+      "min": 0,
+      "max": 2,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "HiHat TR"
+        },
+        {
+          "value": 1,
+          "label": "HiHat Digi"
+        },
+        {
+          "value": 2,
+          "label": "Spark"
+        }
+      ]
+    },
+    {
+      "index": 21,
+      "name": "HiHat TR Attack",
+      "original_name": "HiHat TR Attack",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 22,
+      "name": "HiHat TR Noise",
+      "original_name": "HiHat TR Noise",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 23,
+      "name": "HiHat TR Type",
+      "original_name": "HiHat TR Type",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "I"
+        },
+        {
+          "value": 1,
+          "label": "II"
+        }
+      ]
+    },
+    {
+      "index": 24,
+      "name": "HiHat Digi Attack",
+      "original_name": "HiHat Digi Attack",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 25,
+      "name": "HiHat Digi Stereo",
+      "original_name": "HiHat Digi Stereo",
+      "min": 0,
+      "max": 1,
+      "value": 0.6000000238418579,
+      "default_value": 0.6000000238418579,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.6,
+          "label": "60 %"
+        }
+      ]
+    },
+    {
+      "index": 26,
+      "name": "HiHat Digi Lock",
+      "original_name": "HiHat Digi Lock",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Off"
+        },
+        {
+          "value": 1,
+          "label": "On"
+        }
+      ]
+    },
+    {
+      "index": 27,
+      "name": "Spark Stereo",
+      "original_name": "Spark Stereo",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 28,
+      "name": "Clap Model",
+      "original_name": "Clap Model",
+      "min": 0,
+      "max": 2,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Clap TR"
+        },
+        {
+          "value": 1,
+          "label": "Marbles"
+        },
+        {
+          "value": 2,
+          "label": "Guiro"
+        }
+      ]
+    },
+    {
+      "index": 29,
+      "name": "Clap TR Tail",
+      "original_name": "Clap TR Tail",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0.20000000298023224,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 30,
+      "name": "Clap TR Stereo",
+      "original_name": "Clap TR Stereo",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0.4000000059604645,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 31,
+      "name": "Material",
+      "original_name": "Material",
+      "min": 0,
+      "max": 2,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Marble"
+        },
+        {
+          "value": 1,
+          "label": "Wood"
+        },
+        {
+          "value": 2,
+          "label": "Plastic"
+        }
+      ]
+    },
+    {
+      "index": 32,
+      "name": "Marbles Start",
+      "original_name": "Marbles Start",
+      "min": 0,
+      "max": 1,
+      "value": 0.20000000298023224,
+      "default_value": 0.20000000298023224,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.2,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 33,
+      "name": "Marbles End",
+      "original_name": "Marbles End",
+      "min": 0,
+      "max": 1,
+      "value": 0.10000000149011612,
+      "default_value": 0.10000000149011612,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.1,
+          "label": "10 %"
+        }
+      ]
+    },
+    {
+      "index": 34,
+      "name": "Guiro Stroke",
+      "original_name": "Guiro Stroke",
+      "min": 0,
+      "max": 1,
+      "value": 0.25,
+      "default_value": 0.25,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 35,
+      "name": "Perc Model",
+      "original_name": "Perc Model",
+      "min": 0,
+      "max": 2,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Simple Drum"
+        },
+        {
+          "value": 1,
+          "label": "Bongo"
+        },
+        {
+          "value": 2,
+          "label": "Timpani"
+        }
+      ]
+    },
+    {
+      "index": 36,
+      "name": "Simple Noise",
+      "original_name": "Simple Noise",
+      "min": 0,
+      "max": 1,
+      "value": 0.6499999761581421,
+      "default_value": 0.6499999761581421,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.65,
+          "label": "65 %"
+        }
+      ]
+    },
+    {
+      "index": 37,
+      "name": "Bongo Drive",
+      "original_name": "Bongo Drive",
+      "min": 0,
+      "max": 1,
+      "value": 0.20000000298023224,
+      "default_value": 0.20000000298023224,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.2,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 38,
+      "name": "Timpani Attack",
+      "original_name": "Timpani Attack",
+      "min": 0,
+      "max": 1,
+      "value": 0.20000000298023224,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.2,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 39,
+      "name": "Timpani Bend",
+      "original_name": "Timpani Bend",
+      "min": 0,
+      "max": 1,
+      "value": 0.6000000238418579,
+      "default_value": 0.6000000238418579,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "-100 %"
+        },
+        {
+          "value": 0.25,
+          "label": "-50 %"
+        },
+        {
+          "value": 0.5,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.75,
+          "label": "50 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.6,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 40,
+      "name": "Timpani Time",
+      "original_name": "Timpani Time",
+      "min": 0,
+      "max": 1,
+      "value": 0.20000000298023224,
+      "default_value": 0.20000000298023224,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.2,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 41,
+      "name": "Tom Model",
+      "original_name": "Tom Model",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Tom 80x"
+        },
+        {
+          "value": 1,
+          "label": "Tom 90x"
+        }
+      ]
+    },
+    {
+      "index": 42,
+      "name": "Tom 80x Bend",
+      "original_name": "Tom 80x Bend",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 43,
+      "name": "Tom 80x Click",
+      "original_name": "Tom 80x Click",
+      "min": 0,
+      "max": 1,
+      "value": 0.25,
+      "default_value": 0.25,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 44,
+      "name": "Tom 90x Bend",
+      "original_name": "Tom 90x Bend",
+      "min": 0,
+      "max": 1,
+      "value": 0.20000000298023224,
+      "default_value": 0.20000000298023224,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.2,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 45,
+      "name": "Cymbal Model",
+      "original_name": "Cymbal Model",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Cymbal TR"
+        },
+        {
+          "value": 1,
+          "label": "Cymbal RH"
+        }
+      ]
+    },
+    {
+      "index": 46,
+      "name": "FX Model",
+      "original_name": "FX Model",
+      "min": 0,
+      "max": 3,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Cow TR"
+        },
+        {
+          "value": 1,
+          "label": "FM"
+        },
+        {
+          "value": 2,
+          "label": "Metallic"
+        },
+        {
+          "value": 3,
+          "label": "Liquid"
+        }
+      ]
+    },
+    {
+      "index": 47,
+      "name": "Cow TR Reverb",
+      "original_name": "Cow TR Reverb",
+      "min": 0,
+      "max": 1,
+      "value": 0.15000000596046448,
+      "default_value": 0.05000000074505806,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.15,
+          "label": "15 %"
+        }
+      ]
+    },
+    {
+      "index": 48,
+      "name": "FM Mod Amt",
+      "original_name": "FM Mod Amt",
+      "min": 0,
+      "max": 1,
+      "value": 0.20000000298023224,
+      "default_value": 0.20000000298023224,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.2,
+          "label": "20 %"
+        }
+      ]
+    },
+    {
+      "index": 49,
+      "name": "FM Mod Rate",
+      "original_name": "FM Mod Rate",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 50,
+      "name": "Metallic Smooth",
+      "original_name": "Metallic Smooth",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 51,
+      "name": "Metallic Tone",
+      "original_name": "Metallic Tone",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 52,
+      "name": "Liquid Glide",
+      "original_name": "Liquid Glide",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "default_value": 0,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    },
+    {
+      "index": 53,
+      "name": "Vol Mod Src",
+      "original_name": "Vol Mod Src",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Velocity"
+        },
+        {
+          "value": 1,
+          "label": "Slide"
+        }
+      ]
+    },
+    {
+      "index": 54,
+      "name": "Vol Mod Amt",
+      "original_name": "Vol Mod Amt",
+      "min": 0,
+      "max": 1,
+      "value": 0.30000001192092896,
+      "default_value": 0.25,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.25,
+          "label": "25 %"
+        },
+        {
+          "value": 0.5,
+          "label": "50 %"
+        },
+        {
+          "value": 0.75,
+          "label": "75 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        },
+        {
+          "value": 0.3,
+          "label": "30 %"
+        }
+      ]
+    },
+    {
+      "index": 55,
+      "name": "Timbre Mod Src",
+      "original_name": "Timbre Mod Src",
+      "min": 0,
+      "max": 1,
+      "value": 0,
+      "is_quantized": true,
+      "labels": [
+        {
+          "value": 0,
+          "label": "Velocity"
+        },
+        {
+          "value": 1,
+          "label": "Slide"
+        }
+      ]
+    },
+    {
+      "index": 56,
+      "name": "Timbre Mod Amt",
+      "original_name": "Timbre Mod Amt",
+      "min": 0,
+      "max": 1,
+      "value": 0.5,
+      "default_value": 0.5,
+      "is_quantized": false,
+      "labels": [
+        {
+          "value": 0,
+          "label": "-100 %"
+        },
+        {
+          "value": 0.25,
+          "label": "-50 %"
+        },
+        {
+          "value": 0.5,
+          "label": "0.0 %"
+        },
+        {
+          "value": 0.75,
+          "label": "50 %"
+        },
+        {
+          "value": 1,
+          "label": "100 %"
+        }
+      ]
+    }
+  ],
+  "attributes": [
+    {
+      "name": "can_compare_ab",
+      "value": true,
+      "observable": false,
+      "doc": "Returns true if the Device has the capability to AB compare.",
+      "settable": false
+    },
+    {
+      "name": "can_have_chains",
+      "value": false,
+      "observable": false,
+      "doc": "Returns true if the device is a rack.",
+      "settable": false
+    },
+    {
+      "name": "can_have_drum_pads",
+      "value": false,
+      "observable": false,
+      "doc": "Returns true if the device is a drum rack.",
+      "settable": false
+    },
+    {
+      "name": "class_display_name",
+      "value": "Drum Synth",
+      "observable": false,
+      "doc": "Return const access to the name of the device's class name as displayed in Live's browser and device chain",
+      "settable": false
+    },
+    {
+      "name": "class_name",
+      "value": "DrumSynth",
+      "observable": false,
+      "doc": "Return const access to the name of the device's class.",
+      "settable": false
+    },
+    {
+      "name": "is_active",
+      "value": true,
+      "observable": true,
+      "doc": "Return const access to whether this device is active. This will be false bothwhen the device is off and when it's inside a rack device which is off.",
+      "settable": false
+    },
+    {
+      "name": "is_using_compare_preset_b",
+      "value": false,
+      "observable": true,
+      "doc": "Returns whether the Device has loaded the preset in compare slot B. Only relevant if can_compare_ab, otherwise errors.",
+      "settable": true
+    },
+    {
+      "name": "latency_in_ms",
+      "value": 0,
+      "observable": true,
+      "doc": "Returns the latency of the device in ms.",
+      "settable": false
+    },
+    {
+      "name": "latency_in_samples",
+      "value": 0,
+      "observable": true,
+      "doc": "Returns the latency of the device in samples.",
+      "settable": false
+    },
+    {
+      "name": "name",
+      "value": "Kick 90x",
+      "observable": true,
+      "doc": "Return access to the name of the device.",
+      "settable": true
+    },
+    {
+      "name": "type",
+      "value": "Device.DeviceType.instrument",
+      "observable": false,
+      "doc": "Return the type of the device.",
+      "settable": false
+    }
+  ],
+  "propertyAllowlist": []
+}

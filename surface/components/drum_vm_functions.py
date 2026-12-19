@@ -16,6 +16,7 @@ import math
 import re
 from typing import Dict, Optional, Tuple
 
+from .drum_synth_models import DRUM_SYNTH_CLASS_NAME
 from .path_resolver import PAD_NOTE_MAX
 from ._common import LOM_ERRORS
 from .component_util import safe_class_name as _safe_class_name  # noqa: F401  (re-exported)
@@ -213,13 +214,16 @@ class VirtualMacro:
     view used to write (1-based; ``parameters[idx]`` on the rack), and
     the per-class member parameter names."""
 
-    __slots__ = ("name", "kind", "legacy_macro", "bindings", "macro_name", "switch_off_at_floor")
+    __slots__ = (
+        "name", "kind", "legacy_macro", "bindings", "macro_name", "switch_off_at_floor", "pad_only",
+    )
 
     def __init__(
         self, name: str, kind: str, legacy_macro: int,
         bindings: Dict[str, Tuple[str, ...]],
         macro_name: Optional[str] = None,
         switch_off_at_floor: bool = True,
+        pad_only: bool = False,
     ) -> None:
         self.name = name
         self.kind = kind
@@ -236,6 +240,11 @@ class VirtualMacro:
         # (``pitchEnvAmount``: the floor is −48 st, not "none"), whose
         # switch a write always turns on and never off.
         self.switch_off_at_floor = switch_off_at_floor
+        # A function that means something on one pad only (a Drum Synth's
+        # model and its knobs, which differ from pad to pad): no kit value
+        # is held, a kit write is refused, and only ``vm.pad.<note>.<fn>``
+        # reads or moves it.
+        self.pad_only = pad_only
 
 
 # Binding rows. LOM parameter names read from Live; the DrumCell fx1/fx2
@@ -264,6 +273,8 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
         "DrumCell": ("Transpose",),
         "OriginalSimpler": ("Transpose",),
         "MultiSampler": ("Transpose",),
+        # −24..24 on a Drum Synth; the fan-out clamps to each member's range.
+        DRUM_SYNTH_CLASS_NAME: ("Transpose",),
     }),
     "attack": VirtualMacro("attack", KIND_T, 9, {
         "DrumCell": ("Attack",),
@@ -274,6 +285,7 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
         "DrumCell": ("Decay",),
         "OriginalSimpler": ("Ve Decay",),
         "MultiSampler": ("Ve Decay",),
+        DRUM_SYNTH_CLASS_NAME: ("Decay",),
     }),
     "start": VirtualMacro("start", KIND_T, 11, {
         "DrumCell": ("Start",),
@@ -376,6 +388,25 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
         "DrumCell": ("Volume",),
         "OriginalSimpler": ("Volume",),
         "MultiSampler": ("Volume",),
+        DRUM_SYNTH_CLASS_NAME: ("Volume",),
+    }),
+    # Drum Synth's own kit-wide controls (ADR-574, measured on `80s Drum
+    # Synth Kit`, 2026-12-19): every Drum Synth lists these whatever its
+    # sound type, all 0..1. `Tune` is the fine tune (centre = none),
+    # `Color` the model's brightness; the two mod amounts are how much the
+    # pad's chosen source (velocity or slide) moves its level and its
+    # timbre (`Timbre Mod Amt` is bipolar, centre = none).
+    "tune": VirtualMacro("tune", KIND_T, 0, {
+        DRUM_SYNTH_CLASS_NAME: ("Tune",),
+    }),
+    "color": VirtualMacro("color", KIND_T, 0, {
+        DRUM_SYNTH_CLASS_NAME: ("Color",),
+    }),
+    "volMod": VirtualMacro("volMod", KIND_T, 0, {
+        DRUM_SYNTH_CLASS_NAME: ("Vol Mod Amt",),
+    }),
+    "timbreMod": VirtualMacro("timbreMod", KIND_T, 0, {
+        DRUM_SYNTH_CLASS_NAME: ("Timbre Mod Amt",),
     }),
     # The pad's own mixer strip (2026-09-29, user's request: "a small chain
     # mute and volume control" beside the held pads). Every pad with a chain
@@ -385,12 +416,38 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
     # the ``DrumPad.mute`` switch (0 / 1) through :class:`PadMuteParam`.
     "chainVolume": VirtualMacro("chainVolume", KIND_T, 0, {}),
     "chainMute": VirtualMacro("chainMute", KIND_ENUM, 0, {}),
+    # One Drum Synth pad's sound (ADR-574): its type (`Sound Type`, 0..8),
+    # the model of that type, the up-to-three knobs that model owns and
+    # its switch, if it has one. Which parameters these are differs from
+    # pad to pad, so the members are worked out per pad in
+    # ``drum_vm_resolve.resolve_drum_synth`` from ``drum_synth_models`` —
+    # the bindings are empty — and the functions are pad rows only.
+    "synthType": VirtualMacro("synthType", KIND_ENUM, 0, {}, pad_only=True),
+    "synthModel": VirtualMacro("synthModel", KIND_ENUM, 0, {}, pad_only=True),
+    "voice1": VirtualMacro("voice1", KIND_T, 0, {}, pad_only=True),
+    "voice2": VirtualMacro("voice2", KIND_T, 0, {}, pad_only=True),
+    "voice3": VirtualMacro("voice3", KIND_T, 0, {}, pad_only=True),
+    "voiceMode": VirtualMacro("voiceMode", KIND_ENUM, 0, {}, pad_only=True),
 }
+
+#: The pad rows a write to which changes what the pad's ``voice`` rows are.
+SYNTH_SHAPE_FUNCTIONS = frozenset(("synthType", "synthModel"))
 
 #: Functions the ``vm.members`` census leaves out: every pad with a chain
 #: is a member of the pad's own mixer strip, so the counts say nothing, and
 #: the census sits near the datagram cap (a 92-pad kit crossed it).
-CENSUS_SILENT_FUNCTIONS = frozenset(("chainVolume", "chainMute"))
+#: So is every pad-only function: the census counts what a kit control can
+#: move, and those have no kit control.
+CENSUS_SILENT_FUNCTIONS = frozenset(("chainVolume", "chainMute")) | frozenset(
+    name for name, fn in FUNCTIONS.items() if fn.pad_only
+)
+
+#: Functions the census lists only on a kit that has a member for them:
+#: Drum Synth's own (ADR-574). The census is near the datagram cap on a
+#: large kit (a 92-pad Drum Sampler kit lost its pad names to four more
+#: zero rows), and the UI reads a function the census leaves out as one
+#: with no member.
+CENSUS_SPARSE_FUNCTIONS = frozenset(("tune", "color", "volMod", "timbreMod"))
 
 #: Wire property names, in table order.
 PROPERTY_NAMES: Tuple[str, ...] = tuple(

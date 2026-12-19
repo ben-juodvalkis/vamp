@@ -7,6 +7,7 @@
 
 import { cleanParameterName } from '$lib/utils/macroLayoutUtils';
 import {
+	DRUM_SYNTH_PAD_FUNCTIONS,
 	EMPTY_CENSUS,
 	PAD_MIXER_FUNCTIONS,
 	type VmFunction,
@@ -41,6 +42,9 @@ export function vmFunctionState(members: VmMembers | null | undefined, fn: VmFun
 	if (!members) return 'unknown';
 	// Every pad with a chain has a mixer strip; the census does not count them.
 	if ((PAD_MIXER_FUNCTIONS as readonly string[]).includes(fn)) return 'live';
+	// A Drum Synth pad's own sound is a pad row only: whether a pad has it is
+	// that row reading nil or not, which the scope rule answers (`useDrumVm`).
+	if ((DRUM_SYNTH_PAD_FUNCTIONS as readonly string[]).includes(fn)) return 'live';
 	return censusState(members.functions[fn]);
 }
 
@@ -167,8 +171,12 @@ export function hasPluginPads(members: VmMembers | null | undefined): boolean {
  *                  `pitch-only`, wearing the "Instrument Rack" card.
  * - `macro-grid` — one slider per mapped macro of the rack's own (a rack
  *                  with mapped macros, or plugin-hosted pads).
+ * - `drumsynth`  — the Drum Synth row for a kit of Drum Synths (ADR-574):
+ *                  Trnsp, Gain and Tune, a Decay × Color pad and the two
+ *                  mod amounts for the kit, and, with a pad held, that
+ *                  pad's own type, model and model knobs.
  */
-export type KitProfile = 'full' | 'pitch-only' | 'sampler' | 'simpler' | 'rack-macros' | 'macro-grid';
+export type KitProfile = 'full' | 'pitch-only' | 'sampler' | 'simpler' | 'drumsynth' | 'rack-macros' | 'macro-grid';
 
 /**
  * What the view calls each pad class. Live's own device names where they
@@ -181,6 +189,7 @@ export const PAD_CLASS_LABELS: Readonly<Record<string, string>> = {
 	DrumCell: 'Drum Sampler',
 	OriginalSimpler: 'Simpler',
 	MultiSampler: 'Sampler',
+	DrumSynth: 'Drum Synth',
 	InstrumentGroupDevice: 'Instrument Rack',
 	Operator: 'Operator',
 	AuPluginDevice: 'Plugin',
@@ -223,6 +232,7 @@ export function profileForPadClass(className: string | null, kit: KitProfile): K
 	if (className === 'DrumCell') return 'full';
 	if (className === SAMPLER_PAD_CLASS) return 'sampler';
 	if (className === SIMPLER_PAD_CLASS) return 'simpler';
+	if (className === DRUM_SYNTH_PAD_CLASS) return 'drumsynth';
 	return 'pitch-only';
 }
 
@@ -233,8 +243,12 @@ export function kitProfile(members: VmMembers | null | undefined): KitProfile {
 	if (dominant === INSTRUMENT_RACK_PAD_CLASS && (members?.macros.length ?? 0) > 0) return 'rack-macros';
 	if (dominant === SAMPLER_PAD_CLASS) return 'sampler';
 	if (dominant === SIMPLER_PAD_CLASS) return 'simpler';
+	if (dominant === DRUM_SYNTH_PAD_CLASS) return 'drumsynth';
 	return 'pitch-only';
 }
+
+/** The pad class whose kits get the `drumsynth` profile (Live's Drum Synth). */
+export const DRUM_SYNTH_PAD_CLASS = 'DrumSynth';
 
 /** The pad class whose kits get the `sampler` profile (Live's Sampler). */
 export const SAMPLER_PAD_CLASS = 'MultiSampler';
@@ -303,6 +317,9 @@ export function profileFunctions(profile: KitProfile, macroNames: readonly strin
 				'filterRes',
 				'gain'
 			];
+		case 'drumsynth':
+			// No filter: a Drum Synth has none. The pad's own sound last.
+			return ['pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod', ...DRUM_SYNTH_PAD_FUNCTIONS];
 		case 'rack-macros':
 			return [...macroNames.map((n) => `macro.${n}`), 'pitch', 'filterFreq', 'filterRes', 'gain'];
 		case 'pitch-only':

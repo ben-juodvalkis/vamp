@@ -21,6 +21,13 @@ import logging
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
+from .drum_synth_models import (
+    DRUM_SYNTH_CLASS_NAME,
+    SOUND_TYPE_PARAM,
+    VOICE_KNOBS,
+    model_for,
+    model_param_name,
+)
 from .drum_vm_functions import (
     _LOM_ERRORS,
     BOUND_CLASSES,
@@ -307,6 +314,9 @@ class PadWalk:
     pad_list: List[Dict[str, object]] = field(default_factory=list)
     #: Sample pads' instruments, whose ``name`` a swap renames (ADR-439).
     instruments: List[object] = field(default_factory=list)
+    #: Drum Synth pads' type, model and switch parameters (ADR-574): a
+    #: change to one re-shapes or re-reads that pad's ``voice`` rows.
+    shape_params: List[object] = field(default_factory=list)
 
 
 def build_members(device, device_path: str, warn: Callable[[str, str], None]) -> PadWalk:
@@ -329,6 +339,7 @@ def build_members(device, device_path: str, warn: Callable[[str, str], None]) ->
         pads = []
     pad_list: List[Dict[str, object]] = []
     instruments: list[object] = []
+    shape_params: list[object] = []
     for pad in pads:
         devices = pad_devices(pad)
         if devices is None:
@@ -412,13 +423,64 @@ def build_members(device, device_path: str, warn: Callable[[str, str], None]) ->
                     continue
                 members[fn.name].append(make_member(param, note, cls, pname))
                 counted = True
+        if cls == DRUM_SYNTH_CLASS_NAME and note >= 0:
+            if by_name is None:
+                by_name = index_params(inst)
+            shape_params.extend(resolve_drum_synth(by_name, note, members))
         if counted:
             member_pads += 1
     return PadWalk(
         members=members, macro_functions=macro_functions, pitch_macro=pitch_macro,
         missing=missing, member_pads=member_pads, pad_count=pad_count,
         pad_classes=pad_classes, pad_list=pad_list, instruments=instruments,
+        shape_params=shape_params,
     )
+
+
+def resolve_drum_synth(
+    by_name: Dict[str, object], note: int, members: Dict[str, List[_Member]],
+) -> List[object]:
+    """Add one Drum Synth pad's own sound to ``members`` (ADR-574): its
+    ``synthType`` and ``synthModel`` choosers, and the knobs and switch of
+    the model it is playing now as ``voice1`` … ``voice3`` and
+    ``voiceMode``. Which parameters those are is read off the pad's
+    current ``Sound Type`` and model (``drum_synth_models``), so a pad that
+    changes either needs this walk again — the returned parameters (type,
+    model, switch) are the ones to watch for that. A type or model the
+    table does not know leaves the voice rows without a member."""
+    watch: List[object] = []
+    type_param = by_name.get(SOUND_TYPE_PARAM)
+    if type_param is None:
+        return watch
+    cls = DRUM_SYNTH_CLASS_NAME
+    members["synthType"].append(make_member(type_param, note, cls, SOUND_TYPE_PARAM))
+    watch.append(type_param)
+    try:
+        sound_type = type_param.value
+    except _LOM_ERRORS:
+        return watch
+    model_name = model_param_name(sound_type)
+    model_param = by_name.get(model_name) if model_name is not None else None
+    if model_param is None:
+        return watch
+    members["synthModel"].append(make_member(model_param, note, cls, model_name))
+    watch.append(model_param)
+    try:
+        model = model_for(sound_type, model_param.value)
+    except _LOM_ERRORS:
+        return watch
+    if model is None:
+        return watch
+    _label, knobs, switch = model
+    for i, pname in enumerate(knobs[:VOICE_KNOBS]):
+        param = by_name.get(pname)
+        if param is not None:
+            members["voice%d" % (i + 1)].append(make_member(param, note, cls, pname))
+    switch_param = by_name.get(switch) if switch is not None else None
+    if switch_param is not None:
+        members["voiceMode"].append(make_member(switch_param, note, cls, switch))
+        watch.append(switch_param)
+    return watch
 
 
 def resolve_rack_macros(

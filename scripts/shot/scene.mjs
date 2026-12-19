@@ -754,6 +754,76 @@ const AUTUMN_KIT_MEMBERS = vmMembers({
 	}
 });
 
+/**
+ * The rig's `80s Drum Synth Kit`, unwrapped (ADR-574): sixteen Drum Synth
+ * pads, so the Drum Rack view shows the Drum Synth row. The kit has the
+ * three functions every kit has plus Drum Synth's own four and no filter;
+ * the surface lists those four only on a kit that has them. Each pad's own
+ * sound (its type, its model, the model's knobs and switch) is a pad row,
+ * answered here for the kick on 36 (Kick 90x: Attack, Bend) and the hat on
+ * 42 (HiHat TR: Attack, Noise and its Type switch).
+ */
+const DRUM_SYNTH_PAD_NAMES = ['Kick 90x', 'Rim TR', 'Snare TR', 'Clap TR', 'Snare Modal', 'Tom 80x', 'HiHat TR', 'Tom 80x',
+	'HiHat Digi', 'Tom 90x', 'Spark', 'Bongo', 'Cymbal TR', 'Cow TR', 'Cymbal RH', 'FM'];
+const DRUM_SYNTH_KIT_MEMBERS = vmMembers({
+	padCount: 16,
+	padClasses: { DrumSynth: 16 },
+	pads: kitPads(36, 16, 'DrumSynth').map((pad, i) => ({ ...pad, name: DRUM_SYNTH_PAD_NAMES[i] })),
+	hasMacroMappings: false,
+	family: false,
+	functions: {
+		pitch: { members: 16, held: 0 },
+		decay: { members: 16, held: 0 },
+		gain: { members: 16, held: 0 },
+		tune: { members: 16, held: 0 },
+		color: { members: 16, held: 0 },
+		volMod: { members: 16, held: 0 },
+		timbreMod: { members: 16, held: 0 }
+	}
+});
+
+export const DRUM_SYNTH_KIT_DEVICE = Object.freeze({
+	name: '80s Drum Synth Kit',
+	className: 'DrumGroupDevice',
+	properties: Object.freeze({
+		'vm.members': DRUM_SYNTH_KIT_MEMBERS,
+		'vm.selectedPad': 36,
+		'vm.pitch': 0,
+		'vm.gain': 0.75,
+		'vm.tune': 0.5,
+		'vm.decay': 0.35,
+		'vm.color': 0.55,
+		'vm.volMod': 0.3,
+		'vm.timbreMod': 0.62,
+		'vm.pad.36.pitch': 3,
+		'vm.pad.36.gain': 0.8,
+		'vm.pad.36.tune': 0.5,
+		'vm.pad.36.decay': 0.12,
+		'vm.pad.36.color': 0.47,
+		'vm.pad.36.volMod': 0.3,
+		'vm.pad.36.timbreMod': 0.5,
+		'vm.pad.36.synthType': 0,
+		'vm.pad.36.synthModel': 1,
+		'vm.pad.36.voice1': 0.2,
+		'vm.pad.36.voice2': 0.65,
+		'vm.pad.36.voice3': null,
+		'vm.pad.36.voiceMode': null,
+		'vm.pad.42.pitch': -6,
+		'vm.pad.42.gain': 0.7,
+		'vm.pad.42.tune': 0.75,
+		'vm.pad.42.decay': 0.5,
+		'vm.pad.42.color': 0.6,
+		'vm.pad.42.volMod': 0.4,
+		'vm.pad.42.timbreMod': 0.5,
+		'vm.pad.42.synthType': 3,
+		'vm.pad.42.synthModel': 0,
+		'vm.pad.42.voice1': 0.3,
+		'vm.pad.42.voice2': 0.7,
+		'vm.pad.42.voice3': null,
+		'vm.pad.42.voiceMode': 1
+	})
+});
+
 const AUTUMN_KIT_PROPERTIES = Object.freeze({
 	'vm.members': AUTUMN_KIT_MEMBERS,
 	'vm.selectedPad': 36,

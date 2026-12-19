@@ -126,8 +126,15 @@ describe('drumVirtualMacros — wire names', () => {
 			'vm.filterFreq',
 			'vm.filterRes',
 			'vm.gain',
+			// Drum Synth's own kit rows (ADR-574).
+			'vm.tune',
+			'vm.color',
+			'vm.volMod',
+			'vm.timbreMod',
 			'vm.members'
 		]);
+		// One Drum Synth pad's sound is a pad row only: never a kit subscription.
+		expect(VM_PROPERTIES.some((name) => /synth|voice/.test(name))).toBe(false);
 		expect(VM.members).toBe('vm.members');
 		expect(VM_PITCH_MIN).toBe(-48);
 		expect(VM_PITCH_MAX).toBe(48);
@@ -535,6 +542,10 @@ describe('pad rows', () => {
 		expect(vmValueKind('macro.Attack')).toBe('t');
 		expect(vmValueKind('pitch')).toBe('pitch');
 		expect(vmValueKind('fxType')).toBe('enum');
+		// A Drum Synth pad's type, model and switch are choices; its knobs amounts.
+		expect(['synthType', 'synthModel', 'voiceMode'].map(vmValueKind)).toEqual(['enum', 'enum', 'enum']);
+		expect(['voice1', 'tune', 'color'].map(vmValueKind)).toEqual(['t', 't', 't']);
+		expect(clampVmValue('synthType', 8)).toBe(8);
 		expect(clampVmValue('decay', 1.4)).toBe(1);
 		expect(clampVmValue('decay', -0.2)).toBe(0);
 		expect(clampVmValue('pitch', 60.4)).toBe(48);
@@ -813,6 +824,54 @@ describe('vm.padFx — effect presence per pad', () => {
 		expect(stubs[0].devicePath).toBe('tracks/2/devices/0/pads/36/devices/1');
 		expect(stubs[0].className).toBe('Hybrid');
 		expect(stubs[0].params.size).toBe(0);
+	});
+});
+
+describe('the Drum Synth profile (ADR-574)', () => {
+	const SYNTH_KIT = census(
+		{ family: false, padClasses: { DrumSynth: 16 }, padCount: 16 },
+		{
+			...NO_MEMBERS,
+			...Object.fromEntries(
+				['pitch', 'decay', 'gain', 'tune', 'color', 'volMod', 'timbreMod'].map((fn) => [fn, { members: 16, held: 0 }])
+			)
+		}
+	);
+
+	it('a kit of Drum Synths gets the Drum Synth row, and so does a held Drum Synth pad of any kit', () => {
+		expect(kitProfile(parseVmMembers(SYNTH_KIT))).toBe('drumsynth');
+		expect(kitProfile(parseVmMembers(census({ padClasses: { DrumSynth: 9, DrumCell: 7 }, padCount: 16 })))).toBe('drumsynth');
+		expect(profileForPadClass('DrumSynth', 'full')).toBe('drumsynth');
+		expect(profileForPadClass('DrumCell', 'drumsynth')).toBe('full');
+		expect(padClassLabel('DrumSynth')).toBe('Drum Synth');
+	});
+
+	it("a rack whose own macros are mapped still gets the macro grid, as every kit does", () => {
+		expect(kitProfile(parseVmMembers(census({ hasMacroMappings: true, padClasses: { DrumSynth: 16 }, padCount: 16 })))).toBe(
+			'macro-grid'
+		);
+	});
+
+	it('opens the kit rows it draws and the pad\'s own sound, and no filter', () => {
+		expect(profileFunctions('drumsynth')).toEqual([
+			'pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod',
+			'synthType', 'synthModel', 'voice1', 'voice2', 'voice3', 'voiceMode'
+		]);
+	});
+
+	it("the kit's own functions read off the census; a pad's own sound is live whatever the census says", () => {
+		const m = parseVmMembers(SYNTH_KIT);
+		expect(vmFunctionState(m, 'tune')).toBe('live');
+		expect(vmFunctionState(m, 'filterFreq')).toBe('none');
+		// The surface lists the four only on a kit that has them: absent reads as no member.
+		const cells = parseVmMembers(
+			JSON.stringify({ family: true, functions: { pitch: { members: 24, held: 0 } }, hasMacroMappings: false, padClasses: { DrumCell: 24 }, padCount: 24 })
+		);
+		expect(vmFunctionState(cells, 'tune')).toBe('none');
+		for (const fn of ['synthType', 'synthModel', 'voice1', 'voice2', 'voice3', 'voiceMode'] as const) {
+			expect(vmFunctionState(m, fn)).toBe('live');
+			expect(vmFunctionState(cells, fn)).toBe('live');
+		}
 	});
 });
 

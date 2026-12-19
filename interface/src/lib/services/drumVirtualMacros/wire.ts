@@ -87,8 +87,20 @@ export const VM = {
 	filterFreq: 'vm.filterFreq',
 	filterRes: 'vm.filterRes',
 	gain: 'vm.gain',
+	/** Drum Synth's own kit-wide controls (ADR-574): fine tune, the model's brightness, and how far the pad's mod source moves its level and its timbre. */
+	tune: 'vm.tune',
+	color: 'vm.color',
+	volMod: 'vm.volMod',
+	timbreMod: 'vm.timbreMod',
 	chainVolume: 'vm.chainVolume',
 	chainMute: 'vm.chainMute',
+	/** One Drum Synth pad's own sound (ADR-574). Pad rows only: the kit rows read nil and refuse a write. */
+	synthType: 'vm.synthType',
+	synthModel: 'vm.synthModel',
+	voice1: 'vm.voice1',
+	voice2: 'vm.voice2',
+	voice3: 'vm.voice3',
+	voiceMode: 'vm.voiceMode',
 	members: 'vm.members',
 	/** Live's selected pad on the rack, as a MIDI note (2026-09-08). Read, write, and re-emitted when Live's selection moves. */
 	selectedPad: 'vm.selectedPad',
@@ -139,7 +151,12 @@ export type VmFunction =
 	| 'filterFreq'
 	| 'filterRes'
 	| 'gain'
-	| PadMixerFunction;
+	| 'tune'
+	| 'color'
+	| 'volMod'
+	| 'timbreMod'
+	| PadMixerFunction
+	| DrumSynthPadFunction;
 
 /**
  * The pad's own mixer strip (2026-09-29): its first chain's volume (0..1,
@@ -151,6 +168,26 @@ export type VmFunction =
 export type PadMixerFunction = 'chainVolume' | 'chainMute';
 
 export const PAD_MIXER_FUNCTIONS: readonly PadMixerFunction[] = ['chainVolume', 'chainMute'];
+
+/**
+ * One Drum Synth pad's sound (ADR-574): its type (`Sound Type`, 0..8), the
+ * model of that type, the up-to-three knobs that model owns (`t`) and its
+ * switch, if it has one. Which parameters these are differs from pad to
+ * pad, so they exist as pad rows only (`vm.pad.<note>.<fn>`): the surface
+ * refuses a kit write, the census does not count them, and they are never
+ * subscribed as kit rows (so not in `VM_FUNCTIONS`). A row the pad's model
+ * does not have reads nil. `drumSynthModels` names what each one is.
+ */
+export type DrumSynthPadFunction = 'synthType' | 'synthModel' | 'voice1' | 'voice2' | 'voice3' | 'voiceMode';
+
+export const DRUM_SYNTH_PAD_FUNCTIONS: readonly DrumSynthPadFunction[] = [
+	'synthType',
+	'synthModel',
+	'voice1',
+	'voice2',
+	'voice3',
+	'voiceMode'
+];
 
 export const VM_FUNCTIONS: readonly VmFunction[] = [
 	'fx1',
@@ -170,7 +207,11 @@ export const VM_FUNCTIONS: readonly VmFunction[] = [
 	'selector',
 	'filterFreq',
 	'filterRes',
-	'gain'
+	'gain',
+	'tune',
+	'color',
+	'volMod',
+	'timbreMod'
 ] as const;
 
 /**
@@ -183,6 +224,11 @@ export const VM_FUNCTIONS: readonly VmFunction[] = [
 export type SimplerRowControl = 'attack' | 'release' | 'pitch';
 
 export type SimplerRowSlot = 'time' | 'pitch';
+
+/** The Drum Synth row's controls (`DrumSynthControlsRow`, ADR-574): the kit's, then one pad's own. */
+export type DrumSynthRowControl = 'pitch' | 'tune' | 'decay' | 'color' | 'volMod' | 'timbreMod' | DrumSynthPadFunction;
+
+export type DrumSynthRowSlot = 'pitch' | 'tune' | 'shape' | 'volMod' | 'timbreMod';
 
 /**
  * The Sampler row (2026-09-07): Live's Pitch/Osc tab as one row of
@@ -452,6 +498,8 @@ export type VmValueKind = 't' | 'pitch' | 'enum';
 export function vmValueKind(fn: string): VmValueKind {
 	if (fn === 'pitch') return 'pitch';
 	if (fn === 'fxType' || fn === 'chainMute') return 'enum';
+	// A Drum Synth pad's type, model and switch are choices, not amounts.
+	if (fn === 'synthType' || fn === 'synthModel' || fn === 'voiceMode') return 'enum';
 	return 't';
 }
 

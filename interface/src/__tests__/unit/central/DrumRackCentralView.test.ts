@@ -364,6 +364,7 @@ describe('DrumRackCentralView — mode from the census', () => {
 		expect(subscribed.sort()).toEqual(
 			[
 				'vm.attack',
+				'vm.color',
 				'vm.decay',
 				'vm.fx1',
 				'vm.fx2',
@@ -388,7 +389,10 @@ describe('DrumRackCentralView — mode from the census', () => {
 				'vm.selector',
 				'vm.spread',
 				'vm.start',
-				'vm.sustain'
+				'vm.sustain',
+				'vm.timbreMod',
+				'vm.tune',
+				'vm.volMod'
 			].sort()
 		);
 	});
@@ -1701,5 +1705,176 @@ describe('DrumRackCentralView — the pane and the scoped pad\'s own row', () =>
 		padPointer(tile(container, 38), 'pointerup', 1);
 		await tick();
 		expect(propertyWireCalls('/looping/v3/property/unsubscribe')).toContain('vm.padChain.38');
+	});
+});
+
+// --- a kit of Drum Synths (ADR-574) --------------------------------------------
+
+const LIVE_16 = { members: 16, held: 0 };
+const SYNTH_PADS = Array.from({ length: 16 }, (_, i) => ({
+	note: 36 + i,
+	name: ['Kick 90x', 'Rim TR', 'Snare TR', 'Clap TR', 'Snare Modal', 'Tom 80x', 'HiHat TR', 'Tom 80x',
+		'HiHat Digi', 'Tom 90x', 'Spark', 'Bongo', 'Cymbal TR', 'Cow TR', 'Cymbal RH', 'FM'][i],
+	class: 'DrumSynth',
+	color: null
+}));
+// The rig's `80s Drum Synth Kit` unwrapped: sixteen Drum Synths, the three
+// functions every kit has plus Drum Synth's own four, and no filter.
+const DRUM_SYNTH_KIT = JSON.stringify({
+	...JSON.parse(
+		census(
+			{ DrumSynth: 16 },
+			Object.fromEntries(['pitch', 'decay', 'gain', 'tune', 'color', 'volMod', 'timbreMod'].map((fn) => [fn, LIVE_16]))
+		)
+	),
+	pads: SYNTH_PADS
+});
+
+describe('DrumRackCentralView — a kit of Drum Synths (ADR-574)', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		_resetForTests();
+		__resetPlayingClipsStoreForTests();
+		HTMLElement.prototype.setPointerCapture = vi.fn();
+		HTMLElement.prototype.releasePointerCapture = vi.fn();
+		vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+			x: 0, y: 0, top: 0, left: 0, right: 100, bottom: SLIDER_HEIGHT,
+			width: 100, height: SLIDER_HEIGHT, toJSON: () => ({})
+		} as DOMRect);
+	});
+	afterEach(() => {
+		cleanup();
+		vi.restoreAllMocks();
+	});
+
+	/** Every write sent: `[devicePath, property, value]` (the generation that rides behind is dropped). */
+	function sets() {
+		return sendMock.mock.calls
+			.filter(([addr]) => addr === '/looping/v3/property/set')
+			.map(([, args]) => (args as unknown[]).slice(0, 3));
+	}
+
+	async function mounted(properties: Record<string, OSCArg> = {}) {
+		seed({ 'vm.members': DRUM_SYNTH_KIT, 'vm.selectedPad': 36, 'vm.pitch': 0, ...properties });
+		const rendered = render(DrumRackCentralView, { props: { instrument: INSTRUMENT } });
+		await tick();
+		return rendered;
+	}
+
+	/** Hold a pad and land its own rows, as the surface answers the subscription. */
+	async function hold(container: HTMLElement, note: number, rows: Record<string, number | null>) {
+		padPointer(tile(container, note), 'pointerdown', 7);
+		await tick();
+		// A row the pad's model does not have reads nil on the wire.
+		for (const [fn, value] of Object.entries(rows)) applyPropertyValue(DEVICE, `vm.pad.${note}.${fn}`, value as OSCArg);
+		await tick();
+	}
+
+	it('draws the Drum Synth row: Trnsp, Gain over Tune, the Decay × Color pad, the two mod amounts, and no Filter', async () => {
+		const { container } = await mounted({ 'vm.tune': 0.5, 'vm.decay': 0.3, 'vm.color': 0.6 });
+		const root = container.querySelector('[data-vm-mode]');
+		expect(root?.getAttribute('data-vm-mode')).toBe('drumsynth');
+		expect(container.querySelector('[data-vm-lead]')?.getAttribute('data-vm-lead')).toBe('drumsynth');
+		expect(Array.from(container.querySelectorAll('.vm-slot')).map((s) => s.getAttribute('data-vm-function'))).toEqual([
+			'pitch',
+			'gain',
+			'tune',
+			'decay|color',
+			'volMod',
+			'timbreMod'
+		]);
+		expect(slider(container, 'Shape').getAttribute('aria-label')).toBe('Shape: X 30%, Y 60%');
+		// Drum Synth's Transpose is ±24, not the samplers' ±48.
+		expect(slider(container, 'Trnsp').getAttribute('aria-valuemin')).toBe('-24');
+		expect(slider(container, 'Trnsp').getAttribute('aria-valuemax')).toBe('24');
+		for (const title of ['Trnsp', 'Gain', 'Tune', 'Shape', 'Vol', 'Timbre']) expect(stateOf(container, title)).toBe('live');
+	});
+
+	it("with nothing held the Model section says so, and the kit's controls write the kit", async () => {
+		const { container } = await mounted({ 'vm.tune': 0.5 });
+		expect(container.querySelector('[data-vm-synth]')?.getAttribute('data-vm-synth')).toBe('idle');
+		expect(container.querySelector('.ds-models')).toBeNull();
+		sendMock.mockClear();
+		drag(slider(container, 'Tune'), 150, 100);
+		expect(sets().length).toBeGreaterThan(0);
+		expect(sets().every(([, name]) => name === 'vm.tune')).toBe(true);
+	});
+
+	it("opens the held pad's own sound rows, and no kit row for them", async () => {
+		const { container } = await mounted();
+		padPointer(tile(container, 38), 'pointerdown', 7);
+		await tick();
+		const subscribed = propertyWireCalls('/looping/v3/property/subscribe');
+		for (const fn of ['synthType', 'synthModel', 'voice1', 'voice2', 'voice3', 'voiceMode', 'tune', 'color']) {
+			expect(subscribed).toContain(`vm.pad.38.${fn}`);
+		}
+		expect(subscribed.some((name) => /^vm\.(synth|voice)/.test(name))).toBe(false);
+	});
+
+	it("a held pad shows its type, its model and that model's own controls by name", async () => {
+		const { container } = await mounted();
+		await hold(container, 36, { synthType: 0, synthModel: 1, voice1: 0.2, voice2: 0.6, voice3: null, voiceMode: null });
+		expect(container.querySelector('[data-vm-synth]')?.getAttribute('data-vm-synth')).toBe('Kick 90x');
+		expect(container.querySelector('.picker-value')?.textContent).toBe('Kick');
+		const models = Array.from(container.querySelectorAll<HTMLElement>('.ds-models .ds-option'));
+		expect(models.map((b) => [b.getAttribute('aria-label'), b.textContent?.trim(), b.classList.contains('active')])).toEqual([
+			['Kick 80x', '80x', false],
+			['Kick 90x', '90x', true],
+			['Kick 78', '78', false]
+		]);
+		expect(slider(container, 'Attack').getAttribute('aria-valuenow')).toBe('0.2');
+		expect(slider(container, 'Bend').getAttribute('aria-valuenow')).toBe('0.6');
+		expect(container.querySelectorAll('.ds-voice [role="slider"]')).toHaveLength(2);
+		expect(container.querySelector('.ds-mode')).toBeNull();
+	});
+
+	it("a model knob writes that pad's row and never a kit row; a model press and a type pick are that pad's too", async () => {
+		const { container } = await mounted();
+		await hold(container, 36, { synthType: 0, synthModel: 1, voice1: 0.2, voice2: 0.6, voice3: null, voiceMode: null });
+		sendMock.mockClear();
+		drag(slider(container, 'Attack'), 150, 100);
+		expect(sets().length).toBeGreaterThan(0);
+		expect(sets().every(([, name]) => name === 'vm.pad.36.voice1')).toBe(true);
+
+		sendMock.mockClear();
+		tap(container.querySelector('.ds-models [aria-label="Kick 78"]'));
+		expect(sets()).toEqual([[DEVICE, 'vm.pad.36.synthModel', 2]]);
+
+		sendMock.mockClear();
+		tap(container.querySelector('.picker-button'));
+		await tick();
+		const options = Array.from(document.querySelectorAll<HTMLElement>('.picker-option'));
+		expect(options.map((o) => o.textContent?.trim())).toEqual([
+			'Kick', 'Snare', 'Rim Shot', 'HiHat', 'Clap', 'Tom', 'Percussion', 'Cymbal', 'FX'
+		]);
+		tap(options[3]);
+		expect(sets()).toEqual([[DEVICE, 'vm.pad.36.synthType', 3]]);
+	});
+
+	it("a model with a switch draws it with Live's option names, and a press writes the pad", async () => {
+		const { container } = await mounted();
+		await hold(container, 42, { synthType: 3, synthModel: 0, voice1: 0.1, voice2: 0.4, voice3: null, voiceMode: 1 });
+		expect(container.querySelector('[data-vm-synth]')?.getAttribute('data-vm-synth')).toBe('HiHat TR');
+		expect(container.querySelector('.ds-mode-name')?.textContent).toBe('Type');
+		const options = Array.from(container.querySelectorAll<HTMLElement>('.ds-mode-options .ds-option'));
+		expect(options.map((b) => [b.textContent?.trim(), b.classList.contains('active')])).toEqual([
+			['I', false],
+			['II', true]
+		]);
+		sendMock.mockClear();
+		tap(options[0]);
+		expect(sets()).toEqual([[DEVICE, 'vm.pad.42.voiceMode', 0]]);
+	});
+
+	it('a model that owns nothing says so, and lifting the pad returns the section to the kit', async () => {
+		const { container } = await mounted();
+		await hold(container, 48, { synthType: 7, synthModel: 0, voice1: null, voice2: null, voice3: null, voiceMode: null });
+		expect(container.querySelector('[data-vm-synth]')?.getAttribute('data-vm-synth')).toBe('Cymbal TR');
+		expect(container.querySelector('.ds-voice')?.textContent).toContain('Cymbal TR has no controls of its own');
+		expect(container.querySelectorAll('.ds-voice [role="slider"]')).toHaveLength(0);
+		holdPast();
+		padPointer(tile(container, 48), 'pointerup', 7);
+		await tick();
+		expect(container.querySelector('[data-vm-synth]')?.getAttribute('data-vm-synth')).toBe('idle');
 	});
 });

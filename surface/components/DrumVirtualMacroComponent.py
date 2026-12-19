@@ -262,6 +262,7 @@ from .drum_vm_functions import (
     BOUND_CLASSES,
     CENSUS_BYTES_SOFT_CAP,
     CENSUS_SILENT_FUNCTIONS,
+    CENSUS_SPARSE_FUNCTIONS,
     DEV_EPSILON,
     EDIT_ABSORB_DELAY_MS,
     FUNCTIONS,
@@ -290,6 +291,7 @@ from .drum_vm_functions import (
     SHIFT_RELEASE_IDLE_MS,
     SELECTED_PAD_PROPERTY,
     STALE_READ_WINDOW_MS,
+    SYNTH_SHAPE_FUNCTIONS,
     TOGGLE_ON_ABOVE_T,
     V3_PROPERTY_VALUE_ADDRESS,
     VirtualMacro,
@@ -543,6 +545,12 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         fn = self._function(st, function)
         if fn is None:
             return False, None, "unknown virtual macro %r" % function
+        if fn.pad_only:
+            # A Drum Synth's model and its knobs differ from pad to pad
+            # (ADR-574): there is no kit value to hold or fan out.
+            return False, None, "%s is set per pad (%s<note>.%s)" % (
+                PROPERTY_PREFIX + function, PAD_PROPERTY_PREFIX, function,
+            )
         coerced = self._coerce(fn, value)
         if coerced is None:
             return False, None, "bad value for %s: %r" % (function, value)
@@ -979,7 +987,9 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         ``functions`` counts member *parameters* per function and how
         many of them are macro-held (``is_enabled == False``). A kit with
         ``held == members`` for a function is read-only for it; one with
-        ``members == 0`` has nothing to move. ``mappedMacros`` lists
+        ``members == 0`` has nothing to move. Drum Synth's own functions
+        (``CENSUS_SPARSE_FUNCTIONS``) are listed only on a kit with a member
+        for them, and the pad-only ones never. ``mappedMacros`` lists
         the macros ``RackDevice.macros_mapped`` flags, 1-based (a macro's
         parameter index; 0 is Device On) and short, since the census is
         near the datagram cap: the view draws one slider per mapped macro,
@@ -991,6 +1001,8 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
             if fn.name in CENSUS_SILENT_FUNCTIONS:
                 continue
             ms = st.members.get(fn.name) or []
+            if not ms and fn.name in CENSUS_SPARSE_FUNCTIONS:
+                continue
             functions[fn.name] = {
                 "members": len(ms),
                 "held": sum(1 for m in ms if not m.enabled),
@@ -1222,6 +1234,7 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         )
         self._attach_member_listeners(st)
         self._attach_name_listeners(st, walk.instruments)
+        self._attach_shape_listeners(st, walk.shape_params)
 
     # --- member value space (``drum_vm_values``) ---------------------------
     #
@@ -1435,6 +1448,8 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         st.edits[fn.name] = recs
 
     def _seed_value(self, st: _RackState, fn: VirtualMacro):
+        if fn.pad_only:
+            return None
         macro = self._legacy_macro(st, fn)
         if macro is not None:
             t = self._normalized(macro)
@@ -1719,6 +1734,13 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         wrote, switched_on = self._write_members(st, fn, members, value, absolute=True)
         if switched_on and st.missing.get(fn.name):
             wrote += self._grow_sections(st, fn, members, value, note=note, absolute=True)
+        if wrote and fn.name in SYNTH_SHAPE_FUNCTIONS:
+            # The pad now plays another model, so its ``voice`` rows are
+            # other parameters (ADR-574): re-read the kit and push every
+            # watched row. The parameter's own listener asks for the same
+            # when Live dispatches it after the fan-out; once is enough.
+            st.dirty = True
+            self._schedule_reseed(st)
         return wrote
 
     def _selected_pad_note(self, st: _RackState) -> Optional[int]:
@@ -1934,6 +1956,35 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
 
     def _detach_name_listeners(self, st: _RackState) -> None:
         st.name_listeners.clear()
+
+    # --- Drum Synth type / model (ADR-574) -----------------------------------
+
+    def _attach_shape_listeners(self, st: _RackState, params: list[object]) -> None:
+        """Watch each Drum Synth pad's ``Sound Type``, its model chooser and
+        its model's switch. A type or model changed in Live's own device
+        view puts other parameters behind the pad's ``voice`` rows and fires
+        nothing else this component observes, so this is what re-reads the
+        kit and re-emits the watched rows; the switch rides along because a
+        quantized member has no value listener of its own. Mark and
+        schedule only, as every listener here. They share the instrument
+        ``name`` listeners' bag: both are dropped and rebuilt by every
+        resolve. At most three a pad."""
+        if self._disconnected or not params:
+            return
+        change = self._make_change_callback(st, "synth_shape")
+
+        def _on_shape():
+            # Our own write is followed by its own re-seed (``_apply_pad``).
+            if not self._fanning_out:
+                change()
+
+        for param in params:
+            st.name_listeners.add(
+                param, "value", _on_shape, tag=st.device_path,
+                on_error=lambda e: self._warn_once(
+                    st.device_path, "shapelistener", f"add_value_listener raised: {e}",
+                ),
+            )
 
     def _is_held(self, st: _RackState) -> bool:
         return self._states.get(st.device_path) is st

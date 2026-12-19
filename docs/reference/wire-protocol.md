@@ -265,6 +265,26 @@ Key rules:
   whatever its instrument, left out of the `vm.members` census, read and
   written as pad rows (`vm.pad.<note>.chainVolume`); a mute made in Live
   re-emits that pad's watched `chainMute` row;
+  **Drum Synth (`DrumSynth` pads, ADR-574, 2026-12-19):** `vm.pitch`
+  binds its `Transpose` (−24..24, so a kit of them clamps there),
+  `vm.decay` its `Decay` and `vm.gain` its `Volume`; four functions are
+  its own, each `float` 0..1 through the parameter of the same name —
+  `vm.tune` (`Tune`, 0.5 = no detune), `vm.color` (`Color`),
+  `vm.volMod` (`Vol Mod Amt`) and `vm.timbreMod` (`Timbre Mod Amt`,
+  0.5 = none) — listed in the census's `functions` **only on a kit
+  that has a member for them** (absent reads as no member). One pad's
+  own sound is six **pad-only** functions, read and written as
+  `vm.pad.<note>.<fn>` alone: `synthType` (`int` 0..8, `Sound Type`),
+  `synthModel` (`int`, the chosen type's own model chooser, `Kick
+  Model` … `FX Model`), `voice1` … `voice3` (`float` 0..1, the knobs the
+  pad's current model owns, in Live's order) and `voiceMode` (`int`, that
+  model's switch); a row the pad's model does not have reads `nil`. The
+  kit rows `vm.synthType` … `vm.voiceMode` read `nil`, a `set` to one is
+  rejected (`per pad`), and the census does not list them. A type or
+  model chosen here or in Live re-resolves the pad and re-emits its
+  subscribed rows; the table of types, models and their parameters is
+  `surface/components/drum_synth_models.py`
+  (`drumVirtualMacros/drumSynthModels.ts` in the interface);
   a section's switch is the function's first member and turns on above
   1/127 of travel like FX On —
   `vm.start` (`float` 0..1), `vm.fxType` (`int` 0..8) and `vm.pitch`

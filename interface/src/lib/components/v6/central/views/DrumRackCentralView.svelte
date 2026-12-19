@@ -10,6 +10,7 @@
   import { useSwapHost } from '../swapHost.svelte';
   import VmSlot from './drum/VmSlot.svelte';
   import DrumCellControlsRow from './drum/DrumCellControlsRow.svelte';
+  import DrumSynthControlsRow from './drum/DrumSynthControlsRow.svelte';
   import RackMacrosRow from './drum/RackMacrosRow.svelte';
   import PadFxPane from './drum/PadFxPane.svelte';
   import PadNotesStrip from './drum/PadNotesStrip.svelte';
@@ -41,6 +42,7 @@
     profileFunctions,
     profileForPadClass,
     rackMacroLayout,
+    type DrumSynthRowControl,
     type SamplerRowControl,
     type SimplerRowControl,
     type VmState
@@ -70,10 +72,11 @@
    * semitones.
    *
    * Milestone 1b: the surface's `vm.members` census says what this kit is
-   * and can do, and the view answers with one of six profiles (by the
+   * and can do, and the view answers with one of seven profiles (by the
    * dominant pad class) and three control states — plugin-hosted pads
    * (Komplete Kontrol) → the macro grid; DrumCell pads → the full row;
    * Simpler pads → the Simpler row; Sampler pads → the Sampler row;
+   * Drum Synth pads → the Drum Synth row (ADR-574);
    * nested Instrument Rack pads carrying named macros → one control per
    * macro name; any other native class → Trnsp plus a label naming the
    * pad class. Within the controls a function the kit has no member for
@@ -224,7 +227,7 @@
 
   // ---- The face (ADR-510) -------------------------------------------------
   //
-  // A DrumCell, Sampler or Simpler kit draws its row as a face: one grid of
+  // A DrumCell, Sampler, Simpler or Drum Synth kit draws its row as a face: one grid of
   // equal columns right of the pads, eight columns on every kit, whose
   // first two are the Kit section: Trnsp, the full-height box, then the
   // view's Gain at the head of the knobs' column (user, 2026-11-06) — so
@@ -236,10 +239,13 @@
   // pill's name is the door to the browser (ADR-442) — see
   // `.vm-pads-with-pill`.
   const swapHost = useSwapHost();
-  let lead = $derived<'full' | 'sampler' | 'simpler' | null>(
+  let lead = $derived<'full' | 'sampler' | 'simpler' | 'drumsynth' | null>(
     paneOpen
       ? null
-      : scopedProfile === 'full' || scopedProfile === 'sampler' || scopedProfile === 'simpler'
+      : scopedProfile === 'full' ||
+          scopedProfile === 'sampler' ||
+          scopedProfile === 'simpler' ||
+          scopedProfile === 'drumsynth'
         ? scopedProfile
         : null
   );
@@ -318,6 +324,27 @@
   let simplerBadges = $derived({
     time: vm.badge('attack', 'release'),
     pitch: vm.badge('pitch')
+  });
+
+  // A Drum Synth kit's row: the kit's controls, then the scoped pad's own
+  // sound (its type, model and that model's controls), which only a pad
+  // row carries, so they read undefined with nothing held.
+  const DRUM_SYNTH_ROW = [
+    'pitch', 'tune', 'decay', 'color', 'volMod', 'timbreMod',
+    'synthType', 'synthModel', 'voice1', 'voice2', 'voice3', 'voiceMode'
+  ] as const satisfies readonly DrumSynthRowControl[];
+  let drumSynthValues = $derived(
+    Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.value(fn)])) as Partial<Record<DrumSynthRowControl, number>>
+  );
+  let drumSynthStates = $derived(
+    Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.state(fn)])) as Record<DrumSynthRowControl, VmState>
+  );
+  let drumSynthBadges = $derived({
+    pitch: vm.badge('pitch'),
+    tune: vm.badge('tune'),
+    shape: vm.badge('decay', 'color'),
+    volMod: vm.badge('volMod'),
+    timbreMod: vm.badge('timbreMod')
   });
 
   // The Kit column's knobs (Gain, and a row's own under it): large, drawn
@@ -467,7 +494,7 @@
       <!-- An effect's view for the scoped pad, in place of every control. -->
       <PadFxPane deviceType={paneType} scope={() => fxScope} onBack={closePane} />
     {:else if lead !== null}
-    <!-- A DrumCell, Sampler or Simpler kit: its face (ADR-510), one grid
+    <!-- A DrumCell, Sampler, Simpler or Drum Synth kit: its face (ADR-510), one grid
          of equal columns right of the pads, eight on every kit. Each row
          draws the same Kit section first, Trnsp and then the view's Gain
          (user, 2026-09-27: "gain to be the same on both"; a knob beside a
@@ -487,6 +514,21 @@
           onWrite={(control, value) => vm.write(control, value)}
           gain={gainSlot}
           filter={filterSlot}
+        />
+      {:else if scopedProfile === 'drumsynth'}
+        <!-- Drum Synth kits (ADR-574): Trnsp, Gain over Tune, the Decay ×
+             Color pad and the two mod amounts for the kit, and the held
+             pad's own type, model and model controls. No Filter: a Drum
+             Synth has none. -->
+        <DrumSynthControlsRow
+          values={drumSynthValues}
+          states={drumSynthStates}
+          badges={drumSynthBadges}
+          color={controlInk}
+          knobSize={kitKnobSize}
+          scoped={scopeNote !== null}
+          onWrite={(control, value) => vm.write(control, value)}
+          gain={gainSlot}
         />
       {:else if scopedProfile === 'simpler'}
         <!-- Simpler kits: the Simpler row, every control a function fanned
