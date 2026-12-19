@@ -40,16 +40,17 @@ export const DRUM_SYNTH_TYPES: readonly DrumSynthType[] = [
 	type('FX', 'FX Model', [['Cow TR', 'Cow'], ['FM', 'FM'], ['Metallic', 'Metallic'], ['Liquid', 'Liquid']])
 ];
 
-/** One sound: its type's name, Live's name for the model, and the model's name without its type. */
+/** One sound: its type's name and place, Live's name for the model, and the model's name without its type. */
 export interface DrumSynthSound {
 	type: string;
+	typeIndex: number;
 	name: string;
 	short: string;
 }
 
 /** Every sound, in the order a `sound` row counts them. */
-export const DRUM_SYNTH_SOUNDS: readonly DrumSynthSound[] = DRUM_SYNTH_TYPES.flatMap((t) =>
-	t.models.map((m) => ({ type: t.name, ...m }))
+export const DRUM_SYNTH_SOUNDS: readonly DrumSynthSound[] = DRUM_SYNTH_TYPES.flatMap((t, typeIndex) =>
+	t.models.map((m) => ({ type: t.name, typeIndex, ...m }))
 );
 
 /** Drum Synth's `Transpose` runs ±24, half the samplers' ±48. */
@@ -59,4 +60,20 @@ export const DRUM_SYNTH_PITCH_RANGE = 24;
 export function drumSynthSound(index: number | null | undefined): DrumSynthSound | null {
 	if (typeof index !== 'number' || !Number.isFinite(index)) return null;
 	return DRUM_SYNTH_SOUNDS[Math.round(index)] ?? null;
+}
+
+/** The next type round from `sound`'s, FX back to Kick. */
+export function nextDrumSynthType(sound: DrumSynthSound): number {
+	return (sound.typeIndex + 1) % DRUM_SYNTH_TYPES.length;
+}
+
+/** The first sound of a type, by place in `DRUM_SYNTH_SOUNDS`. */
+export function firstDrumSynthSound(typeIndex: number): number {
+	return DRUM_SYNTH_SOUNDS.findIndex((s) => s.typeIndex === typeIndex);
+}
+
+/** The next model round of the sound's own type, by place in `DRUM_SYNTH_SOUNDS`. */
+export function nextDrumSynthModel(index: number): number {
+	const { typeIndex } = DRUM_SYNTH_SOUNDS[index];
+	return DRUM_SYNTH_SOUNDS[index + 1]?.typeIndex === typeIndex ? index + 1 : firstDrumSynthSound(typeIndex);
 }

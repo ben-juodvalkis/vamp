@@ -172,8 +172,8 @@ export function hasPluginPads(members: VmMembers | null | undefined): boolean {
  *                  with mapped macros, or plugin-hosted pads).
  * - `drumsynth`  — the Drum Synth row for a kit of Drum Synths (ADR-574):
  *                  Trnsp, Gain and Tune, a Decay × Color pad and the two
- *                  mod amounts, which every sound has, and one button for
- *                  the pad's sound (ADR-575).
+ *                  mod amounts, which every sound has, and two buttons
+ *                  that step the pad's sound (ADR-575).
  */
 export type KitProfile = 'full' | 'pitch-only' | 'sampler' | 'simpler' | 'drumsynth' | 'rack-macros' | 'macro-grid';
 

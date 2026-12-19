@@ -1781,7 +1781,8 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 			'tune',
 			'decay|color',
 			'volMod',
-			'timbreMod'
+			'timbreMod',
+			'sound'
 		]);
 		expect(slider(container, 'Shape').getAttribute('aria-label')).toBe('Shape: X 30%, Y 60%');
 		// Drum Synth's Transpose is ±24, not the samplers' ±48.
@@ -1790,18 +1791,18 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		for (const title of ['Trnsp', 'Gain', 'Tune', 'Shape', 'Vol', 'Timbre']) expect(stateOf(container, title)).toBe('live');
 	});
 
-	const soundButton = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-vm-function="sound"] .picker-button')!;
-	const face = (container: HTMLElement) => ({
-		type: soundButton(container).querySelector('.picker-caption')?.textContent ?? null,
-		model: soundButton(container).querySelector('.picker-value')?.textContent
-	});
+	/** The two Sound buttons, Type over Model. */
+	const steps = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('[data-vm-function="sound"] .ds-step'));
+	const face = (container: HTMLElement) => {
+		const [type, model] = steps(container).map((b) => b.querySelector('.ds-step-value')?.textContent);
+		return { type, model };
+	};
 	const titles = (container: HTMLElement) =>
 		Array.from(container.querySelectorAll('.vm-drumsynth-row [role="slider"]')).map((el) => el.getAttribute('aria-label')?.split(':')[0]);
 
-	async function openSounds(container: HTMLElement) {
-		tap(soundButton(container));
+	async function step(container: HTMLElement, part: 'type' | 'model') {
+		tap(steps(container)[part === 'type' ? 0 : 1]);
 		await tick();
-		return Array.from(document.querySelectorAll<HTMLElement>('.picker-option'));
 	}
 
 	it("with nothing held, Sound is the pad selected in Live, and the other controls write the kit", async () => {
@@ -1817,26 +1818,41 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		expect(face(container)).toEqual({ type: 'HiHat', model: 'TR' });
 	});
 
-	it('opens every sound in a column per type, over the view, and a tap picks for the selected pad', async () => {
-		const { container } = await mounted({ 'vm.pad.36.sound': 1 });
-		const options = await openSounds(container);
-		expect(options).toHaveLength(25);
-		expect(Array.from(document.querySelectorAll('.picker-group')).map((g) => [g.getAttribute('aria-label'), g.querySelectorAll('.picker-option').length])).toEqual([
-			['Kick', 3], ['Snare', 3], ['Rim Shot', 2], ['HiHat', 3], ['Clap', 3], ['Tom', 2], ['Percussion', 3], ['Cymbal', 2], ['FX', 4]
-		]);
-		expect(options.filter((o) => o.classList.contains('active')).map((o) => o.textContent?.trim())).toEqual(['90x']);
-		// A slot is a positioned box: opened inside one, the grid would be as small as the button.
-		expect(soundButton(container).closest('.vm-slot')).toBeNull();
-
+	it('a tap on Type steps to the next type, for the selected pad, all the way round', async () => {
+		const { container } = await mounted({ 'vm.pad.36.sound': 0 });
+		expect(steps(container).map((b) => b.querySelector('.ds-step-name')?.textContent)).toEqual(['Type', 'Model']);
 		sendMock.mockClear();
-		tap(options[17]); // Percussion's second: Bongo
-		expect(sets()).toEqual([[DEVICE, 'vm.pad.36.sound', 17]]);
-		await tick();
-		expect(document.querySelector('.picker-sheet')).toBeNull();
-		expect(face(container)).toEqual({ type: 'Percussion', model: 'Bongo' });
+		await step(container, 'type');
+		expect(sets()).toEqual([[DEVICE, 'vm.pad.36.sound', 3]]); // Snare TR
+		const seen = [face(container).type];
+		for (let i = 0; i < 8; i++) {
+			await step(container, 'type');
+			seen.push(face(container).type);
+		}
+		expect(seen).toEqual(['Snare', 'Rim Shot', 'HiHat', 'Clap', 'Tom', 'Percussion', 'Cymbal', 'FX', 'Kick']);
 	});
 
-	it("a held pad's Sound is its own, and every held pad takes the choice", async () => {
+	it("a tap on Model steps through that type's own, and round", async () => {
+		const { container } = await mounted({ 'vm.pad.36.sound': 1 });
+		sendMock.mockClear();
+		await step(container, 'model');
+		expect(face(container)).toEqual({ type: 'Kick', model: '78' });
+		await step(container, 'model');
+		expect(face(container)).toEqual({ type: 'Kick', model: '80x' });
+		expect(sets()).toEqual([[DEVICE, 'vm.pad.36.sound', 2], [DEVICE, 'vm.pad.36.sound', 0]]);
+	});
+
+	it("going round the types comes back to the pad's own model, and one pad's is not another's", async () => {
+		const { container } = await mounted({ 'vm.pad.36.sound': 1, 'vm.pad.38.sound': 24 });
+		for (let i = 0; i < 9; i++) await step(container, 'type');
+		expect(face(container)).toEqual({ type: 'Kick', model: '90x' });
+		applyPropertyValue(DEVICE, 'vm.selectedPad', 38);
+		await tick();
+		await step(container, 'type'); // FX → Kick
+		expect(face(container)).toEqual({ type: 'Kick', model: '80x' });
+	});
+
+	it("a held pad's Sound is its own, and every held pad takes the step", async () => {
 		const { container } = await mounted({ 'vm.pad.36.sound': 1 });
 		await hold(container, 42, { sound: 8 });
 		expect(face(container)).toEqual({ type: 'HiHat', model: 'TR' });
@@ -1844,10 +1860,9 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		await tick();
 		applyPropertyValue(DEVICE, 'vm.pad.38.sound', 3);
 		await tick();
-		const options = await openSounds(container);
 		sendMock.mockClear();
-		tap(options[24]);
-		expect(sets().sort()).toEqual([[DEVICE, 'vm.pad.38.sound', 24], [DEVICE, 'vm.pad.42.sound', 24]]);
+		await step(container, 'model');
+		expect(sets().sort()).toEqual([[DEVICE, 'vm.pad.38.sound', 4], [DEVICE, 'vm.pad.42.sound', 4]]);
 	});
 
 	it('draws the same controls whatever the sound', async () => {
@@ -1871,9 +1886,12 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		expect(subscribed).not.toContain('vm.sound');
 	});
 
-	it('a selected pad with no Drum Synth leaves the button dim and inert', async () => {
+	it('a selected pad with no Drum Synth leaves the buttons dim and inert', async () => {
 		const { container } = await mounted({ 'vm.selectedPad': 60, 'vm.pad.60.sound': null as unknown as OSCArg });
 		expect(container.querySelector('[data-vm-function="sound"]')?.getAttribute('data-vm-state')).toBe('none');
-		expect(await openSounds(container)).toHaveLength(0);
+		sendMock.mockClear();
+		await step(container, 'type');
+		await step(container, 'model');
+		expect(sets()).toEqual([]);
 	});
 });

@@ -16,7 +16,10 @@ import {
 	DRUM_SYNTH_PITCH_RANGE,
 	DRUM_SYNTH_SOUNDS,
 	DRUM_SYNTH_TYPES,
-	drumSynthSound
+	drumSynthSound,
+	firstDrumSynthSound,
+	nextDrumSynthModel,
+	nextDrumSynthType
 } from '$lib/services/drumVirtualMacros';
 
 interface DumpParam {
@@ -60,12 +63,39 @@ describe('drumSynthModels — the list is the device', () => {
 
 describe('drumSynthModels — reading a pad', () => {
 	it('names a sound by its type and its model', () => {
-		expect(drumSynthSound(1)).toEqual({ type: 'Kick', name: 'Kick 90x', short: '90x' });
-		expect(drumSynthSound(8)).toEqual({ type: 'HiHat', name: 'HiHat TR', short: 'TR' });
-		expect(drumSynthSound(24)).toEqual({ type: 'FX', name: 'Liquid', short: 'Liquid' });
+		expect(drumSynthSound(1)).toEqual({ type: 'Kick', typeIndex: 0, name: 'Kick 90x', short: '90x' });
+		expect(drumSynthSound(8)).toEqual({ type: 'HiHat', typeIndex: 3, name: 'HiHat TR', short: 'TR' });
+		expect(drumSynthSound(24)).toEqual({ type: 'FX', typeIndex: 8, name: 'Liquid', short: 'Liquid' });
 	});
 
 	it('answers null for a row not read yet, a pad that is not a Drum Synth, and an index past the list', () => {
 		for (const bad of [undefined, null, 25, -1, Number.NaN]) expect(drumSynthSound(bad)).toBeNull();
+	});
+});
+
+describe('drumSynthModels — stepping', () => {
+	it('goes round the nine types in order, FX back to Kick', () => {
+		let index = 1; // Kick 90x
+		const seen: string[] = [];
+		for (let i = 0; i < 9; i++) {
+			index = firstDrumSynthSound(nextDrumSynthType(DRUM_SYNTH_SOUNDS[index]));
+			seen.push(DRUM_SYNTH_SOUNDS[index].name);
+		}
+		expect(seen).toEqual([
+			'Snare TR', 'Rim TR', 'HiHat TR', 'Clap TR', 'Tom 80x', 'Simple Drum', 'Cymbal TR', 'Cow TR', 'Kick 80x'
+		]);
+	});
+
+	it("goes round a type's own models and never leaves the type", () => {
+		for (const type of DRUM_SYNTH_TYPES) {
+			let index = DRUM_SYNTH_SOUNDS.findIndex((s) => s.type === type.name);
+			const seen: string[] = [];
+			for (let i = 0; i < type.models.length; i++) {
+				seen.push(DRUM_SYNTH_SOUNDS[index].name);
+				index = nextDrumSynthModel(index);
+			}
+			expect(seen, type.name).toEqual(type.models.map((m) => m.name));
+			expect(DRUM_SYNTH_SOUNDS[index].name, type.name).toBe(type.models[0].name);
+		}
 	});
 });

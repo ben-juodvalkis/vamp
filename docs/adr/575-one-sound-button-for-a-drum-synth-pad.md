@@ -3,7 +3,8 @@
 ## Status
 **Accepted** (2026-12-19), for testing on the rig. Supersedes ADR-574's
 pad-sound decision (the six pad-only functions and the Model section); the
-rest of ADR-574 stands.
+rest of ADR-574 stands. The button and its list became two buttons the same
+day (addendum below).
 
 ## Context
 ADR-574 gave the Drum Synth row a Model section: a held pad's type, its
@@ -42,6 +43,21 @@ Tune, Decay, Color, Volume and the two mod amounts). The other 34 knobs and
   checks it against the surface's, since a list out of order would load a
   different drum than the button names.
 - The surface half runs after a Live restart. Until then the button is dim.
+
+## Addendum: two buttons, no list (2026-12-19)
+Ben, on seeing the list: "Rather than that popup for sound types let's just
+have two buttons. One to cycle kick snare clap etc and another to cycle
+sub-types."
+
+- **Type over Model**, round like the Clip view's one-shots, each showing what
+  it is on. A tap steps to the next: Type through the nine types, Model through that
+  type's own. Both go round, and both act on the same pad the one button did.
+- **Going round the types comes back to the pad's own model.** The view
+  remembers each pad's last sound of each type while it is open; a type the
+  pad has not been on there starts at its first model.
+- The wire is unchanged: a step is a write of `vm.pad.<note>.sound`.
+- With several pads held, all of them take the sound the last one pressed
+  steps to.
 
 ## Tags
 `drum-rack`, `drum-synth`, `virtual-macros`, `central-view`, `surface`

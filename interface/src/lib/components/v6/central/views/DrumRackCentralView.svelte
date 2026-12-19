@@ -31,12 +31,17 @@
   import DeviceEmptyState from '../DeviceEmptyState.svelte';
   import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
   import {
+    DRUM_SYNTH_SOUNDS,
     VM,
     VM_PITCH_MIN,
     VM_PITCH_MAX,
     combineVmStates,
+    drumSynthSound,
+    firstDrumSynthSound,
     kitClassSummary,
     mappedMacroIndices,
+    nextDrumSynthModel,
+    nextDrumSynthType,
     PAD_MIXER_FUNCTIONS,
     padRackGrid,
     padTileLabels,
@@ -343,14 +348,24 @@
     ...Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.state(fn)])),
     sound: soundRaw === null ? 'none' : 'live'
   } as Record<DrumSynthRowControl, VmState>);
-  function writeDrumSynth(control: DrumSynthRowControl, value: number) {
-    if (control === 'sound' && scopeNote === null) {
-      if (devicePath && soundNote !== null) {
-        selectedTrackStore.setPropertyValue(devicePath, vmPadProperty(soundNote, 'sound'), value);
-      }
-      return;
+  function writeSound(value: number) {
+    if (scopeNote !== null) vm.write('sound', value);
+    else if (devicePath && soundNote !== null) {
+      selectedTrackStore.setPropertyValue(devicePath, vmPadProperty(soundNote, 'sound'), value);
     }
-    vm.write(control, value);
+  }
+  // The sound each pad was last on, per type: going round the types comes
+  // back to a pad's own 90x, not to the first kick in the list.
+  const lastOfType = new Map<string, number>();
+  function stepSound(part: 'type' | 'model') {
+    const from = drumSynthSound(soundRaw);
+    if (from === null) return;
+    const index = DRUM_SYNTH_SOUNDS.indexOf(from);
+    if (part === 'model') return writeSound(nextDrumSynthModel(index));
+    const key = (type: number) => `${devicePath}|${soundNote}|${type}`;
+    lastOfType.set(key(from.typeIndex), index);
+    const type = nextDrumSynthType(from);
+    writeSound(lastOfType.get(key(type)) ?? firstDrumSynthSound(type));
   }
   let drumSynthBadges = $derived({
     pitch: vm.badge('pitch'),
@@ -531,8 +546,8 @@
       {:else if scopedProfile === 'drumsynth'}
         <!-- Drum Synth kits (ADR-574): Trnsp, Gain over Tune, the Decay ×
              Color pad and the two mod amounts, the same on every sound, and
-             one button for the pad's sound (ADR-575). No Filter: a Drum
-             Synth has none. -->
+             two buttons that step the pad's sound (ADR-575). No Filter: a
+             Drum Synth has none. -->
         <DrumSynthControlsRow
           values={drumSynthValues}
           states={drumSynthStates}
@@ -540,7 +555,8 @@
           color={controlInk}
           knobSize={kitKnobSize}
           {soundPad}
-          onWrite={writeDrumSynth}
+          onStepSound={stepSound}
+          onWrite={(control, value) => vm.write(control, value)}
           gain={gainSlot}
         />
       {:else if scopedProfile === 'simpler'}

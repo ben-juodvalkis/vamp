@@ -1081,15 +1081,19 @@ export const TOURS = {
 			// A kit of Drum Synths (ADR-574), put on the Autumn track for the shot.
 			{
 				name: 'drumrack-drumsynth-kit',
-				description: 'Drum Rack, Drum Synth kit: the seven controls every sound has, the Sound button on the pad selected in Live (36)',
+				description: 'Drum Rack, Drum Synth kit: the seven controls every sound has, Type and Model on the pad selected in Live (36)',
 				scenePatch: drumSynthKit,
 				steps: [openInstrument(10)]
 			},
 			{
-				name: 'drumrack-drumsynth-sounds',
-				description: 'Drum Synth kit with the Sound picker open: the 25 sounds, a column a type',
+				name: 'drumrack-drumsynth-step',
+				description: 'Drum Synth kit after six taps on Type and one on Model: Percussion, the longest name, on Bongo',
 				scenePatch: drumSynthKit,
-				steps: [openInstrument(10), { click: '[data-vm-function="sound"] .picker-button' }]
+				steps: [
+					openInstrument(10),
+					...Array.from({ length: 6 }, () => ({ click: '[data-vm-function="sound"] .ds-step-cell:first-child .ds-step' })),
+					{ click: '[data-vm-function="sound"] .ds-step-cell:last-child .ds-step' }
+				]
 			},
 			{
 				name: 'drumrack-drumsynth-pad',

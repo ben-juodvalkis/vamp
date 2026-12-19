@@ -16,9 +16,10 @@
    * has no filter, so the view's Filter pad is not drawn. The knobs a sound
    * has to itself (a kick's Click, a hat's Noise) are Live's.
    *
-   * Sound is one button, and ONE pad's: the held pad's, else the pad
-   * selected in Live, which its header names. A tap opens every sound, a
-   * column a type.
+   * Sound is two buttons, and ONE pad's: the held pad's, else the pad
+   * selected in Live, which the header names. A tap on Type steps to the
+   * next type (Kick, Snare, Rim Shot …), a tap on Model to the type's next
+   * model; both go round. Which sound that is, the parent decides.
    */
   import DeviceXY from '../../../device-panel/DeviceXY.svelte';
   import DeviceSlider from '../../../device-panel/DeviceSlider.svelte';
@@ -27,12 +28,9 @@
   import FaceGrid from '../../FaceGrid.svelte';
   import FaceSection from '../../FaceSection.svelte';
   import FaceSeam from '../../FaceSeam.svelte';
-  import ChoicePicker from '../../ChoicePicker.svelte';
   import PanelEyebrow from '../panel/PanelEyebrow.svelte';
   import {
     DRUM_SYNTH_PITCH_RANGE,
-    DRUM_SYNTH_SOUNDS,
-    DRUM_SYNTH_TYPES,
     combineVmStates,
     drumSynthSound,
     vmStateAcceptsWrites,
@@ -41,9 +39,7 @@
     type VmState
   } from '$lib/services/drumVirtualMacros';
   import type { DeviceColorScheme } from '$lib/config/devicePresets';
-
-  const SOUND_NAMES = DRUM_SYNTH_SOUNDS.map((sound) => sound.short);
-  const SOUND_GROUPS = DRUM_SYNTH_TYPES.map((type) => ({ label: type.name, count: type.models.length }));
+  import { press } from '$lib/actions';
 
   interface Props {
     /** `t` for the knobs and the pad, semitones for pitch, the index for the sound. A missing entry shows the control at rest. */
@@ -58,11 +54,13 @@
     gain?: Snippet<[knob?: boolean]>;
     /** Tune's size, the view's Gain's: the Kit column's knobs are one size. */
     knobSize?: 'm' | 'l';
-    /** The label of the pad the Sound button is for, where its tile has one. */
+    /** The label of the pad the Sound buttons are for, where its tile has one. */
     soundPad?: string;
+    /** A tap on Type or Model: that part of the pad's sound steps to the next. */
+    onStepSound?: (part: 'type' | 'model') => void;
   }
 
-  let { values, states = {}, badges = {}, color, onWrite, gain, knobSize = 'l', soundPad = '' }: Props = $props();
+  let { values, states = {}, badges = {}, color, onWrite, gain, knobSize = 'l', soundPad = '', onStepSound }: Props = $props();
 
   function t(control: DrumSynthRowControl, atRest: number): number {
     const v = values[control];
@@ -84,6 +82,9 @@
 
   let sound = $derived(drumSynthSound(values.sound));
   let soundState = $derived(stateOf('sound'));
+  function stepSound(part: 'type' | 'model') {
+    if (sound && vmStateAcceptsWrites(soundState)) onStepSound?.(part);
+  }
 </script>
 
 <FaceGrid sections={[2, 3, 1, 2]} class="vm-drumsynth-row">
@@ -187,20 +188,32 @@
   <FaceSeam ink={color.primary} />
   <FaceSection span={2}>
     {#snippet head()}<PanelEyebrow title={soundPad ? `Sound · ${soundPad}` : 'Sound'} color={color.primary} />{/snippet}
-    <!-- Not a VmSlot: the picker opens over its nearest positioned ancestor,
-         which has to be the view. -->
-    <div class="ds-sound face-span-all" data-vm-function="sound" data-vm-state={soundState}>
-      <ChoicePicker
-        options={SOUND_NAMES}
-        groups={SOUND_GROUPS}
-        selected={sound ? values.sound : undefined}
-        onSelect={(index) => write('sound', index)}
-        label={soundPad ? `Sound for ${soundPad}` : 'Sound'}
-        caption={sound?.type}
-        tint={color.primary}
-        ghost={soundState === 'none'}
-      />
-    </div>
+    <VmSlot state={soundState} class="ds-col face-span-all" fn="sound">
+      <div class="ds-step-cell">
+        <button
+          type="button"
+          class="btn-action ds-step"
+          data-layout-box
+          aria-label="Type: {sound?.type ?? 'none'}"
+          use:press={{ onPress: () => stepSound('type') }}
+        >
+          <span class="ds-step-name">Type</span>
+          <span class="ds-step-value">{sound?.type ?? '—'}</span>
+        </button>
+      </div>
+      <div class="ds-step-cell">
+        <button
+          type="button"
+          class="btn-action ds-step"
+          data-layout-box
+          aria-label="Model: {sound?.name ?? 'none'}"
+          use:press={{ onPress: () => stepSound('model') }}
+        >
+          <span class="ds-step-name">Model</span>
+          <span class="ds-step-value">{sound?.short ?? '—'}</span>
+        </button>
+      </div>
+    </VmSlot>
   </FaceSection>
 </FaceGrid>
 
@@ -216,23 +229,77 @@
     min-height: 0;
   }
   /* A column of controls sharing its height evenly. */
-  .ds-col {
+  .ds-col,
+  :global(.vm-slot.ds-col) {
     display: flex;
     flex-direction: column;
     gap: var(--central-gap);
     min-width: 0;
     min-height: 0;
   }
-  .ds-col > :global(*) {
+  .ds-col > :global(*),
+  :global(.vm-slot.ds-col > *) {
     flex: 1 1 0;
     min-height: 0;
     min-width: 0;
   }
 
-  /* The Sound button fills its section: the type small over the model. */
-  .ds-sound {
-    --picker-h: 100%;
-    --picker-value-size: 1.5rem;
-    --picker-caption-size: 1rem;
+  /* Type over Model, round: the Clip view's one-shots. The button fills
+     its cell, so the whole cell answers, and DRAWS the largest circle the
+     cell holds. */
+  .ds-step-cell {
+    container-type: size;
+  }
+  .ds-step {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  .ds-step::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+    transform: translate(-50%, -50%);
+    border-radius: 9999px;
+    background: var(--surface-well);
+    z-index: -1;
+  }
+  .ds-step:hover::before {
+    background: var(--secondary);
+  }
+  .ds-step:active {
+    transform: scale(0.96);
+  }
+  .ds-step-name {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--label);
+  }
+  /* Sized to the circle, so "Percussion", the longest, stays inside it. */
+  .ds-step-value {
+    white-space: nowrap;
+    font-size: clamp(0.8125rem, 15cqmin, 1.5rem);
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--value);
+  }
+  /* Too short a cell for a word in a circle (a held pad on a small iPad):
+     a pill, the Clip view's own answer. */
+  @container (height < 84px) {
+    .ds-step::before {
+      width: 100cqw;
+      height: 100cqh;
+    }
   }
 </style>
