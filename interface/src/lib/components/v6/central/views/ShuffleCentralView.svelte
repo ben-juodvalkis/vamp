@@ -299,37 +299,62 @@
 		flex-direction: column;
 		gap: 6px;
 	}
+	/* The octave row's look (SequencerPatternGrid): a framed well, hairlines
+	   between the steps, an ON step a solid block, the playing step in a
+	   thick bright frame. A ratcheted step's block is split into its hits. */
 	.ratchets {
-		flex: 0 0 14%;
+		flex: 0 0 18%;
 		min-height: 32px;
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-		gap: 2px;
+		background: var(--surface-well);
+		border: 2px solid var(--line);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
 		touch-action: none;
 		user-select: none;
 		cursor: ns-resize;
 	}
+	:global([data-grammar='flat']) .ratchets {
+		border-color: var(--line-strong);
+	}
 	.ratchet {
+		position: relative;
+		min-width: 0;
 		display: flex;
-		gap: 2px;
-		padding: 3px;
-		border-radius: 3px;
-		background: color-mix(in srgb, var(--foreground) 6%, transparent);
+		gap: 3px;
 		pointer-events: none;
 	}
-	.ratchet.now {
-		background: color-mix(in srgb, var(--foreground) 22%, transparent);
+	.ratchet + .ratchet {
+		border-left: 1px solid var(--border);
 	}
 	.hit {
 		flex: 1 1 0;
-		border-radius: 2px;
-		background: color-mix(in srgb, var(--foreground) 14%, transparent);
+	}
+	/* The well shows wide at a ratcheted step's edges and narrow between
+	   its hits, so a split block still reads as one step beside its
+	   neighbours. */
+	.ratchet.on {
+		gap: 2px;
+		padding: 0 5px;
 	}
 	.ratchet.on .hit {
 		background: var(--ink);
 	}
 	.ratchet.on.rest .hit {
 		background: color-mix(in srgb, var(--ink) 35%, transparent);
+	}
+	.ratchet.now {
+		background: color-mix(in srgb, var(--foreground) 30%, var(--surface-well));
+	}
+	.ratchet.now.on .hit {
+		background: color-mix(in srgb, var(--ink), white 45%);
+	}
+	.ratchet.now::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		box-shadow: inset 0 0 0 4px var(--foreground);
 	}
 	.octaves {
 		flex: 0 0 18%;

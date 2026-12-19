@@ -23,8 +23,8 @@ finer repeats and down for fewer or off.
 - **The ratchet belongs to the step**, like its octave. A step that is off
   makes no repeats; an octave holds through them. Reset sets every step to 1;
   Dice leaves them.
-- **The row sits above the grid**, one cell a step, drawn as that many
-  blocks. A finger moves its column's count one per 22 px up or down.
+- **The row sits above the grid** in the octave row's look, one cell a step: off a bare well, a ratchet a solid block split into its
+  hits. A finger moves its column's count one per 22 px up or down.
 
 ## Consequences
 - Measured only to a 1/32 at 100 BPM (ADR-567). The triplet lines and short
