@@ -52,6 +52,8 @@ import {
   PERMUTE_ROLES,
   PITCH_STEP_ROLES,
   SLICE_OCTAVE_ROLES,
+  SLICE_RATCHET_ROLES,
+  MAX_RATCHET,
   SLICE_STEP_ROLES,
   findPermute,
   positionalPermuteLayout,
@@ -393,12 +395,17 @@ let sliceMissing = $derived(lacks('slice1'));
 /** Whether each step plays an octave up (ADR-570). */
 let sliceOctaves = $derived(SLICE_OCTAVE_ROLES.map((r) => readSlice(r) >= 0.5));
 let sliceOctaveMissing = $derived(lacks('sliceOctave1'));
+/** How many times each step plays its slice, 1 to 4 (ADR-573). */
+let sliceRatchets = $derived(SLICE_RATCHET_ROLES.map((r) => Math.max(1, Math.min(MAX_RATCHET, Math.round(readSlice(r)) || 1))));
+let sliceRatchetMissing = $derived(lacks('sliceRatchet1'));
+/** The most a step may ask for at this rate: Live has no line finer than a 1/32, so a 1/16 step repeats twice at most. */
+let sliceRatchetMax = $derived(Math.round(sliceRate) >= 7 ? 2 : MAX_RATCHET);
 let sliceTemperatureMissing = $derived(lacks('sliceTemperature'));
 function lacks(role: PermuteRole): boolean {
   // A device known by presence alone (its records still on the way) lacks nothing yet.
   return !!sliceDevice && sliceDevice.params.size > 0 && !!sliceLayout?.positional.includes(role);
 }
-let sliceEnabled = $derived(sliceTemperature > 0 || sliceOctaves.slice(0, sliceLength).some(Boolean) || sliceSteps.slice(0, sliceLength).some((s, i) => s !== i));
+let sliceEnabled = $derived(sliceTemperature > 0 || sliceOctaves.slice(0, sliceLength).some(Boolean) || sliceRatchets.slice(0, sliceLength).some((n) => n > 1) || sliceSteps.slice(0, sliceLength).some((s, i) => s !== i));
 
 let isPlaying = $derived(session.isPlaying);
 let color = $derived(DEVICE_PRESETS.sequencer?.color ?? DEVICE_PRESETS.utility.color);
@@ -475,8 +482,14 @@ function handleSliceTemperatureChange(value: number) {
 function handleSliceOctaveToggle(stepIndex: number) {
   writeSlice(SLICE_OCTAVE_ROLES[stepIndex], sliceOctaves[stepIndex] ? 0 : 1);
 }
-/** The clip as it is: every step back to its own slice and octave, and Temperature at 0. */
+/** How many times a step plays its slice: 1 is once, no ratchet. */
+function handleSliceRatchetSet(stepIndex: number, count: number) {
+  const n = Math.max(1, Math.min(sliceRatchetMax, Math.round(count)));
+  if (n !== sliceRatchets[stepIndex]) writeSlice(SLICE_RATCHET_ROLES[stepIndex], n);
+}
+/** The clip as it is: every step back to its own slice, once, at its octave, and Temperature at 0. */
 function resetSlices() {
+  SLICE_RATCHET_ROLES.forEach((role, i) => { if (sliceRatchets[i] > 1) writeSlice(role, 1); });
   SLICE_OCTAVE_ROLES.forEach((role, i) => { if (sliceOctaves[i]) writeSlice(role, 0); });
   if (sliceTemperature !== 0) writeSlice('sliceTemperature', 0);
   SLICE_STEP_ROLES.forEach((role, i) => writeSlice(role, i + 1));
@@ -564,6 +577,9 @@ export const sequencerStore = {
   get sliceTemperature() { return sliceTemperature; },
   get sliceOctaves() { return sliceOctaves; },
   get sliceOctaveMissing() { return sliceOctaveMissing; },
+  get sliceRatchets() { return sliceRatchets; },
+  get sliceRatchetMissing() { return sliceRatchetMissing; },
+  get sliceRatchetMax() { return sliceRatchetMax; },
   get sliceMissing() { return sliceMissing; },
   get sliceTemperatureMissing() { return sliceTemperatureMissing; },
   get sliceEnabled() { return sliceEnabled; },
@@ -604,6 +620,7 @@ export const sequencerStore = {
   handleSliceRateChange,
   handleSliceTemperatureChange,
   handleSliceOctaveToggle,
+  handleSliceRatchetSet,
   resetSlices,
   diceSlices,
 

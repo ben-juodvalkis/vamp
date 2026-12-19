@@ -15,6 +15,10 @@
 	 * The row under the grid puts a step an octave up (ADR-570), in the Permute
 	 * view's own pitch row.
 	 *
+	 * The row above it ratchets a step (ADR-573): the step plays its slice two,
+	 * three or four times, drawn as that many blocks. A finger dragged up a
+	 * cell makes the repeats finer, dragged down fewer, down to one: off.
+	 *
 	 * Temperature (ADR-568) plays variations of the drawn order without
 	 * changing it: the grid keeps showing what was drawn, and the bright cell
 	 * in the playing column is the slice that sounds.
@@ -101,6 +105,29 @@
 		fingers.delete(e.pointerId);
 		onLit.delete(e.pointerId);
 	}
+
+	// The ratchet row: each finger holds the column it came down on and moves
+	// its count one for every RATCHET_PX it travels up or down.
+	const RATCHET_PX = 22;
+	let ratchetRow = $state<HTMLDivElement>();
+	const ratchetFingers = new Map<number, { col: number; y: number; from: number }>();
+	function onRatchetDown(e: PointerEvent) {
+		const box = ratchetRow?.getBoundingClientRect();
+		if (!box || box.width <= 0) return;
+		e.preventDefault();
+		ratchetRow?.setPointerCapture?.(e.pointerId);
+		const col = Math.max(0, Math.min(length - 1, Math.floor(((e.clientX - box.left) / box.width) * length)));
+		ratchetFingers.set(e.pointerId, { col, y: e.clientY, from: sequencerStore.sliceRatchets[col] });
+	}
+	function onRatchetMove(e: PointerEvent) {
+		const f = ratchetFingers.get(e.pointerId);
+		if (!f) return;
+		const by = Math.trunc((f.y - e.clientY) / RATCHET_PX);
+		sequencerStore.handleSliceRatchetSet(f.col, f.from + by);
+	}
+	function onRatchetUp(e: PointerEvent) {
+		ratchetFingers.delete(e.pointerId);
+	}
 </script>
 
 <div class="shuffle p-(--central-inset)" style:--ink={scheme.primary} data-debug="shuffle-view">
@@ -152,6 +179,25 @@
 		<p class="note">This track's Permute is an older one that cannot shuffle. Delete it and draw here again to load the new one.</p>
 	{:else}
 		<div class="board">
+			<div
+				class="ratchets"
+				class:inert={sequencerStore.sliceRatchetMissing}
+				bind:this={ratchetRow}
+				role="application"
+				aria-label="Ratchets: {sequencerStore.sliceRatchets.slice(0, length).join(' ')}"
+				style:--n={length}
+				onpointerdown={onRatchetDown}
+				onpointermove={onRatchetMove}
+				onpointerup={onRatchetUp}
+				onpointercancel={onRatchetUp}
+			>
+				{#each { length } as _, col (col)}
+					{@const n = sequencerStore.sliceRatchets[col]}
+					<div class="ratchet" class:on={n > 1} class:now={current === col} class:rest={steps[col] < 0} data-step={col} data-count={n}>
+						{#each { length: n } as _, i (i)}<span class="hit"></span>{/each}
+					</div>
+				{/each}
+			</div>
 			<div
 				class="grid"
 				class:off={!sequencerStore.sliceEnabled}
@@ -252,6 +298,38 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+	.ratchets {
+		flex: 0 0 14%;
+		min-height: 32px;
+		display: grid;
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+		gap: 2px;
+		touch-action: none;
+		user-select: none;
+		cursor: ns-resize;
+	}
+	.ratchet {
+		display: flex;
+		gap: 2px;
+		padding: 3px;
+		border-radius: 3px;
+		background: color-mix(in srgb, var(--foreground) 6%, transparent);
+		pointer-events: none;
+	}
+	.ratchet.now {
+		background: color-mix(in srgb, var(--foreground) 22%, transparent);
+	}
+	.hit {
+		flex: 1 1 0;
+		border-radius: 2px;
+		background: color-mix(in srgb, var(--foreground) 14%, transparent);
+	}
+	.ratchet.on .hit {
+		background: var(--ink);
+	}
+	.ratchet.on.rest .hit {
+		background: color-mix(in srgb, var(--ink) 35%, transparent);
 	}
 	.octaves {
 		flex: 0 0 18%;

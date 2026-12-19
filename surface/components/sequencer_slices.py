@@ -42,6 +42,15 @@ is left to play on unheard until the next step that is on.
 by the pitch lane's own means (``sequencer_pitch``), on top of what that lane
 asks for. It belongs to the step, not
 to the slice the step plays.
+
+**Ratchets** (ADR-573): a step whose ``Slice Ratchet`` is 2, 3 or 4 plays its
+slice that many times inside the step, each repeat a jump back to the slice's
+start on its own line. A repeat can only land on a line Live's launch
+quantization has (1/32 the finest, 1/16 and 1/8 triplets among them), so a
+count with no such line plays the most repeats that have one
+(:func:`ratchet_grid`): a 1/16 step repeats twice at most. The lane's lead is
+set by the finest grid in use, so no jump is asked for while the one before it
+still waits (a clip holds one).
 """
 
 from __future__ import annotations
@@ -61,6 +70,9 @@ V3_PERMUTE_STEP_ADDRESS = "/looping/v3/permute/step"
 SLICE_STEPS = 16
 SLICE_STEP_ROLES = tuple("slice%d" % i for i in range(1, SLICE_STEPS + 1))
 SLICE_OCTAVE_ROLES = tuple("sliceOctave%d" % i for i in range(1, SLICE_STEPS + 1))
+SLICE_RATCHET_ROLES = tuple("sliceRatchet%d" % i for i in range(1, SLICE_STEPS + 1))
+#: The most times a step may play its slice.
+MAX_RATCHET = 4
 
 #: How long before a step's line the jump is asked for, and the share of a
 #: short step it may take (a jump asked for before the previous line has
@@ -93,6 +105,9 @@ _GRIDS: Tuple[Tuple[float, int], ...] = ((0.25, 11), (0.5, 9), (1.0, 7))
 #: Launch quantization number → beats; 1-4 are bars (8, 4, 2, 1).
 _LAUNCH_BARS = {1: 8, 2: 4, 3: 2, 4: 1}
 _LAUNCH_BEATS = {5: 2.0, 6: 4 / 3.0, 7: 1.0, 8: 2 / 3.0, 9: 0.5, 10: 1 / 3.0, 11: 0.25, 12: 1 / 6.0, 13: 0.125}
+#: The grids a ratchet's repeats may land on: within a beat, every line Live
+#: has, and the half-note triplet for a bar's step in three. Whole beats use 1/4.
+_REPEAT_GRIDS = {q: b for q, b in _LAUNCH_BEATS.items() if b <= 4 / 3.0 + 1e-9}
 
 
 def quantization_for(step_beats: float) -> int:
@@ -101,6 +116,27 @@ def quantization_for(step_beats: float) -> int:
         if step_beats >= beats - 1e-6:
             best = number
     return best
+
+
+def _repeat_grid(beats: float) -> Optional[int]:
+    """The ``Song.Quantization`` whose lines are ``beats`` apart, or None."""
+    for q, b in _REPEAT_GRIDS.items():
+        if abs(b - beats) < 1e-6:
+            return q
+    if beats >= 1.0 - 1e-6 and abs(beats - round(beats)) < 1e-6:
+        return 7
+    return None
+
+
+def ratchet_grid(step_beats: float, count: int) -> Tuple[int, float, int]:
+    """How a step of ``step_beats`` plays a ratchet of ``count``: the repeats
+    it really makes, the beats between them, and the grid they land on. Fewer
+    than asked when Live has no line for the count; 1 is no ratchet."""
+    for n in range(max(1, min(MAX_RATCHET, count)), 1, -1):
+        q = _repeat_grid(step_beats / n)
+        if q is not None:
+            return n, step_beats / n, q
+    return 1, step_beats, quantization_for(step_beats)
 
 
 def apart(a: float, b: float, loop: float) -> float:
@@ -168,10 +204,14 @@ class SliceState:
     """One Permute's shuffle lane at runtime."""
 
     __slots__ = ("k", "clip_id", "origin", "loop", "moved", "relaunch", "pattern",
-                 "cycle", "draws", "seen", "jump", "now", "wall", "pass_home", "resting", "octave")
+                 "cycle", "draws", "seen", "jump", "now", "wall", "pass_home", "resting", "octave",
+                 "rep", "playing", "shuffled")
 
     def __init__(self) -> None:
         self.k: Optional[int] = None      # the step decided last, counted from song start
+        self.rep = 0                      # ... and which of its repeats (0 is the step's own line)
+        self.playing = REST               # the slice that step plays, as this pass has it
+        self.shuffled = False             # the pass moves the clip at all
         self.pattern: Tuple[int, int, int] = (0, 0, 0)  # step, ticks per step, length (the probe)
         self.cycle: Optional[Tuple[int, int]] = None    # the pass ``draws`` belongs to, and its length
         self.draws: List[Tuple[float, float, float]] = []
@@ -194,6 +234,9 @@ class SliceState:
 
     def reset(self) -> None:
         self.k = None
+        self.rep = 0
+        self.playing = REST
+        self.shuffled = False
         self.cycle = None
         self.now = None
         self.resting = False
@@ -213,6 +256,14 @@ class SliceMixin:
             return (n - 1) % length if n > 0 else REST
         except (TypeError, ValueError):
             return step
+
+    @staticmethod
+    def _ratchet_at(inst, step: int) -> int:
+        """How many times ``step`` asks to play its slice (1 is once)."""
+        try:
+            return max(1, min(MAX_RATCHET, int(round(float(inst.values.get(SLICE_RATCHET_ROLES[step]))))))
+        except (TypeError, ValueError):
+            return 1
 
     @staticmethod
     def _slice_temperature(inst) -> float:
@@ -249,24 +300,39 @@ class SliceMixin:
         length = min(SLICE_STEPS, sm.clamp_length(inst.values.get("sliceLength")))
         step_beats = tps / float(sm.TICKS_PER_QUARTER_NOTE)
         self._tick_sound(inst, song_time, tempo, tps, length)
-        lead = min(LEAD_MS * per_ms, step_beats * MAX_LEAD_SHARE)
-        k = int(math.floor((song_time + lead) / step_beats))
-        if k == s.k:
-            return
-        s.k = k
+        repeats = [ratchet_grid(step_beats, self._ratchet_at(inst, i)) for i in range(length)]
+        # Every jump is asked for within the finest grid in use, so the one
+        # before it has always landed (ratchets, ADR-573).
+        lead = min(LEAD_MS * per_ms, min(r[1] for r in repeats) * MAX_LEAD_SHARE)
+        ahead = song_time + lead
+        k = int(math.floor(ahead / step_beats))
         step = k % length
-        s.pattern = (step, tps, length)
-        pattern = self._slices_now(inst, k, length, step_beats)
-        self._safe_emit(V3_PERMUTE_STEP_ADDRESS, (inst.device_path, KIND_SLICE, step, pattern[step]))
-        shuffled = any(v not in (i, REST) for i, v in enumerate(pattern))
-        if cs is None or pattern[step] == REST or not (s.moved or shuffled):
+        count, apart_beats, grid = repeats[step]
+        rep = min(count - 1, int(math.floor((ahead - k * step_beats) / apart_beats + 1e-9)))
+        if k == s.k and rep == s.rep:
             return
-        line = k * step_beats
+        s.rep = rep
+        if k != s.k:
+            s.k = k
+            s.pattern = (step, tps, length)
+            pattern = self._slices_now(inst, k, length, step_beats)
+            s.playing = pattern[step]
+            s.shuffled = any(v not in (i, REST) for i, v in enumerate(pattern)) or any(
+                r[0] > 1 and v != REST for r, v in zip(repeats, pattern))
+            self._safe_emit(V3_PERMUTE_STEP_ADDRESS, (inst.device_path, KIND_SLICE, step, pattern[step]))
+        if cs is None or s.playing == REST or not (s.moved or s.shuffled):
+            return
+        line = k * step_beats + rep * apart_beats
         if line - song_time < MIN_NOTICE_MS * per_ms:
             self._counters["slice_skips"] += 1
             return
+        if rep:
+            self._counters["slice_repeats"] += 1
+        else:
+            grid = quantization_for(step_beats)
+        shift = (s.playing - step) * step_beats - rep * apart_beats
         try:
-            self._play_slice(inst, s, cs, song_time, line, (pattern[step] - step) * step_beats, shuffled, step_beats, numer)
+            self._play_slice(inst, s, cs, song_time, line, shift, s.shuffled, grid, numer)
         except LOM_ERRORS as e:
             self._warn_once(inst.device_path, "slices", "slice jump raised: %s: %s" % (type(e).__name__, e))
 
@@ -299,7 +365,7 @@ class SliceMixin:
             s.octave = octave
             self._sync_pitch(inst)
 
-    def _play_slice(self, inst, s, cs, song_time, line, shift, shuffled, step_beats, numer) -> None:
+    def _play_slice(self, inst, s, cs, song_time, line, shift, shuffled, grid, numer) -> None:
         clip = cs.clip
         unwarped = cs.is_audio and not bool(clip.warping)
         if not bool(clip.looping) or bool(clip.is_recording) or unwarped:
@@ -343,11 +409,10 @@ class SliceMixin:
         if apart(wanted, due, loop) > SAME_PLACE_BEATS:
             if s.relaunch and self._on_launch_line(clip, line, numer):
                 return  # the clip starts again on this line
-            grid = quantization_for(step_beats)
             self._jump_clip(clip, start + wanted, grid)
             self._counters["slice_jumps"] += 1
             s.moved = True
-            s.jump = (line, wanted, dict((q, b) for b, q in _GRIDS)[grid])
+            s.jump = (line, wanted, _LAUNCH_BEATS[grid])
         elif not shuffled and apart(wanted, (line - s.origin) % loop, loop) <= SAME_PLACE_BEATS:
             s.moved = False  # home, and staying there
 

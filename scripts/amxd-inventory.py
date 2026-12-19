@@ -7,8 +7,8 @@ An .amxd is a binary header followed by the patcher JSON; this reads the JSON
 and prints (1) an object census by maxclass, (2) every live.* parameter with
 its long name, short name and parameter order, and (3) every object with text
 (the logic: udpsend, metro, v8, prepend, route, message boxes, ...). Used to
-verify the thin Permute (permute ADR-020) after each Max save: the 73 pattern
-parameters must keep their long names and orders 1-73 (22 until ADR-443 appended
+verify the thin Permute (permute ADR-020) after each Max save: the 89 pattern
+parameters must keep their long names and orders 1-89 (22 until ADR-443 appended
 steps 9-16 of each lane, 38 until ADR-567 appended the shuffle lane), plugin~/plugout~ must
 survive, and nothing under (3) but comments should remain. Read-only.
 """

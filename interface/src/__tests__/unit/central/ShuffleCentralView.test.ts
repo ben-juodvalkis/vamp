@@ -16,6 +16,10 @@ const store = vi.hoisted(() => ({
 	sliceOctaves: [false, true, ...Array(14).fill(false)],
 	sliceOctaveMissing: false,
 	handleSliceOctaveToggle: vi.fn(),
+	sliceRatchets: [1, 1, 3, ...Array(13).fill(1)],
+	sliceRatchetMissing: false,
+	sliceRatchetMax: 4,
+	handleSliceRatchetSet: vi.fn(),
 	sliceTemperatureMissing: false,
 	sliceEnabled: true,
 	sliceDevice: undefined as unknown,
@@ -125,5 +129,45 @@ describe('ShuffleCentralView', () => {
 		expect(container.querySelector('.grid')).toBeNull();
 		expect(container.textContent).toContain('older one');
 		store.sliceMissing = false;
+	});
+
+	describe('the ratchet row', () => {
+		function row(container: HTMLElement) {
+			const el = container.querySelector<HTMLElement>('.ratchets')!;
+			el.getBoundingClientRect = () =>
+				({ left: 0, top: 0, right: 800, bottom: 40, width: 800, height: 40, x: 0, y: 0, toJSON: () => '' }) as DOMRect;
+			return el;
+		}
+
+		it('sits above the grid and draws each step\'s repeats', () => {
+			const { container } = mount();
+			const el = row(container);
+			expect(el.compareDocumentPosition(container.querySelector('.grid')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+			const cells = [...el.querySelectorAll<HTMLElement>('.ratchet')];
+			expect(cells).toHaveLength(8);
+			expect(cells.map((c) => c.querySelectorAll('.hit').length)).toEqual([1, 1, 3, 1, 1, 1, 1, 1]);
+			expect(cells[2].classList.contains('on')).toBe(true);
+		});
+
+		it('a drag up adds repeats to the step under the finger, a drag down takes them away', async () => {
+			const { container } = mount();
+			const el = row(container);
+			await fireEvent.pointerDown(el, { pointerId: 2, clientX: 250, clientY: 20 });
+			await fireEvent.pointerMove(el, { pointerId: 2, clientX: 250, clientY: -30 });
+			expect(store.handleSliceRatchetSet).toHaveBeenLastCalledWith(2, 5);
+			await fireEvent.pointerMove(el, { pointerId: 2, clientX: 400, clientY: 80 });
+			expect(store.handleSliceRatchetSet).toHaveBeenLastCalledWith(2, 1);
+			await fireEvent.pointerUp(el, { pointerId: 2 });
+			await fireEvent.pointerMove(el, { pointerId: 2, clientX: 250, clientY: -100 });
+			expect(store.handleSliceRatchetSet).toHaveBeenCalledTimes(2);
+		});
+
+		it('never touches the slice grid', async () => {
+			const { container } = mount();
+			const el = row(container);
+			await fireEvent.pointerDown(el, { pointerId: 3, clientX: 50, clientY: 20 });
+			await fireEvent.pointerMove(el, { pointerId: 3, clientX: 50, clientY: -40 });
+			expect(store.handleSliceSet).not.toHaveBeenCalled();
+		});
 	});
 });

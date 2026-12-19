@@ -86,13 +86,13 @@ class FakeDevice:
 
 
 def thin_permute(values: Optional[Dict[str, float]] = None) -> FakeDevice:
-    """The thin device as Live reports it: Device On + the 73 controls."""
+    """The thin device as Live reports it: Device On + the 89 controls."""
     values = values or {}
     params = [FakeParam("Device On", 1.0)]
     for role, name in ROLE_NAMES.items():
         default = {"muteLength": 8, "muteRate": 3, "pitchLength": 8, "pitchRate": 3,
                    "chance": 1.0, "temperature": 0.0,
-                   "sliceLength": 8, "sliceRate": 6, "sliceTemperature": 0.0, **{"slice%d" % i: i for i in range(1, 17)}}.get(role, 1.0 if role.startswith("mute") else 0.0)
+                   "sliceLength": 8, "sliceRate": 6, "sliceTemperature": 0.0, **{"slice%d" % i: i for i in range(1, 17)}}.get(role, 1.0 if role.startswith(("mute", "sliceRatchet")) else 0.0)
         params.append(FakeParam(name, values.get(name, default)))
     return FakeDevice(PERMUTE_DEVICE_NAME, PERMUTE_CLASS_NAME, params)
 
@@ -1070,7 +1070,7 @@ def test_pre_sixteen_step_device_plays_its_eight_steps():
     assert clip.notes[1].mute is True
     play_to(song, comp, clock, 8.0)                    # length 8: back to step 0
     assert clip.notes[1].mute is False
-    assert len(comp.stats()["instances"][0]["missing"]) == 51
+    assert len(comp.stats()["instances"][0]["missing"]) == 67
 
 
 def test_mute_restores_on_stop_disable_disconnect_and_removal():

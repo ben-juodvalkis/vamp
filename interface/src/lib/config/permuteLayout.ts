@@ -2,7 +2,7 @@
  * Permute's pattern parameters, resolved by NAME.
  *
  * The thin Permute (permute ADR-020; `Vamp Devices/Permute/`) is
- * nothing but the 73 `live.*` pattern controls after Live's built-in
+ * nothing but the 89 `live.*` pattern controls after Live's built-in
  * `Device On`. Their long names are the contract between the device and
  * both of its consumers — this UI and the surface's sequencer engine —
  * so the layout below is resolved by matching `ParamRecord.name` against
@@ -30,6 +30,7 @@
  *   56     Slice Rate    0..7 enum    6   (1/8)
  *   57     Slice Temperature 0..1     0   (ADR-568)
  *   58-73  Slice Octave 1..16    0/1      0   (ADR-570)
+ *   74-89  Slice Ratchet 1..16   1..4     1   (ADR-573: times a step plays its slice)
  *
  * Both readers (`sequencerStore`, `useTinySequencer`) and the reset used
  * by the duplicate-track flow go through `resolvePermuteLayout`, so a
@@ -77,7 +78,9 @@ export type PermuteRole =
 	| 'slice9' | 'slice10' | 'slice11' | 'slice12' | 'slice13' | 'slice14' | 'slice15' | 'slice16'
 	| 'sliceLength' | 'sliceRate' | 'sliceTemperature'
 	| 'sliceOctave1' | 'sliceOctave2' | 'sliceOctave3' | 'sliceOctave4' | 'sliceOctave5' | 'sliceOctave6' | 'sliceOctave7' | 'sliceOctave8'
-	| 'sliceOctave9' | 'sliceOctave10' | 'sliceOctave11' | 'sliceOctave12' | 'sliceOctave13' | 'sliceOctave14' | 'sliceOctave15' | 'sliceOctave16';
+	| 'sliceOctave9' | 'sliceOctave10' | 'sliceOctave11' | 'sliceOctave12' | 'sliceOctave13' | 'sliceOctave14' | 'sliceOctave15' | 'sliceOctave16'
+	| 'sliceRatchet1' | 'sliceRatchet2' | 'sliceRatchet3' | 'sliceRatchet4' | 'sliceRatchet5' | 'sliceRatchet6' | 'sliceRatchet7' | 'sliceRatchet8'
+	| 'sliceRatchet9' | 'sliceRatchet10' | 'sliceRatchet11' | 'sliceRatchet12' | 'sliceRatchet13' | 'sliceRatchet14' | 'sliceRatchet15' | 'sliceRatchet16';
 
 export const MUTE_STEP_ROLES = [
 	'mute1', 'mute2', 'mute3', 'mute4', 'mute5', 'mute6', 'mute7', 'mute8',
@@ -101,6 +104,15 @@ export const SLICE_OCTAVE_ROLES = [
 	'sliceOctave9', 'sliceOctave10', 'sliceOctave11', 'sliceOctave12', 'sliceOctave13', 'sliceOctave14', 'sliceOctave15', 'sliceOctave16'
 ] as const satisfies readonly PermuteRole[];
 
+/** The shuffle lane's ratchets (ADR-573): how many times each step plays its slice, 1 to 4. */
+export const SLICE_RATCHET_ROLES = [
+	'sliceRatchet1', 'sliceRatchet2', 'sliceRatchet3', 'sliceRatchet4', 'sliceRatchet5', 'sliceRatchet6', 'sliceRatchet7', 'sliceRatchet8',
+	'sliceRatchet9', 'sliceRatchet10', 'sliceRatchet11', 'sliceRatchet12', 'sliceRatchet13', 'sliceRatchet14', 'sliceRatchet15', 'sliceRatchet16'
+] as const satisfies readonly PermuteRole[];
+
+/** The most times a step may play its slice. */
+export const MAX_RATCHET = 4;
+
 /** The device's long parameter names, per role. The contract. */
 export const PERMUTE_PARAM_NAMES: Readonly<Record<PermuteRole, string>> = {
 	mute1: 'Mute 1', mute2: 'Mute 2', mute3: 'Mute 3', mute4: 'Mute 4',
@@ -121,7 +133,8 @@ export const PERMUTE_PARAM_NAMES: Readonly<Record<PermuteRole, string>> = {
 	sliceLength: 'Slice Length',
 	sliceRate: 'Slice Rate',
 	sliceTemperature: 'Slice Temperature',
-	sliceOctave1: 'Slice Octave 1', sliceOctave2: 'Slice Octave 2', sliceOctave3: 'Slice Octave 3', sliceOctave4: 'Slice Octave 4', sliceOctave5: 'Slice Octave 5', sliceOctave6: 'Slice Octave 6', sliceOctave7: 'Slice Octave 7', sliceOctave8: 'Slice Octave 8', sliceOctave9: 'Slice Octave 9', sliceOctave10: 'Slice Octave 10', sliceOctave11: 'Slice Octave 11', sliceOctave12: 'Slice Octave 12', sliceOctave13: 'Slice Octave 13', sliceOctave14: 'Slice Octave 14', sliceOctave15: 'Slice Octave 15', sliceOctave16: 'Slice Octave 16'
+	sliceOctave1: 'Slice Octave 1', sliceOctave2: 'Slice Octave 2', sliceOctave3: 'Slice Octave 3', sliceOctave4: 'Slice Octave 4', sliceOctave5: 'Slice Octave 5', sliceOctave6: 'Slice Octave 6', sliceOctave7: 'Slice Octave 7', sliceOctave8: 'Slice Octave 8', sliceOctave9: 'Slice Octave 9', sliceOctave10: 'Slice Octave 10', sliceOctave11: 'Slice Octave 11', sliceOctave12: 'Slice Octave 12', sliceOctave13: 'Slice Octave 13', sliceOctave14: 'Slice Octave 14', sliceOctave15: 'Slice Octave 15', sliceOctave16: 'Slice Octave 16',
+	sliceRatchet1: 'Slice Ratchet 1', sliceRatchet2: 'Slice Ratchet 2', sliceRatchet3: 'Slice Ratchet 3', sliceRatchet4: 'Slice Ratchet 4', sliceRatchet5: 'Slice Ratchet 5', sliceRatchet6: 'Slice Ratchet 6', sliceRatchet7: 'Slice Ratchet 7', sliceRatchet8: 'Slice Ratchet 8', sliceRatchet9: 'Slice Ratchet 9', sliceRatchet10: 'Slice Ratchet 10', sliceRatchet11: 'Slice Ratchet 11', sliceRatchet12: 'Slice Ratchet 12', sliceRatchet13: 'Slice Ratchet 13', sliceRatchet14: 'Slice Ratchet 14', sliceRatchet15: 'Slice Ratchet 15', sliceRatchet16: 'Slice Ratchet 16'
 };
 
 /**
@@ -143,7 +156,8 @@ export const PERMUTE_PARAM_INDEX_FALLBACK: Readonly<Record<PermuteRole, number>>
 	sliceLength: 55,
 	sliceRate: 56,
 	sliceTemperature: 57,
-	sliceOctave1: 58, sliceOctave2: 59, sliceOctave3: 60, sliceOctave4: 61, sliceOctave5: 62, sliceOctave6: 63, sliceOctave7: 64, sliceOctave8: 65, sliceOctave9: 66, sliceOctave10: 67, sliceOctave11: 68, sliceOctave12: 69, sliceOctave13: 70, sliceOctave14: 71, sliceOctave15: 72, sliceOctave16: 73
+	sliceOctave1: 58, sliceOctave2: 59, sliceOctave3: 60, sliceOctave4: 61, sliceOctave5: 62, sliceOctave6: 63, sliceOctave7: 64, sliceOctave8: 65, sliceOctave9: 66, sliceOctave10: 67, sliceOctave11: 68, sliceOctave12: 69, sliceOctave13: 70, sliceOctave14: 71, sliceOctave15: 72, sliceOctave16: 73,
+	sliceRatchet1: 74, sliceRatchet2: 75, sliceRatchet3: 76, sliceRatchet4: 77, sliceRatchet5: 78, sliceRatchet6: 79, sliceRatchet7: 80, sliceRatchet8: 81, sliceRatchet9: 82, sliceRatchet10: 83, sliceRatchet11: 84, sliceRatchet12: 85, sliceRatchet13: 86, sliceRatchet14: 87, sliceRatchet15: 88, sliceRatchet16: 89
 };
 
 /** Device defaults, per role — what a freshly loaded device stores. */
@@ -162,7 +176,8 @@ export const PERMUTE_PARAM_DEFAULTS: Readonly<Record<PermuteRole, number>> = {
 	sliceLength: 8,
 	sliceRate: 6,
 	sliceTemperature: 0,
-	sliceOctave1: 0, sliceOctave2: 0, sliceOctave3: 0, sliceOctave4: 0, sliceOctave5: 0, sliceOctave6: 0, sliceOctave7: 0, sliceOctave8: 0, sliceOctave9: 0, sliceOctave10: 0, sliceOctave11: 0, sliceOctave12: 0, sliceOctave13: 0, sliceOctave14: 0, sliceOctave15: 0, sliceOctave16: 0
+	sliceOctave1: 0, sliceOctave2: 0, sliceOctave3: 0, sliceOctave4: 0, sliceOctave5: 0, sliceOctave6: 0, sliceOctave7: 0, sliceOctave8: 0, sliceOctave9: 0, sliceOctave10: 0, sliceOctave11: 0, sliceOctave12: 0, sliceOctave13: 0, sliceOctave14: 0, sliceOctave15: 0, sliceOctave16: 0,
+	sliceRatchet1: 1, sliceRatchet2: 1, sliceRatchet3: 1, sliceRatchet4: 1, sliceRatchet5: 1, sliceRatchet6: 1, sliceRatchet7: 1, sliceRatchet8: 1, sliceRatchet9: 1, sliceRatchet10: 1, sliceRatchet11: 1, sliceRatchet12: 1, sliceRatchet13: 1, sliceRatchet14: 1, sliceRatchet15: 1, sliceRatchet16: 1
 };
 
 export const PERMUTE_ROLES = Object.keys(PERMUTE_PARAM_NAMES) as PermuteRole[];

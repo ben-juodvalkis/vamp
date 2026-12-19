@@ -1,11 +1,11 @@
 """SequencerComponent — the surface owns Permute's engine (permute ADR-020).
 
 The thin Permute device (``Vamp Devices/Permute/Permute.amxd``)
-is nothing but 73 ``live.*`` pattern controls: ``Mute 1 … Mute 16``,
+is nothing but 89 ``live.*`` pattern controls: ``Mute 1 … Mute 16``,
 ``Mute Length``, ``Mute Rate``, ``Pitch 1 … Pitch 16``, ``Pitch Length``,
 ``Pitch Rate``, ``Chance``, ``Temperature`` (steps 9–16 of each lane are
 appended after the other 22, ADR-443), then the shuffle lane's ``Slice 1 …
-Slice 16``, ``Slice Length``, ``Slice Rate``, ``Slice Temperature``, ``Slice Octave 1 … 16`` (ADR-567, run by
+Slice 16``, ``Slice Length``, ``Slice Rate``, ``Slice Temperature``, ``Slice Octave 1 … 16``, ``Slice Ratchet 1 … 16`` (ADR-567, run by
 :mod:`sequencer_slices`). It has no clock and no code.
 This component is the code: for every device named ``Permute`` (class
 ``MxDeviceAudioEffect``) on a regular track it runs the two step
@@ -62,7 +62,7 @@ Per transition the engine records how early or late it was
 
 Pattern
 -------
-Read-only, and cached. The 73 values are read once per device (by
+Read-only, and cached. The 89 values are read once per device (by
 parameter **name**, never index) and kept fresh by the per-parameter
 value listeners ``LOMListeners`` already attaches to every parameter in
 the set: ``on_param_value_changed(parameter, path)`` maps the
@@ -176,7 +176,7 @@ chain needs to populate — so a device dropped into a pad in Live
 reaches the engine with no client connected. The track's value
 listeners never reach a chain device and the pad-chain component's
 exist only while a client holds the pad, so a pad instance keeps its
-own 73. The track-level Permute's Chance skips the pitches a pad
+own 89. The track-level Permute's Chance skips the pitches a pad
 Permute governs, so the pad's own value wins there (mute and pitch
 compose; a probability is one number per note).
 
@@ -224,6 +224,7 @@ from .sequencer_pitch import PitchMixin
 from .sequencer_slices import (
     KIND_SLICE,
     SLICE_OCTAVE_ROLES,
+    SLICE_RATCHET_ROLES,
     SLICE_STEP_ROLES,
     SliceMixin,
     SliceState,
@@ -285,6 +286,8 @@ for _i, _r in enumerate(SLICE_STEP_ROLES, 1):
     ROLE_NAMES[_r] = "Slice %d" % _i
 for _i, _r in enumerate(SLICE_OCTAVE_ROLES, 1):
     ROLE_NAMES[_r] = "Slice Octave %d" % _i
+for _i, _r in enumerate(SLICE_RATCHET_ROLES, 1):
+    ROLE_NAMES[_r] = "Slice Ratchet %d" % _i
 NAME_ROLES: Dict[str, str] = {name: role for role, name in ROLE_NAMES.items()}
 #: What a missing role reads as (the device defaults, measured 2026-09-07).
 ROLE_DEFAULTS: Dict[str, float] = {
@@ -298,6 +301,8 @@ for _r in MUTE_STEP_ROLES:
     ROLE_DEFAULTS[_r] = 1.0
 for _r in PITCH_STEP_ROLES + SLICE_OCTAVE_ROLES:
     ROLE_DEFAULTS[_r] = 0.0
+for _r in SLICE_RATCHET_ROLES:
+    ROLE_DEFAULTS[_r] = 1.0
 
 #: Tick-interval EMA seed and clamp (seconds). The pump measures 10.8 ms;
 #: a stalled control thread can produce a multi-second gap that must not
@@ -593,7 +598,7 @@ class SequencerComponent(PitchMixin, MuteMixin, TemperatureMixin, SliceMixin):
             "transitions": 0, "stop_all": 0, "rescans": 0, "pad_rescans": 0, "retired": 0,
             "clip_changes": 0, "pitch_applies": 0, "mute_applies": 0,
             "chance_applies": 0, "temp_variations": 0, "temp_rebaselines": 0,
-            "gate_emits": 0, "slice_jumps": 0, "slice_skips": 0, "slice_relaunches": 0,
+            "gate_emits": 0, "slice_jumps": 0, "slice_repeats": 0, "slice_skips": 0, "slice_relaunches": 0,
         }
         self._warned: set = set()
         #: Next monotonic time the gate heartbeat is due.
@@ -798,7 +803,7 @@ class SequencerComponent(PitchMixin, MuteMixin, TemperatureMixin, SliceMixin):
             self._warn_once(inst.device_path, "drum_rebind", "rebind raised: %s: %s" % (type(e).__name__, e))
 
     def _index_params(self, inst: _Instance) -> None:
-        """Resolve the 73 controls by name and sample their values."""
+        """Resolve the 89 controls by name and sample their values."""
         params: Dict[str, object] = {}
         try:
             plist = list(inst.device.parameters or ())

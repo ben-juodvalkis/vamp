@@ -148,11 +148,11 @@ function mkParam(paramPath: string, index: number, value: number): ParamRecord {
 
 /**
  * Build a track record with a Permute device at the given chain index,
- * pre-populated with any subset of its 74 parameters (0 = Device On,
+ * pre-populated with any subset of its 90 parameters (0 = Device On,
  * 1..8 = Mute steps, 9 = Mute Length, 10 = Mute Rate, 11..18 = Pitch
  * steps, 19 = Pitch Length, 20 = Pitch Rate, 21 = Chance, 22 =
  * Temperature, 23..30 = Mute steps 9..16, 31..38 = Pitch steps 9..16,
- * 39..73 = the shuffle lane).
+ * 39..89 = the shuffle lane).
  */
 function mkTrackWithPermute(
 	trackIdx: number,
@@ -209,7 +209,8 @@ const PERMUTE_NAMES_IN_ORDER = [
 	'Pitch 9', 'Pitch 10', 'Pitch 11', 'Pitch 12', 'Pitch 13', 'Pitch 14', 'Pitch 15', 'Pitch 16',
 	'Slice 1', 'Slice 2', 'Slice 3', 'Slice 4', 'Slice 5', 'Slice 6', 'Slice 7', 'Slice 8', 'Slice 9', 'Slice 10', 'Slice 11', 'Slice 12', 'Slice 13', 'Slice 14', 'Slice 15', 'Slice 16',
 	'Slice Length', 'Slice Rate', 'Slice Temperature',
-	...Array.from({ length: 16 }, (_, i) => `Slice Octave ${i + 1}`)
+	...Array.from({ length: 16 }, (_, i) => `Slice Octave ${i + 1}`),
+	...Array.from({ length: 16 }, (_, i) => `Slice Ratchet ${i + 1}`)
 ];
 
 /** A 16-step lane (ADR-443): `head` for the first steps, `rest` for the others. */
@@ -871,7 +872,7 @@ describe('sequencerStore (Phase 10 PR-10c — v3 param-wire)', () => {
 			resetParamsToDefaultsForDevice('tracks/2/devices/0');
 
 			const calls = (send as any).mock.calls.filter((c: any[]) => c[0] === '/looping/v3/param/set');
-			expect(calls).toHaveLength(73);
+			expect(calls).toHaveLength(89);
 			const byPath = new Map(calls.map((c: any[]) => [c[1][0], c[1][1]]));
 			// Mute 1 at params/2 (offset 1) → 1; Mute Rate at params/11 → 3;
 			// Chance at params/22 → 1; Temperature at params/23 → 0;
@@ -899,7 +900,7 @@ describe('sequencerStore (Phase 10 PR-10c — v3 param-wire)', () => {
 			replaceTree(7, [mkTrackWithPermute(0, 0, { 1: 0, 22: 0.9 })]);
 			selectedTrackStore.handleTrackSelected(0);
 
-			expect(sequencerStore.layout?.positional).toHaveLength(73);
+			expect(sequencerStore.layout?.positional).toHaveLength(89);
 			expect(sequencerStore.muteSteps[0]).toBe(false);
 			expect(sequencerStore.temperature).toBe(0.9);
 		});
@@ -1003,11 +1004,32 @@ describe('sequencerStore (Phase 10 PR-10c — v3 param-wire)', () => {
 			expect(sequencerStore.sliceEnabled).toBe(false);
 		});
 
+		it('a ratchet is 1 to 4, at most 2 at 1/16, and Reset sets it back to 1 (ADR-573)', () => {
+			const lane = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`Slice ${i + 1}`, i + 1]));
+			replaceTree(1, [mkTrackWithNamedPermute(0, 1, 0, { ...lane, 'Slice Length': 8, 'Slice Rate': 6 })]);
+			selectedTrackStore.handleTrackSelected(0);
+			expect(sequencerStore.sliceRatchets.slice(0, 3)).toEqual([1, 1, 1]);
+			vi.mocked(send).mockClear();
+			sequencerStore.handleSliceRatchetSet(2, 9);
+			expect(vi.mocked(send).mock.calls.map((c) => (c[1] as unknown[]).slice(0, 2))).toEqual([['tracks/0/devices/1/params/76', 4]]);
+			expect(sequencerStore.sliceRatchets[2]).toBe(4);
+			expect(sequencerStore.sliceEnabled).toBe(true);
+			sequencerStore.handleSliceRatchetSet(2, 4);
+			expect(send).toHaveBeenCalledTimes(1);
+			sequencerStore.handleSliceRateChange(7);
+			expect(sequencerStore.sliceRatchetMax).toBe(2);
+			sequencerStore.handleSliceRatchetSet(3, 3);
+			expect(sequencerStore.sliceRatchets[3]).toBe(2);
+			sequencerStore.resetSlices();
+			expect(sequencerStore.sliceRatchets.slice(0, 4)).toEqual([1, 1, 1, 1]);
+			expect(sequencerStore.sliceEnabled).toBe(false);
+		});
+
 		it('says when a Permute predates the shuffle lane, or only its Temperature', () => {
 			const strip = (from: number) => {
 				const track = mkTrackWithNamedPermute(0, 1, 0);
 				const params = track.devices.get('tracks/0/devices/1')!.params;
-				for (let i = from; i <= 73; i++) params.delete(`tracks/0/devices/1/params/${i}`);
+				for (let i = from; i <= 89; i++) params.delete(`tracks/0/devices/1/params/${i}`);
 				return track;
 			};
 			replaceTree(1, [mkTrackWithNamedPermute(0, 1, 0)]);

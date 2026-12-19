@@ -9,10 +9,10 @@ import random
 
 import pytest
 
-from components.sequencer_slices import KIND_SLICE, draw, vary
+from components.sequencer_slices import KIND_SLICE, draw, ratchet_grid, vary
 from test_sequencer_component import FakeClip, FakeNote, FakeSlot, FakeSong, FakeTrack, build, thin_permute
 
-GRID = {4: 4.0, 7: 1.0, 9: 0.5, 11: 0.25}
+GRID = {4: 4.0, 7: 1.0, 8: 2 / 3.0, 9: 0.5, 10: 1 / 3.0, 11: 0.25, 12: 1 / 6.0, 13: 0.125}
 BAR = 4
 
 
@@ -506,3 +506,85 @@ def test_an_octave_step_switches_on_audio_when_a_pitch_step_does(tempo):
 
     assert switches("Slice Octave") == switches("Pitch")
     assert len(switches("Pitch")) == 3
+
+
+# --- ratchets (ADR-573) -------------------------------------------------------
+
+
+def ratchet_rig(slices, ratchets, **kw):
+    song, comp, clip, track, dev, rec = rig(slices, **kw)
+    for step, n in ratchets.items():
+        dev.param("Slice Ratchet %d" % step).value = float(n)
+    comp.rescan()
+    return song, comp, clip
+
+
+def listen(song, comp, clip, start, end, per_beat):
+    """As ``run``, sampled ``per_beat`` times a beat, in those units."""
+    song.is_playing = True
+    heard, t, dt = [], start, 0.011 * song.tempo / 60.0
+    while t < end:
+        prev, song.current_song_time = song.current_song_time, t
+        clip.land()
+        comp.tick()
+        mid = (math.floor(t * per_beat) + 0.5) / per_beat
+        if prev < mid <= t:
+            heard.append(int(round((clip.playing_position - clip.loop_start) * per_beat - 0.5)))
+        t += dt
+    return heard
+
+
+def test_how_many_repeats_live_has_lines_for():
+    assert ratchet_grid(0.5, 1) == (1, 0.5, 9)
+    assert ratchet_grid(0.5, 2) == (2, 0.25, 11)
+    assert ratchet_grid(0.5, 3) == (3, 0.5 / 3, 12)
+    assert ratchet_grid(0.5, 4) == (4, 0.125, 13)
+    # A 1/16 step has no 1/48 or 1/64 line: twice at most.
+    assert ratchet_grid(0.25, 4)[:2] == (2, 0.125)
+    assert ratchet_grid(0.25, 3)[:2] == (2, 0.125)
+    assert ratchet_grid(1.0, 3) == (3, 1 / 3.0, 10)
+    assert ratchet_grid(4.0, 2) == (2, 2.0, 7)
+
+
+@pytest.mark.parametrize("tempo", [90.0, 120.0, 174.0])
+def test_a_ratchet_plays_the_steps_slice_again_on_its_lines(tempo):
+    # 1/8 steps as the clip is; step 3 twice, step 6 four times.
+    song, comp, clip = ratchet_rig(None, {3: 2, 6: 4}, tempo=tempo)
+    heard = listen(song, comp, clip, 0.0, 8.0, 8)[32:]
+    natural = list(range(32))
+    want = natural[:]
+    want[8:12] = [8, 9, 8, 9]        # step 3: 1/16, twice
+    want[20:24] = [20, 20, 20, 20]   # step 6: 1/32, four times
+    want[40:44] = [8, 9, 8, 9]
+    want[52:56] = [20, 20, 20, 20]
+    assert heard == want[:len(heard)] and len(heard) == 32
+    assert all(abs(line * 8 - round(line * 8)) < 1e-9 for line, _ in clip.scrubs)
+
+
+def test_a_ratchet_follows_the_slice_the_step_plays():
+    # Step 2 plays slice 7, three times on the 1/16 triplet lines.
+    song, comp, clip = ratchet_rig([1, 7, 3, 4, 5, 6, 7, 8], {2: 3})
+    listen(song, comp, clip, 0.0, 8.0, 8)
+    reps = [(line, pos) for line, pos in clip.scrubs if line >= 4.0]
+    bar = [(round(l - 4.0, 6), p) for l, p in reps if l < 8.0]
+    assert bar[:3] == [(0.5, 3.0), (round(0.5 + 1 / 6.0, 6), 3.0), (round(0.5 + 2 / 6.0, 6), 3.0)]
+    # Step 3 plays on from its own place again.
+    assert bar[3] == (1.0, 1.0)
+
+
+def test_a_step_that_is_off_makes_no_repeats():
+    song, comp, clip = ratchet_rig([1, 2, 0, 4, 5, 6, 7, 8], {3: 4})
+    listen(song, comp, clip, 0.0, 8.0, 8)
+    assert clip.scrubs == []
+
+
+def test_a_ratchet_alone_shuffles_and_clearing_it_goes_home():
+    song, comp, clip, _t, dev, _ = rig()
+    dev.param("Slice Ratchet 1").value = 2.0
+    comp.rescan()
+    listen(song, comp, clip, 0.0, 4.0, 8)
+    assert clip.scrubs
+    dev.param("Slice Ratchet 1").value = 1.0
+    comp.rescan()
+    heard = listen(song, comp, clip, 4.0, 12.0, 8)
+    assert heard[-32:] == list(range(32))
