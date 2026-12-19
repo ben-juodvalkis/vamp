@@ -141,8 +141,8 @@ def test_property_names_and_legacy_indices():
         "vm.fx1", "vm.fx2", "vm.fxType", "vm.pitch", "vm.attack", "vm.decay", "vm.start",
         "vm.release", "vm.oscAmount", "vm.oscCoarse", "vm.pitchEnvAmount", "vm.pitchEnvAttack",
         "vm.sustain", "vm.spread", "vm.selector", "vm.filterFreq", "vm.filterRes", "vm.gain",
-        # Drum Synth's own (ADR-574): four kit-wide, then one pad's sound (ADR-575).
-        "vm.tune", "vm.color", "vm.volMod", "vm.timbreMod",
+        # Drum Synth's own (ADR-574): three kit-wide, then one pad's sound (ADR-575).
+        "vm.color", "vm.volMod", "vm.timbreMod",
         "vm.chainVolume", "vm.chainMute",
         "vm.sound",
     )
@@ -153,7 +153,7 @@ def test_property_names_and_legacy_indices():
         "oscAmount": 0, "oscCoarse": 0, "pitchEnvAmount": 0, "pitchEnvAttack": 0,
         "sustain": 0, "spread": 0, "selector": 0, "filterFreq": 0, "filterRes": 0,
         "gain": 0,   # none of the later functions ever had one
-        "tune": 0, "color": 0, "volMod": 0, "timbreMod": 0,
+        "color": 0, "volMod": 0, "timbreMod": 0,
         "chainVolume": 0, "chainMute": 0,
         "sound": 0,
     }
@@ -205,7 +205,7 @@ def test_resolves_drumcell_members_by_name(comp):
         # filterFreq counts the switch AND the amount, like oscAmount.
         "sustain": 0, "spread": 0, "selector": 0, "filterFreq": 4, "filterRes": 2, "gain": 2,
         # Drum Synth's own: nothing on a Drum Sampler kit.
-        "tune": 0, "color": 0, "volMod": 0, "timbreMod": 0,
+        "color": 0, "volMod": 0, "timbreMod": 0,
         # The pad's own mixer strip: every pad with a chain.
         "chainVolume": 2, "chainMute": 2,
         "sound": 0,

@@ -267,10 +267,9 @@ Key rules:
   re-emits that pad's watched `chainMute` row;
   **Drum Synth (`DrumSynth` pads, ADR-574, 2026-12-19):** `vm.pitch`
   binds its `Transpose` (−24..24, so a kit of them clamps there),
-  `vm.decay` its `Decay` and `vm.gain` its `Volume`; four functions are
+  `vm.decay` its `Decay` and `vm.gain` its `Volume`; three functions are
   its own, each `float` 0..1 through the parameter of the same name —
-  `vm.tune` (`Tune`, 0.5 = no detune), `vm.color` (`Color`),
-  `vm.volMod` (`Vol Mod Amt`) and `vm.timbreMod` (`Timbre Mod Amt`,
+  `vm.color` (`Color`), `vm.volMod` (`Vol Mod Amt`) and `vm.timbreMod` (`Timbre Mod Amt`,
   0.5 = none) — listed in the census's `functions` **only on a kit
   that has a member for them** (absent reads as no member). One pad's
   sound is one **pad-only** function (ADR-575), read and written as

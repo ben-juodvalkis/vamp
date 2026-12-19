@@ -41,7 +41,7 @@ PATH = "tracks/0/devices/0"
 
 #: The kit controls: the seven parameters every Drum Synth shares, whatever
 #: it plays.
-KIT_FUNCTIONS = ("pitch", "decay", "gain", "tune", "color", "volMod", "timbreMod")
+KIT_FUNCTIONS = ("pitch", "decay", "gain", "color", "volMod", "timbreMod")
 
 #: Places in ``SOUNDS`` the tests name.
 KICK_90X, KICK_78, HAT_TR, HAT_DIGI, BONGO = 1, 2, 8, 9, 17
@@ -80,7 +80,7 @@ def kick_and_hat():
         pad(36, drumsynth()),
         pad(42, drumsynth({"Sound Type": 3, "HiHat Model": 0, "HiHat TR Attack": 0.3,
                            "HiHat TR Noise": 0.7, "HiHat TR Type": 1, "Transpose": -6.0,
-                           "Decay": 0.5, "Tune": 0.75})),
+                           "Decay": 0.5, "Color": 0.75})),
     ])
 
 
@@ -149,12 +149,12 @@ def test_other_kits_do_not_pay_for_the_drum_synth_rows(comp):
 def test_a_kit_control_moves_every_pad_and_keeps_their_distance(comp):
     rack = kick_and_hat()
     kick, hat = synth(rack, 36), synth(rack, 42)
-    assert comp.read(rack, PATH, "tune") == pytest.approx(0.5)      # the first pad's
-    comp.write(rack, PATH, "tune", 0.6)
-    assert param(kick, "Tune").value == pytest.approx(0.6)
-    assert param(hat, "Tune").value == pytest.approx(0.85)          # still +0.25
-    comp.write(rack, PATH, "color", 0.9)
-    assert param(kick, "Color").value == pytest.approx(0.9)
+    apart = param(hat, "Color").value - param(kick, "Color").value
+    assert apart > 0.1
+    assert comp.read(rack, PATH, "color") == pytest.approx(param(kick, "Color").value)      # the first pad's
+    comp.write(rack, PATH, "color", 0.6)
+    assert param(kick, "Color").value == pytest.approx(0.6)
+    assert param(hat, "Color").value == pytest.approx(0.6 + apart)
     comp.write(rack, PATH, "volMod", 0.25)
     assert param(kick, "Vol Mod Amt").value == pytest.approx(0.25)
     comp.write(rack, PATH, "timbreMod", 0.5)
@@ -297,6 +297,6 @@ def test_a_kit_of_samplers_has_no_sound_row(comp):
 
 
 def test_the_property_channel_synthesises_the_pad_rows():
-    for fn in ("sound", "tune", "color"):
+    for fn in ("sound", "color"):
         spec = spec_for("DrumGroupDevice", "vm.pad.36." + fn)
         assert spec is not None and spec.computed == PROVIDER_NAME and spec.writable is True, fn

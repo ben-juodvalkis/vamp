@@ -89,8 +89,7 @@ export const VM = {
 	filterFreq: 'vm.filterFreq',
 	filterRes: 'vm.filterRes',
 	gain: 'vm.gain',
-	/** Drum Synth's own kit-wide controls (ADR-574): fine tune, the model's brightness, and how far the pad's mod source moves its level and its timbre. */
-	tune: 'vm.tune',
+	/** Drum Synth's own kit-wide controls (ADR-574): the model's brightness, and how far the pad's mod source moves its level and its timbre. */
 	color: 'vm.color',
 	volMod: 'vm.volMod',
 	timbreMod: 'vm.timbreMod',
@@ -148,7 +147,6 @@ export type VmFunction =
 	| 'filterFreq'
 	| 'filterRes'
 	| 'gain'
-	| 'tune'
 	| 'color'
 	| 'volMod'
 	| 'timbreMod'
@@ -185,7 +183,6 @@ export const VM_FUNCTIONS: readonly VmFunction[] = [
 	'filterFreq',
 	'filterRes',
 	'gain',
-	'tune',
 	'color',
 	'volMod',
 	'timbreMod'
@@ -203,9 +200,9 @@ export type SimplerRowControl = 'attack' | 'release' | 'pitch';
 export type SimplerRowSlot = 'time' | 'pitch';
 
 /** The Drum Synth row's controls (`DrumSynthControlsRow`, ADR-574): the kit's, then one pad's own. */
-export type DrumSynthRowControl = 'pitch' | 'tune' | 'decay' | 'color' | 'volMod' | 'timbreMod' | 'sound';
+export type DrumSynthRowControl = 'pitch' | 'decay' | 'color' | 'volMod' | 'timbreMod' | 'sound';
 
-export type DrumSynthRowSlot = 'pitch' | 'tune' | 'shape' | 'volMod' | 'timbreMod';
+export type DrumSynthRowSlot = 'pitch' | 'shape' | 'volMod' | 'timbreMod';
 
 /**
  * The Sampler row (2026-09-07): Live's Pitch/Osc tab as one row of

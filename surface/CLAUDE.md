@@ -1342,11 +1342,11 @@ properties `vm.fx1`, `vm.fx2`, `vm.fxType`, `vm.attack`, `vm.decay`,
   virtual macro with no member on the kit, a Simpler property whose
   container is missing — depends on it; before, `encode_message` raised
   `unsupported arg type NoneType` and the emit silently never left.
-- Ready line: `DrumVirtualMacroComponent: ready (25 functions: …; rack
+- Ready line: `DrumVirtualMacroComponent: ready (24 functions: …; rack
   macros=vm.macro.<name>; census=vm.members; …)` — the count is
   `len(FUNCTIONS)` (the seven, the Sampler row, `selector`,
-  `filterFreq` / `filterRes`, `gain`, Drum Synth's four kit functions,
-  the pad's two mixer rows and Drum Synth's pad-only `sound`; 25 since
+  `filterFreq` / `filterRes`, `gain`, Drum Synth's three kit functions,
+  the pad's two mixer rows and Drum Synth's pad-only `sound`; 24 since
   ADR-575, not yet read off the rig's log).
   Tests: `tests/test_drum_virtual_macro_component.py`,
   `tests/test_drum_vm_drum_synth.py`.

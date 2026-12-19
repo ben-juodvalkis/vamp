@@ -333,10 +333,10 @@
     pitch: vm.badge('pitch')
   });
 
-  // A Drum Synth kit's row: seven controls every sound has, then one pad's
+  // A Drum Synth kit's row: six controls every sound has, then one pad's
   // sound (ADR-575): the scoped pad's, else the pad selected in Live, so
   // choosing one needs no finger on a pad. That pad's row alone carries it.
-  const DRUM_SYNTH_ROW = ['pitch', 'tune', 'decay', 'color', 'volMod', 'timbreMod'] as const;
+  const DRUM_SYNTH_ROW = ['pitch', 'decay', 'color', 'volMod', 'timbreMod'] as const;
   let soundNote = $derived(scopeNote ?? selectedNote);
   let soundRaw = $derived(soundNote === null ? null : vm.padRaw(soundNote, 'sound'));
   let soundPad = $derived(soundNote === null ? '' : (padTileLabels(members?.pads ?? []).get(soundNote)?.label ?? ''));
@@ -369,7 +369,6 @@
   }
   let drumSynthBadges = $derived({
     pitch: vm.badge('pitch'),
-    tune: vm.badge('tune'),
     shape: vm.badge('decay', 'color'),
     volMod: vm.badge('volMod'),
     timbreMod: vm.badge('timbreMod')
@@ -553,7 +552,6 @@
           states={drumSynthStates}
           badges={drumSynthBadges}
           color={controlInk}
-          knobSize={kitKnobSize}
           {soundPad}
           onStepSound={stepSound}
           onWrite={(control, value) => vm.write(control, value)}

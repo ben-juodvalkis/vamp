@@ -59,5 +59,13 @@ sub-types."
 - With several pads held, all of them take the sound the last one pressed
   steps to.
 
+## Addendum: no Tune knob (2026-12-19)
+ADR-574 drew Drum Synth's `Tune` (a continuous -100..100 %) as a knob under
+Gain, beside Trnsp, its `Transpose` in semitones. Ben asked why both, and
+chose "just use slider for consistency": Trnsp is the one pitch control, in
+the same place on every kit. The knob and its `vm.tune` row are gone, Gain
+stands in the middle of its column as on a Simpler kit, and a pad's `Tune`
+keeps whatever Live has.
+
 ## Tags
 `drum-rack`, `drum-synth`, `virtual-macros`, `central-view`, `surface`

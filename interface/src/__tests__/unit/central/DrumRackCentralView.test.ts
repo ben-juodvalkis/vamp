@@ -391,7 +391,6 @@ describe('DrumRackCentralView — mode from the census', () => {
 				'vm.start',
 				'vm.sustain',
 				'vm.timbreMod',
-				'vm.tune',
 				'vm.volMod'
 			].sort()
 		);
@@ -1724,7 +1723,7 @@ const DRUM_SYNTH_KIT = JSON.stringify({
 	...JSON.parse(
 		census(
 			{ DrumSynth: 16 },
-			Object.fromEntries(['pitch', 'decay', 'gain', 'tune', 'color', 'volMod', 'timbreMod'].map((fn) => [fn, LIVE_16]))
+			Object.fromEntries(['pitch', 'decay', 'gain', 'color', 'volMod', 'timbreMod'].map((fn) => [fn, LIVE_16]))
 		)
 	),
 	pads: SYNTH_PADS
@@ -1770,15 +1769,14 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		await tick();
 	}
 
-	it('draws the Drum Synth row: Trnsp, Gain over Tune, the Decay × Color pad, the two mod amounts, and no Filter', async () => {
-		const { container } = await mounted({ 'vm.tune': 0.5, 'vm.decay': 0.3, 'vm.color': 0.6 });
+	it('draws the Drum Synth row: Trnsp, Gain, the Decay × Color pad, the two mod amounts, and no Filter', async () => {
+		const { container } = await mounted({ 'vm.decay': 0.3, 'vm.color': 0.6 });
 		const root = container.querySelector('[data-vm-mode]');
 		expect(root?.getAttribute('data-vm-mode')).toBe('drumsynth');
 		expect(container.querySelector('[data-vm-lead]')?.getAttribute('data-vm-lead')).toBe('drumsynth');
 		expect(Array.from(container.querySelectorAll('.vm-slot')).map((s) => s.getAttribute('data-vm-function'))).toEqual([
 			'pitch',
 			'gain',
-			'tune',
 			'decay|color',
 			'volMod',
 			'timbreMod',
@@ -1788,7 +1786,7 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		// Drum Synth's Transpose is ±24, not the samplers' ±48.
 		expect(slider(container, 'Trnsp').getAttribute('aria-valuemin')).toBe('-24');
 		expect(slider(container, 'Trnsp').getAttribute('aria-valuemax')).toBe('24');
-		for (const title of ['Trnsp', 'Gain', 'Tune', 'Shape', 'Vol', 'Timbre']) expect(stateOf(container, title)).toBe('live');
+		for (const title of ['Trnsp', 'Gain', 'Shape', 'Vol', 'Timbre']) expect(stateOf(container, title)).toBe('live');
 	});
 
 	/** The two Sound buttons, Type over Model. */
@@ -1806,12 +1804,12 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 	}
 
 	it("with nothing held, Sound is the pad selected in Live, and the other controls write the kit", async () => {
-		const { container } = await mounted({ 'vm.tune': 0.5, 'vm.pad.36.sound': 1, 'vm.pad.42.sound': 8 });
+		const { container } = await mounted({ 'vm.volMod': 0.5, 'vm.pad.36.sound': 1, 'vm.pad.42.sound': 8 });
 		expect(face(container)).toEqual({ type: 'Kick', model: '90x' });
 		sendMock.mockClear();
-		drag(slider(container, 'Tune'), 150, 100);
+		drag(slider(container, 'Vol'), 150, 100);
 		expect(sets().length).toBeGreaterThan(0);
-		expect(sets().every(([, name]) => name === 'vm.tune')).toBe(true);
+		expect(sets().every(([, name]) => name === 'vm.volMod')).toBe(true);
 		// Another pad selected in Live takes the button with it.
 		applyPropertyValue(DEVICE, 'vm.selectedPad', 42);
 		await tick();
@@ -1868,7 +1866,7 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 	it('draws the same controls whatever the sound', async () => {
 		const { container } = await mounted({ 'vm.pad.36.sound': 0 });
 		const before = titles(container);
-		expect(before).toEqual(['Trnsp', 'Gain', 'Tune', 'Shape', 'Vol', 'Timbre']);
+		expect(before).toEqual(['Trnsp', 'Gain', 'Shape', 'Vol', 'Timbre']);
 		for (let sound = 0; sound < 25; sound++) {
 			applyPropertyValue(DEVICE, 'vm.pad.36.sound', sound);
 			await tick();
@@ -1881,7 +1879,7 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		padPointer(tile(container, 38), 'pointerdown', 7);
 		await tick();
 		const subscribed = propertyWireCalls('/looping/v3/property/subscribe');
-		for (const fn of ['sound', 'tune', 'color']) expect(subscribed).toContain(`vm.pad.38.${fn}`);
+		for (const fn of ['sound', 'color']) expect(subscribed).toContain(`vm.pad.38.${fn}`);
 		expect(subscribed).toContain('vm.pad.36.sound');
 		expect(subscribed).not.toContain('vm.sound');
 	});

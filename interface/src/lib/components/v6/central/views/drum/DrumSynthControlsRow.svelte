@@ -8,13 +8,14 @@
    * decides what a write means (the kit, or the held pads).
    *
    * The face is the same whatever the pads play (ADR-575): Kit (Trnsp the
-   * full-height box, then the view's Gain over Tune, the same Kit columns
-   * every Drum Rack kit draws first) · Decay / Color (one pad, decay across
+   * full-height box, then the view's Gain, the same Kit columns every Drum
+   * Rack kit draws first) · Decay / Color (one pad, decay across
    * and color up) · Mod (how far the pad's mod source moves its level and
    * its timbre) · Sound. Every one of Drum Synth's 25 sounds has the first
-   * seven, so nothing moves or goes dead when a sound changes. A Drum Synth
+   * six, so nothing moves or goes dead when a sound changes. A Drum Synth
    * has no filter, so the view's Filter pad is not drawn. The knobs a sound
-   * has to itself (a kick's Click, a hat's Noise) are Live's.
+   * has to itself (a kick's Click, a hat's Noise) are Live's, and so is Tune:
+   * Trnsp is the one pitch control, as on every kit.
    *
    * Sound is two buttons, and ONE pad's: the held pad's, else the pad
    * selected in Live, which the header names. A tap on Type steps to the
@@ -50,17 +51,15 @@
     badges?: Partial<Record<DrumSynthRowSlot, string | null>>;
     color: DeviceColorScheme;
     onWrite: (control: DrumSynthRowControl, value: number) => void;
-    /** The view's Gain: a knob over Tune (`gain(true)`), Trnsp the full-height column beside. */
+    /** The view's Gain: a knob (`gain(true)`) in the middle of its column, as on a Simpler kit, Trnsp the full-height column beside. */
     gain?: Snippet<[knob?: boolean]>;
-    /** Tune's size, the view's Gain's: the Kit column's knobs are one size. */
-    knobSize?: 'm' | 'l';
     /** The label of the pad the Sound buttons are for, where its tile has one. */
     soundPad?: string;
     /** A tap on Type or Model: that part of the pad's sound steps to the next. */
     onStepSound?: (part: 'type' | 'model') => void;
   }
 
-  let { values, states = {}, badges = {}, color, onWrite, gain, knobSize = 'l', soundPad = '', onStepSound }: Props = $props();
+  let { values, states = {}, badges = {}, color, onWrite, gain, soundPad = '', onStepSound }: Props = $props();
 
   function t(control: DrumSynthRowControl, atRest: number): number {
     const v = values[control];
@@ -75,7 +74,6 @@
   }
 
   let pitchState = $derived(stateOf('pitch'));
-  let tuneState = $derived(stateOf('tune'));
   let shapeState = $derived(combineVmStates(stateOf('decay'), stateOf('color')));
   let volModState = $derived(stateOf('volMod'));
   let timbreModState = $derived(stateOf('timbreMod'));
@@ -112,22 +110,6 @@
       </div>
       <div class="ds-col">
         {#if gain}{@render gain(true)}{/if}
-        <!-- Tune: fine tuning either side of the pad's Transpose, at rest in the middle. -->
-        <VmSlot state={tuneState} class="flex-1 flex flex-col" fn="tune" badge={badges.tune}>
-          <DeviceSlider
-            value={t('tune', 0.5)}
-            labelOrientation="horizontal"
-            title="Tune"
-            face="knob"
-            {knobSize}
-            icon="tune"
-            {color}
-            centerOrigin={true}
-            centerValue={0.5}
-            isGhost={tuneState === 'none'}
-            onInteraction={(value) => write('tune', value)}
-          />
-        </VmSlot>
       </div>
     </div>
   </FaceSection>

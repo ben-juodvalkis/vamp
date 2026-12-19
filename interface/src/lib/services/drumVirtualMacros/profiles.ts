@@ -171,7 +171,7 @@ export function hasPluginPads(members: VmMembers | null | undefined): boolean {
  * - `macro-grid` — one slider per mapped macro of the rack's own (a rack
  *                  with mapped macros, or plugin-hosted pads).
  * - `drumsynth`  — the Drum Synth row for a kit of Drum Synths (ADR-574):
- *                  Trnsp, Gain and Tune, a Decay × Color pad and the two
+ *                  Trnsp, Gain, a Decay × Color pad and the two
  *                  mod amounts, which every sound has, and two buttons
  *                  that step the pad's sound (ADR-575).
  */
@@ -318,7 +318,7 @@ export function profileFunctions(profile: KitProfile, macroNames: readonly strin
 			];
 		case 'drumsynth':
 			// No filter: a Drum Synth has none. One pad's sound last.
-			return ['pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod', 'sound'];
+			return ['pitch', 'gain', 'decay', 'color', 'volMod', 'timbreMod', 'sound'];
 		case 'rack-macros':
 			return [...macroNames.map((n) => `macro.${n}`), 'pitch', 'filterFreq', 'filterRes', 'gain'];
 		case 'pitch-only':

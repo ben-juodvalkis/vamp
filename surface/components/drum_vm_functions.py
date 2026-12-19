@@ -396,13 +396,11 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
     }),
     # Drum Synth's own kit-wide controls (ADR-574, measured on `80s Drum
     # Synth Kit`, 2026-12-19): every Drum Synth lists these whatever its
-    # sound type, all 0..1. `Tune` is the fine tune (centre = none),
-    # `Color` the model's brightness; the two mod amounts are how much the
-    # pad's chosen source (velocity or slide) moves its level and its
-    # timbre (`Timbre Mod Amt` is bipolar, centre = none).
-    "tune": VirtualMacro("tune", KIND_T, 0, {
-        DRUM_SYNTH_CLASS_NAME: ("Tune",),
-    }),
+    # sound type, all 0..1. `Color` is the model's brightness; the two mod
+    # amounts are how much the pad's chosen source (velocity or slide)
+    # moves its level and its timbre (`Timbre Mod Amt` is bipolar, centre =
+    # none). Its `Tune` is left to Live: `pitch` is the kit's one pitch
+    # control, as on every other class.
     "color": VirtualMacro("color", KIND_T, 0, {
         DRUM_SYNTH_CLASS_NAME: ("Color",),
     }),
@@ -441,7 +439,7 @@ CENSUS_SILENT_FUNCTIONS = frozenset(("chainVolume", "chainMute")) | frozenset(
 #: large kit (a 92-pad Drum Sampler kit lost its pad names to four more
 #: zero rows), and the UI reads a function the census leaves out as one
 #: with no member.
-CENSUS_SPARSE_FUNCTIONS = frozenset(("tune", "color", "volMod", "timbreMod"))
+CENSUS_SPARSE_FUNCTIONS = frozenset(("color", "volMod", "timbreMod"))
 
 #: Wire property names, in table order.
 PROPERTY_NAMES: Tuple[str, ...] = tuple(

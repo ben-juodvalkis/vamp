@@ -127,7 +127,6 @@ describe('drumVirtualMacros — wire names', () => {
 			'vm.filterRes',
 			'vm.gain',
 			// Drum Synth's own kit rows (ADR-574).
-			'vm.tune',
 			'vm.color',
 			'vm.volMod',
 			'vm.timbreMod',
@@ -544,7 +543,7 @@ describe('pad rows', () => {
 		expect(vmValueKind('fxType')).toBe('enum');
 		// A Drum Synth pad's sound is a choice of 25, past fxType's nine.
 		expect(vmValueKind('sound')).toBe('enum');
-		expect(['tune', 'color'].map(vmValueKind)).toEqual(['t', 't']);
+		expect(['color', 'volMod'].map(vmValueKind)).toEqual(['t', 't']);
 		expect(clampVmValue('sound', 24)).toBe(24);
 		expect(clampVmValue('sound', 40)).toBe(24);
 		expect(clampVmValue('decay', 1.4)).toBe(1);
@@ -834,7 +833,7 @@ describe('the Drum Synth profile (ADR-574)', () => {
 		{
 			...NO_MEMBERS,
 			...Object.fromEntries(
-				['pitch', 'decay', 'gain', 'tune', 'color', 'volMod', 'timbreMod'].map((fn) => [fn, { members: 16, held: 0 }])
+				['pitch', 'decay', 'gain', 'color', 'volMod', 'timbreMod'].map((fn) => [fn, { members: 16, held: 0 }])
 			)
 		}
 	);
@@ -855,19 +854,19 @@ describe('the Drum Synth profile (ADR-574)', () => {
 
 	it('opens the kit rows it draws and the pad\'s own sound, and no filter', () => {
 		expect(profileFunctions('drumsynth')).toEqual([
-			'pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod', 'sound'
+			'pitch', 'gain', 'decay', 'color', 'volMod', 'timbreMod', 'sound'
 		]);
 	});
 
 	it("the kit's own functions read off the census; a pad's own sound is live whatever the census says", () => {
 		const m = parseVmMembers(SYNTH_KIT);
-		expect(vmFunctionState(m, 'tune')).toBe('live');
+		expect(vmFunctionState(m, 'color')).toBe('live');
 		expect(vmFunctionState(m, 'filterFreq')).toBe('none');
-		// The surface lists the four only on a kit that has them: absent reads as no member.
+		// The surface lists the three only on a kit that has them: absent reads as no member.
 		const cells = parseVmMembers(
 			JSON.stringify({ family: true, functions: { pitch: { members: 24, held: 0 } }, hasMacroMappings: false, padClasses: { DrumCell: 24 }, padCount: 24 })
 		);
-		expect(vmFunctionState(cells, 'tune')).toBe('none');
+		expect(vmFunctionState(cells, 'color')).toBe('none');
 		expect(vmFunctionState(m, 'sound')).toBe('live');
 		expect(vmFunctionState(cells, 'sound')).toBe('live');
 	});
