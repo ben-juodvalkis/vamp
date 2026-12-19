@@ -1079,8 +1079,8 @@ properties `vm.fx1`, `vm.fx2`, `vm.fxType`, `vm.attack`, `vm.decay`,
 - **A virtual macro is a musical function** with a binding per pad
   instrument class keyed by parameter **name** (DrumCell /
   OriginalSimpler / MultiSampler, and DrumSynth since ADR-574, whose
-  pads also carry six pad-only functions resolved per pad from
-  `drum_synth_models.py`; Operator and unknown classes are
+  pads also carry one pad-only function, `sound`, the pad's type and
+  model as one index into `drum_synth_models.SOUNDS`, ADR-575; Operator and unknown classes are
   non-members; a nested Instrument Rack is a non-member of the seven
   and the member class of the rack-macro functions below). Members are
   resolved per pad from `rack.drum_pads[n].chains[0].devices` at first
@@ -1342,12 +1342,12 @@ properties `vm.fx1`, `vm.fx2`, `vm.fxType`, `vm.attack`, `vm.decay`,
   virtual macro with no member on the kit, a Simpler property whose
   container is missing — depends on it; before, `encode_message` raised
   `unsupported arg type NoneType` and the emit silently never left.
-- Ready line: `DrumVirtualMacroComponent: ready (30 functions: …; rack
+- Ready line: `DrumVirtualMacroComponent: ready (25 functions: …; rack
   macros=vm.macro.<name>; census=vm.members; …)` — the count is
   `len(FUNCTIONS)` (the seven, the Sampler row, `selector`,
   `filterFreq` / `filterRes`, `gain`, Drum Synth's four kit functions,
-  the pad's two mixer rows and Drum Synth's six pad-only ones; 30 since
-  ADR-574, not yet read off the rig's log).
+  the pad's two mixer rows and Drum Synth's pad-only `sound`; 25 since
+  ADR-575, not yet read off the rig's log).
   Tests: `tests/test_drum_virtual_macro_component.py`,
   `tests/test_drum_vm_drum_synth.py`.
 

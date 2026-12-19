@@ -22,6 +22,12 @@
    * though the tile is not its containing block, so on the iPad the scrim
    * dimmed the tile and the grid never showed (2026-11-10, Operator's
    * Algorithm). Chromium draws it either way.
+   *
+   * A list that falls into named groups (Drum Synth's 25 sounds by type,
+   * ADR-575) passes `groups`: one column per group under its name, so the
+   * grid is as tall as the longest group and not as the list. The field
+   * takes its type sizes from `--picker-value-size` / `--picker-caption-size`
+   * where a host draws it large.
    */
   interface Props {
     options: readonly string[];
@@ -36,9 +42,11 @@
     caption?: string;
     /** A picture of option i, drawn in its cell over its name (Operator's algorithms). */
     art?: Snippet<[number]>;
+    /** The options in named columns: each group's name and how many of `options` it takes, in order. */
+    groups?: readonly { label: string; count: number }[];
   }
 
-  let { options, selected, onSelect, label, tint, ghost = false, caption, art }: Props = $props();
+  let { options, selected, onSelect, label, tint, ghost = false, caption, art, groups }: Props = $props();
 
   let open = $state(false);
   let field: HTMLButtonElement | undefined = $state();
@@ -53,11 +61,32 @@
   let current = $derived(selected !== undefined && selected >= 0 ? options[selected] : undefined);
   let cols = $derived(options.length > 8 ? 4 : options.length > 4 ? 4 : options.length);
 
+  /** Each group with the indices of its own options. */
+  let columns = $derived.by(() => {
+    let next = 0;
+    return (groups ?? []).map((group) => ({
+      label: group.label,
+      indices: Array.from({ length: group.count }, () => next++)
+    }));
+  });
+
   function pick(i: number) {
     open = false;
     if (i !== selected) onSelect(i);
   }
 </script>
+
+{#snippet cell(option: string, i: number)}
+  <button
+    class="physical-button picker-option"
+    class:pictured={!!art}
+    class:active={i === selected}
+    role="radio"
+    aria-checked={i === selected}
+    style="--btn-tint: {tint};"
+    use:press={{ onPress: () => pick(i) }}
+  >{#if art}<span class="picker-art" aria-hidden="true">{@render art(i)}</span><span class="picker-art-name">{option}</span>{:else}{option}{/if}</button>
+{/snippet}
 
 <button
   bind:this={field}
@@ -82,21 +111,22 @@
 {#if open && host}
   <Portal to={host}>
   <div class="picker-scrim" role="presentation" use:press={{ onPress: () => (open = false) }}></div>
-  <div class="picker-sheet" role="dialog" aria-label={label} style="--picker-tint: {tint};">
+  <div class="picker-sheet" class:grouped={columns.length > 0} role="dialog" aria-label={label} style="--picker-tint: {tint};">
     <div class="picker-title">{label}</div>
-    <div class="picker-grid" role="radiogroup" style="grid-template-columns: repeat({cols}, minmax(0, 1fr));">
-      {#each options as option, i (i)}
-        <button
-          class="physical-button picker-option"
-          class:pictured={!!art}
-          class:active={i === selected}
-          role="radio"
-          aria-checked={i === selected}
-          style="--btn-tint: {tint};"
-          use:press={{ onPress: () => pick(i) }}
-        >{#if art}<span class="picker-art" aria-hidden="true">{@render art(i)}</span><span class="picker-art-name">{option}</span>{:else}{option}{/if}</button>
-      {/each}
-    </div>
+    {#if columns.length}
+      <div class="picker-grid" role="radiogroup" style="grid-template-columns: repeat({columns.length}, minmax(0, 1fr));">
+        {#each columns as column (column.label)}
+          <div class="picker-group" role="group" aria-label={column.label}>
+            <div class="picker-group-name" aria-hidden="true">{column.label}</div>
+            {#each column.indices as i (i)}{@render cell(options[i], i)}{/each}
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="picker-grid" role="radiogroup" style="grid-template-columns: repeat({cols}, minmax(0, 1fr));">
+        {#each options as option, i (i)}{@render cell(option, i)}{/each}
+      </div>
+    {/if}
   </div>
   </Portal>
 {/if}
@@ -117,7 +147,7 @@
     background: var(--surface-well);
     /* The chosen option's name is a label; `tint` colours nothing (ADR-544). */
     color: var(--label);
-    font-size: 0.75rem;
+    font-size: var(--picker-value-size, 0.75rem);
     font-weight: 600;
     line-height: 1.1;
     white-space: nowrap;
@@ -136,7 +166,7 @@
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 0.625rem;
+    font-size: var(--picker-caption-size, 0.625rem);
     font-weight: 500;
     letter-spacing: 0.02em;
     color: var(--signal-dim);
@@ -213,9 +243,44 @@
     display: grid;
     gap: var(--spacing-sm);
   }
+  /* Grouped: a column a group, so the sheet takes the view's width. Its
+     cells are a touch row tall and give some of it up where the view is
+     shorter than the longest group (an iPad mini), so no option is below
+     the fold. */
+  .picker-sheet.grouped {
+    width: min(64rem, 94%);
+    max-height: 96%;
+  }
+  .grouped > .picker-grid {
+    flex: 0 1 auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .picker-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    min-width: 0;
+    min-height: 0;
+  }
+  .picker-group-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-medium);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--label);
+  }
   .picker-option {
     min-height: var(--height-touch);
     font-size: 0.8125rem;
+  }
+  .picker-group > .picker-option {
+    flex: 0 1 var(--height-touch);
+    min-height: 1.75rem;
+    padding: 0 0.125rem;
   }
   /* A pictured option: the picture over its name, the cell square enough to read it. */
   .picker-option.pictured {

@@ -9,8 +9,8 @@
  * - `padLabels`  — the tiles' colours and the labels a whole kit wears.
  * - `padGrid`    — the grid's geometry and the playing clip on it.
  * - `padFx`      — which effects each pad's chain carries (issue #491).
- * - `drumSynthModels` — Drum Synth's types and models, and what a pad's
- *                  `voice` rows are on each (ADR-574).
+ * - `drumSynthModels` — Drum Synth's sounds, which a pad's `sound` row
+ *                  names (ADR-575).
  *
  * Everything is re-exported here, so `$lib/services/drumVirtualMacros`
  * is still the one door.

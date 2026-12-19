@@ -1081,19 +1081,19 @@ export const TOURS = {
 			// A kit of Drum Synths (ADR-574), put on the Autumn track for the shot.
 			{
 				name: 'drumrack-drumsynth-kit',
-				description: 'Drum Rack, Drum Synth kit: the kit row, the Model section waiting for a pad',
+				description: 'Drum Rack, Drum Synth kit: the seven controls every sound has, the Sound button on the pad selected in Live (36)',
 				scenePatch: drumSynthKit,
 				steps: [openInstrument(10)]
 			},
 			{
-				name: 'drumrack-drumsynth-pad',
-				description: 'Drum Synth kit with the kick (pad 36) held: its type, model and the model\'s own knobs',
+				name: 'drumrack-drumsynth-sounds',
+				description: 'Drum Synth kit with the Sound picker open: the 25 sounds, a column a type',
 				scenePatch: drumSynthKit,
-				steps: [openInstrument(10), { hold: '.pad-tile[data-note="36"]' }]
+				steps: [openInstrument(10), { click: '[data-vm-function="sound"] .picker-button' }]
 			},
 			{
-				name: 'drumrack-drumsynth-hat',
-				description: 'Drum Synth kit with the hat (pad 42) held: a model with a switch',
+				name: 'drumrack-drumsynth-pad',
+				description: 'Drum Synth kit with the hat (pad 42) held: the same face, that pad\'s values and sound',
 				scenePatch: drumSynthKit,
 				steps: [openInstrument(10), { hold: '.pad-tile[data-note="42"]' }]
 			},

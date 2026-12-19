@@ -16,7 +16,7 @@ import math
 import re
 from typing import Dict, Optional, Tuple
 
-from .drum_synth_models import DRUM_SYNTH_CLASS_NAME
+from .drum_synth_models import DRUM_SYNTH_CLASS_NAME, SOUND_MAX
 from .path_resolver import PAD_NOTE_MAX
 from ._common import LOM_ERRORS
 from .component_util import safe_class_name as _safe_class_name  # noqa: F401  (re-exported)
@@ -102,7 +102,7 @@ CENSUS_BYTES_SOFT_CAP = 8000
 # --- value kinds --------------------------------------------------------
 
 KIND_T = "t"                 # continuous, 0..1
-KIND_ENUM = "enum"           # integer index (FX Type 0..8)
+KIND_ENUM = "enum"           # integer index (FX Type 0..8, a Drum Synth sound 0..24)
 KIND_SEMITONES = "semitones"  # whole semitones, -48..48, centre 0
 
 PITCH_MIN = -48
@@ -216,6 +216,7 @@ class VirtualMacro:
 
     __slots__ = (
         "name", "kind", "legacy_macro", "bindings", "macro_name", "switch_off_at_floor", "pad_only",
+        "enum_max",
     )
 
     def __init__(
@@ -224,6 +225,7 @@ class VirtualMacro:
         macro_name: Optional[str] = None,
         switch_off_at_floor: bool = True,
         pad_only: bool = False,
+        enum_max: int = FX_TYPE_MAX,
     ) -> None:
         self.name = name
         self.kind = kind
@@ -241,10 +243,12 @@ class VirtualMacro:
         # switch a write always turns on and never off.
         self.switch_off_at_floor = switch_off_at_floor
         # A function that means something on one pad only (a Drum Synth's
-        # model and its knobs, which differ from pad to pad): no kit value
+        # sound: a kit of sixteen kicks is nobody's gesture): no kit value
         # is held, a kit write is refused, and only ``vm.pad.<note>.<fn>``
         # reads or moves it.
         self.pad_only = pad_only
+        # The last index of a ``KIND_ENUM`` function.
+        self.enum_max = enum_max
 
 
 # Binding rows. LOM parameter names read from Live; the DrumCell fx1/fx2
@@ -416,22 +420,12 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
     # the ``DrumPad.mute`` switch (0 / 1) through :class:`PadMuteParam`.
     "chainVolume": VirtualMacro("chainVolume", KIND_T, 0, {}),
     "chainMute": VirtualMacro("chainMute", KIND_ENUM, 0, {}),
-    # One Drum Synth pad's sound (ADR-574): its type (`Sound Type`, 0..8),
-    # the model of that type, the up-to-three knobs that model owns and
-    # its switch, if it has one. Which parameters these are differs from
-    # pad to pad, so the members are worked out per pad in
-    # ``drum_vm_resolve.resolve_drum_synth`` from ``drum_synth_models`` —
-    # the bindings are empty — and the functions are pad rows only.
-    "synthType": VirtualMacro("synthType", KIND_ENUM, 0, {}, pad_only=True),
-    "synthModel": VirtualMacro("synthModel", KIND_ENUM, 0, {}, pad_only=True),
-    "voice1": VirtualMacro("voice1", KIND_T, 0, {}, pad_only=True),
-    "voice2": VirtualMacro("voice2", KIND_T, 0, {}, pad_only=True),
-    "voice3": VirtualMacro("voice3", KIND_T, 0, {}, pad_only=True),
-    "voiceMode": VirtualMacro("voiceMode", KIND_ENUM, 0, {}, pad_only=True),
+    # One Drum Synth pad's sound (ADR-575): its type and the model of that
+    # type as one index into ``drum_synth_models.SOUNDS``. The bindings are
+    # empty: the member is a :class:`DrumSynthSoundParam` over the two
+    # choosers, added per pad in ``drum_vm_resolve``.
+    "sound": VirtualMacro("sound", KIND_ENUM, 0, {}, pad_only=True, enum_max=SOUND_MAX),
 }
-
-#: The pad rows a write to which changes what the pad's ``voice`` rows are.
-SYNTH_SHAPE_FUNCTIONS = frozenset(("synthType", "synthModel"))
 
 #: Functions the ``vm.members`` census leaves out: every pad with a chain
 #: is a member of the pad's own mixer strip, so the counts say nothing, and

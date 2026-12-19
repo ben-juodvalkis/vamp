@@ -39,9 +39,11 @@
     mappedMacroIndices,
     PAD_MIXER_FUNCTIONS,
     padRackGrid,
+    padTileLabels,
     profileFunctions,
     profileForPadClass,
     rackMacroLayout,
+    vmPadProperty,
     type DrumSynthRowControl,
     type SamplerRowControl,
     type SimplerRowControl,
@@ -326,19 +328,30 @@
     pitch: vm.badge('pitch')
   });
 
-  // A Drum Synth kit's row: the kit's controls, then the scoped pad's own
-  // sound (its type, model and that model's controls), which only a pad
-  // row carries, so they read undefined with nothing held.
-  const DRUM_SYNTH_ROW = [
-    'pitch', 'tune', 'decay', 'color', 'volMod', 'timbreMod',
-    'synthType', 'synthModel', 'voice1', 'voice2', 'voice3', 'voiceMode'
-  ] as const satisfies readonly DrumSynthRowControl[];
-  let drumSynthValues = $derived(
-    Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.value(fn)])) as Partial<Record<DrumSynthRowControl, number>>
-  );
-  let drumSynthStates = $derived(
-    Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.state(fn)])) as Record<DrumSynthRowControl, VmState>
-  );
+  // A Drum Synth kit's row: seven controls every sound has, then one pad's
+  // sound (ADR-575): the scoped pad's, else the pad selected in Live, so
+  // choosing one needs no finger on a pad. That pad's row alone carries it.
+  const DRUM_SYNTH_ROW = ['pitch', 'tune', 'decay', 'color', 'volMod', 'timbreMod'] as const;
+  let soundNote = $derived(scopeNote ?? selectedNote);
+  let soundRaw = $derived(soundNote === null ? null : vm.padRaw(soundNote, 'sound'));
+  let soundPad = $derived(soundNote === null ? '' : (padTileLabels(members?.pads ?? []).get(soundNote)?.label ?? ''));
+  let drumSynthValues = $derived({
+    ...Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.value(fn)])),
+    sound: soundRaw ?? undefined
+  } as Partial<Record<DrumSynthRowControl, number>>);
+  let drumSynthStates = $derived({
+    ...Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.state(fn)])),
+    sound: soundRaw === null ? 'none' : 'live'
+  } as Record<DrumSynthRowControl, VmState>);
+  function writeDrumSynth(control: DrumSynthRowControl, value: number) {
+    if (control === 'sound' && scopeNote === null) {
+      if (devicePath && soundNote !== null) {
+        selectedTrackStore.setPropertyValue(devicePath, vmPadProperty(soundNote, 'sound'), value);
+      }
+      return;
+    }
+    vm.write(control, value);
+  }
   let drumSynthBadges = $derived({
     pitch: vm.badge('pitch'),
     tune: vm.badge('tune'),
@@ -517,8 +530,8 @@
         />
       {:else if scopedProfile === 'drumsynth'}
         <!-- Drum Synth kits (ADR-574): Trnsp, Gain over Tune, the Decay ×
-             Color pad and the two mod amounts for the kit, and the held
-             pad's own type, model and model controls. No Filter: a Drum
+             Color pad and the two mod amounts, the same on every sound, and
+             one button for the pad's sound (ADR-575). No Filter: a Drum
              Synth has none. -->
         <DrumSynthControlsRow
           values={drumSynthValues}
@@ -526,8 +539,8 @@
           badges={drumSynthBadges}
           color={controlInk}
           knobSize={kitKnobSize}
-          scoped={scopeNote !== null}
-          onWrite={(control, value) => vm.write(control, value)}
+          {soundPad}
+          onWrite={writeDrumSynth}
           gain={gainSlot}
         />
       {:else if scopedProfile === 'simpler'}

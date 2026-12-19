@@ -273,17 +273,15 @@ Key rules:
   `vm.volMod` (`Vol Mod Amt`) and `vm.timbreMod` (`Timbre Mod Amt`,
   0.5 = none) — listed in the census's `functions` **only on a kit
   that has a member for them** (absent reads as no member). One pad's
-  own sound is six **pad-only** functions, read and written as
-  `vm.pad.<note>.<fn>` alone: `synthType` (`int` 0..8, `Sound Type`),
-  `synthModel` (`int`, the chosen type's own model chooser, `Kick
-  Model` … `FX Model`), `voice1` … `voice3` (`float` 0..1, the knobs the
-  pad's current model owns, in Live's order) and `voiceMode` (`int`, that
-  model's switch); a row the pad's model does not have reads `nil`. The
-  kit rows `vm.synthType` … `vm.voiceMode` read `nil`, a `set` to one is
-  rejected (`per pad`), and the census does not list them. A type or
-  model chosen here or in Live re-resolves the pad and re-emits its
-  subscribed rows; the table of types, models and their parameters is
-  `surface/components/drum_synth_models.py`
+  sound is one **pad-only** function (ADR-575), read and written as
+  `vm.pad.<note>.sound` alone: an `int` 0..24, the pad's `Sound Type`
+  and that type's model as one index, the types in Live's order and each
+  type's models in theirs (0 = Kick 80x … 24 = Liquid). A write sets both
+  choosers, the model first. It reads `nil` on a pad that is not a Drum
+  Synth and for a sound the list does not hold; the kit row `vm.sound`
+  reads `nil`, a `set` to it is rejected (`per pad`), and the census does
+  not list it. A sound chosen in Live re-emits the pad's watched row. The
+  list is `surface/components/drum_synth_models.py`
   (`drumVirtualMacros/drumSynthModels.ts` in the interface);
   a section's switch is the function's first member and turns on above
   1/127 of travel like FX On —

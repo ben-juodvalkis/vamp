@@ -7,7 +7,6 @@
 
 import { cleanParameterName } from '$lib/utils/macroLayoutUtils';
 import {
-	DRUM_SYNTH_PAD_FUNCTIONS,
 	EMPTY_CENSUS,
 	PAD_MIXER_FUNCTIONS,
 	type VmFunction,
@@ -44,7 +43,7 @@ export function vmFunctionState(members: VmMembers | null | undefined, fn: VmFun
 	if ((PAD_MIXER_FUNCTIONS as readonly string[]).includes(fn)) return 'live';
 	// A Drum Synth pad's own sound is a pad row only: whether a pad has it is
 	// that row reading nil or not, which the scope rule answers (`useDrumVm`).
-	if ((DRUM_SYNTH_PAD_FUNCTIONS as readonly string[]).includes(fn)) return 'live';
+	if (fn === 'sound') return 'live';
 	return censusState(members.functions[fn]);
 }
 
@@ -173,8 +172,8 @@ export function hasPluginPads(members: VmMembers | null | undefined): boolean {
  *                  with mapped macros, or plugin-hosted pads).
  * - `drumsynth`  — the Drum Synth row for a kit of Drum Synths (ADR-574):
  *                  Trnsp, Gain and Tune, a Decay × Color pad and the two
- *                  mod amounts for the kit, and, with a pad held, that
- *                  pad's own type, model and model knobs.
+ *                  mod amounts, which every sound has, and one button for
+ *                  the pad's sound (ADR-575).
  */
 export type KitProfile = 'full' | 'pitch-only' | 'sampler' | 'simpler' | 'drumsynth' | 'rack-macros' | 'macro-grid';
 
@@ -318,8 +317,8 @@ export function profileFunctions(profile: KitProfile, macroNames: readonly strin
 				'gain'
 			];
 		case 'drumsynth':
-			// No filter: a Drum Synth has none. The pad's own sound last.
-			return ['pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod', ...DRUM_SYNTH_PAD_FUNCTIONS];
+			// No filter: a Drum Synth has none. One pad's sound last.
+			return ['pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod', 'sound'];
 		case 'rack-macros':
 			return [...macroNames.map((n) => `macro.${n}`), 'pitch', 'filterFreq', 'filterRes', 'gain'];
 		case 'pitch-only':

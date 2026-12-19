@@ -67,6 +67,8 @@
  * every function is `unknown` and renders exactly as Milestone 1 did.
  */
 
+import { DRUM_SYNTH_SOUNDS } from './drumSynthModels';
+
 export const VM = {
 	fx1: 'vm.fx1',
 	fx2: 'vm.fx2',
@@ -94,13 +96,8 @@ export const VM = {
 	timbreMod: 'vm.timbreMod',
 	chainVolume: 'vm.chainVolume',
 	chainMute: 'vm.chainMute',
-	/** One Drum Synth pad's own sound (ADR-574). Pad rows only: the kit rows read nil and refuse a write. */
-	synthType: 'vm.synthType',
-	synthModel: 'vm.synthModel',
-	voice1: 'vm.voice1',
-	voice2: 'vm.voice2',
-	voice3: 'vm.voice3',
-	voiceMode: 'vm.voiceMode',
+	/** One Drum Synth pad's sound (ADR-575), a place in `DRUM_SYNTH_SOUNDS`. A pad row only: the kit row reads nil and refuses a write. */
+	sound: 'vm.sound',
 	members: 'vm.members',
 	/** Live's selected pad on the rack, as a MIDI note (2026-09-08). Read, write, and re-emitted when Live's selection moves. */
 	selectedPad: 'vm.selectedPad',
@@ -156,7 +153,7 @@ export type VmFunction =
 	| 'volMod'
 	| 'timbreMod'
 	| PadMixerFunction
-	| DrumSynthPadFunction;
+	| 'sound';
 
 /**
  * The pad's own mixer strip (2026-09-29): its first chain's volume (0..1,
@@ -168,26 +165,6 @@ export type VmFunction =
 export type PadMixerFunction = 'chainVolume' | 'chainMute';
 
 export const PAD_MIXER_FUNCTIONS: readonly PadMixerFunction[] = ['chainVolume', 'chainMute'];
-
-/**
- * One Drum Synth pad's sound (ADR-574): its type (`Sound Type`, 0..8), the
- * model of that type, the up-to-three knobs that model owns (`t`) and its
- * switch, if it has one. Which parameters these are differs from pad to
- * pad, so they exist as pad rows only (`vm.pad.<note>.<fn>`): the surface
- * refuses a kit write, the census does not count them, and they are never
- * subscribed as kit rows (so not in `VM_FUNCTIONS`). A row the pad's model
- * does not have reads nil. `drumSynthModels` names what each one is.
- */
-export type DrumSynthPadFunction = 'synthType' | 'synthModel' | 'voice1' | 'voice2' | 'voice3' | 'voiceMode';
-
-export const DRUM_SYNTH_PAD_FUNCTIONS: readonly DrumSynthPadFunction[] = [
-	'synthType',
-	'synthModel',
-	'voice1',
-	'voice2',
-	'voice3',
-	'voiceMode'
-];
 
 export const VM_FUNCTIONS: readonly VmFunction[] = [
 	'fx1',
@@ -226,7 +203,7 @@ export type SimplerRowControl = 'attack' | 'release' | 'pitch';
 export type SimplerRowSlot = 'time' | 'pitch';
 
 /** The Drum Synth row's controls (`DrumSynthControlsRow`, ADR-574): the kit's, then one pad's own. */
-export type DrumSynthRowControl = 'pitch' | 'tune' | 'decay' | 'color' | 'volMod' | 'timbreMod' | DrumSynthPadFunction;
+export type DrumSynthRowControl = 'pitch' | 'tune' | 'decay' | 'color' | 'volMod' | 'timbreMod' | 'sound';
 
 export type DrumSynthRowSlot = 'pitch' | 'tune' | 'shape' | 'volMod' | 'timbreMod';
 
@@ -497,9 +474,7 @@ export type VmValueKind = 't' | 'pitch' | 'enum';
 
 export function vmValueKind(fn: string): VmValueKind {
 	if (fn === 'pitch') return 'pitch';
-	if (fn === 'fxType' || fn === 'chainMute') return 'enum';
-	// A Drum Synth pad's type, model and switch are choices, not amounts.
-	if (fn === 'synthType' || fn === 'synthModel' || fn === 'voiceMode') return 'enum';
+	if (fn === 'fxType' || fn === 'chainMute' || fn === 'sound') return 'enum';
 	return 't';
 }
 
@@ -508,7 +483,7 @@ export function clampVmValue(fn: string, value: number): number {
 		case 'pitch':
 			return clampVmPitch(Math.round(value));
 		case 'enum':
-			return Math.max(0, Math.min(8, Math.round(value)));
+			return Math.max(0, Math.min(fn === 'sound' ? DRUM_SYNTH_SOUNDS.length - 1 : 8, Math.round(value)));
 		default:
 			return Math.max(0, Math.min(1, value));
 	}

@@ -134,7 +134,7 @@ describe('drumVirtualMacros — wire names', () => {
 			'vm.members'
 		]);
 		// One Drum Synth pad's sound is a pad row only: never a kit subscription.
-		expect(VM_PROPERTIES.some((name) => /synth|voice/.test(name))).toBe(false);
+		expect(VM_PROPERTIES.some((name) => name === 'vm.sound')).toBe(false);
 		expect(VM.members).toBe('vm.members');
 		expect(VM_PITCH_MIN).toBe(-48);
 		expect(VM_PITCH_MAX).toBe(48);
@@ -542,10 +542,11 @@ describe('pad rows', () => {
 		expect(vmValueKind('macro.Attack')).toBe('t');
 		expect(vmValueKind('pitch')).toBe('pitch');
 		expect(vmValueKind('fxType')).toBe('enum');
-		// A Drum Synth pad's type, model and switch are choices; its knobs amounts.
-		expect(['synthType', 'synthModel', 'voiceMode'].map(vmValueKind)).toEqual(['enum', 'enum', 'enum']);
-		expect(['voice1', 'tune', 'color'].map(vmValueKind)).toEqual(['t', 't', 't']);
-		expect(clampVmValue('synthType', 8)).toBe(8);
+		// A Drum Synth pad's sound is a choice of 25, past fxType's nine.
+		expect(vmValueKind('sound')).toBe('enum');
+		expect(['tune', 'color'].map(vmValueKind)).toEqual(['t', 't']);
+		expect(clampVmValue('sound', 24)).toBe(24);
+		expect(clampVmValue('sound', 40)).toBe(24);
 		expect(clampVmValue('decay', 1.4)).toBe(1);
 		expect(clampVmValue('decay', -0.2)).toBe(0);
 		expect(clampVmValue('pitch', 60.4)).toBe(48);
@@ -854,8 +855,7 @@ describe('the Drum Synth profile (ADR-574)', () => {
 
 	it('opens the kit rows it draws and the pad\'s own sound, and no filter', () => {
 		expect(profileFunctions('drumsynth')).toEqual([
-			'pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod',
-			'synthType', 'synthModel', 'voice1', 'voice2', 'voice3', 'voiceMode'
+			'pitch', 'gain', 'tune', 'decay', 'color', 'volMod', 'timbreMod', 'sound'
 		]);
 	});
 
@@ -868,10 +868,8 @@ describe('the Drum Synth profile (ADR-574)', () => {
 			JSON.stringify({ family: true, functions: { pitch: { members: 24, held: 0 } }, hasMacroMappings: false, padClasses: { DrumCell: 24 }, padCount: 24 })
 		);
 		expect(vmFunctionState(cells, 'tune')).toBe('none');
-		for (const fn of ['synthType', 'synthModel', 'voice1', 'voice2', 'voice3', 'voiceMode'] as const) {
-			expect(vmFunctionState(m, fn)).toBe('live');
-			expect(vmFunctionState(cells, fn)).toBe('live');
-		}
+		expect(vmFunctionState(m, 'sound')).toBe('live');
+		expect(vmFunctionState(cells, 'sound')).toBe('live');
 	});
 });
 

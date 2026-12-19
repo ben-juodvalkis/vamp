@@ -34,6 +34,11 @@ from .drum_vm_state import _MemberEdit, _RackState
 logger = logging.getLogger("looping")
 
 
+#: The pad rows with no deviation to absorb, whose change in Live is
+#: pushed as it stands.
+PUSHED_PAD_FUNCTIONS = ("chainMute", "sound")
+
+
 class EditAbsorbMixin:
     """See the module docstring."""
 
@@ -78,25 +83,26 @@ class EditAbsorbMixin:
                 if st.member_listeners.add(m.param, "value", cb, tag=m.note, on_error=_failed):
                     budget -= 1
         # A pad's mute made in Live (its M button, the chain list's
-        # activator) re-emits that pad's ``chainMute`` row, so the column
-        # beside the held pads follows. Absolute, no deviation to absorb:
-        # the listener only schedules the emit (2026-09-29).
-        for m in st.members.get("chainMute") or ():
-            if m.note < 0 or budget <= 0:
-                continue
-            cb = self._make_pad_mute_callback(st, m.note)
-
-            def _mute_failed(e):
+        # activator) or a Drum Synth's sound chosen there re-emits that
+        # pad's row, so the column beside the held pads and the Sound
+        # button follow. Absolute, no deviation to absorb: the listener
+        # only schedules the emit (2026-09-29, ADR-575).
+        for function in PUSHED_PAD_FUNCTIONS:
+            def _row_failed(e, function=function):
                 self._warn_once(
-                    st.device_path, "memberlistener:chainMute",
-                    "add_mute_listener raised: %s" % e,
+                    st.device_path, "memberlistener:" + function,
+                    "add listener raised: %s" % e,
                 )
 
-            if st.member_listeners.add(
-                m.param, "value", cb, tag=m.note, on_error=_mute_failed,
-                on_missing=lambda: _mute_failed(AttributeError("no add_value_listener")),
-            ):
-                budget -= 1
+            for m in st.members.get(function) or ():
+                if m.note < 0 or budget <= 0:
+                    continue
+                if st.member_listeners.add(
+                    m.param, "value", self._make_pad_row_callback(st, m.note, function),
+                    tag=m.note, on_error=_row_failed,
+                    on_missing=lambda failed=_row_failed: failed(AttributeError("no add_value_listener")),
+                ):
+                    budget -= 1
         logger.debug(
             "DrumVirtualMacroComponent: %s watching %d member parameter(s)",
             st.device_path, len(st.member_listeners),
@@ -117,31 +123,33 @@ class EditAbsorbMixin:
             self._schedule_absorb(st)
         return _on_member_value
 
-    def _make_pad_mute_callback(self, st: _RackState, note: int) -> Callable[[], None]:
-        def _on_pad_mute():
-            if self._disconnected or not self._is_held(st):
+    def _make_pad_row_callback(self, st: _RackState, note: int, function: str) -> Callable[[], None]:
+        def _on_pad_row():
+            # Our own write is echoed by the property channel, and a sound
+            # is two writes: read between them it is a third sound.
+            if self._disconnected or self._fanning_out or not self._is_held(st):
                 return
             if self._schedule_delayed is None:
-                self._emit_pad_mute(st, note)
+                self._emit_pad_row(st, note, function)
                 return
             try:
-                self._schedule_delayed(0, lambda: self._emit_pad_mute(st, note))
+                self._schedule_delayed(0, lambda: self._emit_pad_row(st, note, function))
             except Exception as e:
                 logger.warning(
                     "DrumVirtualMacroComponent: schedule_delayed failed: %s", e,
                 )
-        return _on_pad_mute
+        return _on_pad_row
 
-    def _emit_pad_mute(self, st: _RackState, note: int) -> None:
-        """Re-emit one pad's ``chainMute`` row, if someone is watching it."""
+    def _emit_pad_row(self, st: _RackState, note: int, function: str) -> None:
+        """Re-emit one pad's ``function`` row, if someone is watching it."""
         if self._disconnected or not self._is_held(st):
             return
-        function = "pad.%d.chainMute" % note
-        if function not in st.subscribed:
+        row = "pad.%d.%s" % (note, function)
+        if row not in st.subscribed:
             return
         self._safe_emit(
             V3_PROPERTY_VALUE_ADDRESS,
-            (st.device_path, PROPERTY_PREFIX + function, self._pad_read(st, note, "chainMute")),
+            (st.device_path, PROPERTY_PREFIX + row, self._pad_read(st, note, function)),
         )
 
     def _schedule_absorb(self, st: _RackState) -> None:
@@ -177,19 +185,6 @@ class EditAbsorbMixin:
         for name in sorted(functions):
             fn = self._function(st, name)
             if fn is None or fn.kind != KIND_T:
-                continue
-            if fn.pad_only:
-                # A Drum Synth model knob turned in Live (ADR-574): no kit
-                # value and no deviation to sort it into, the pad's row is
-                # the parameter itself. The listener is one per function,
-                # so every watched pad row of it is read again.
-                for sub in sorted(st.subscribed):
-                    parsed = parse_pad_function(sub)
-                    if parsed is not None and parsed[1] == name:
-                        self._safe_emit(
-                            V3_PROPERTY_VALUE_ADDRESS,
-                            (st.device_path, PROPERTY_PREFIX + sub, self._pad_read(st, parsed[0], name)),
-                        )
                 continue
             try:
                 moved, touched = self._absorb_function(st, fn)

@@ -802,12 +802,7 @@ export const DRUM_SYNTH_KIT_DEVICE = Object.freeze({
 		'vm.pad.36.color': 0.47,
 		'vm.pad.36.volMod': 0.3,
 		'vm.pad.36.timbreMod': 0.5,
-		'vm.pad.36.synthType': 0,
-		'vm.pad.36.synthModel': 1,
-		'vm.pad.36.voice1': 0.2,
-		'vm.pad.36.voice2': 0.65,
-		'vm.pad.36.voice3': null,
-		'vm.pad.36.voiceMode': null,
+		'vm.pad.36.sound': 1,
 		'vm.pad.42.pitch': -6,
 		'vm.pad.42.gain': 0.7,
 		'vm.pad.42.tune': 0.75,
@@ -815,12 +810,7 @@ export const DRUM_SYNTH_KIT_DEVICE = Object.freeze({
 		'vm.pad.42.color': 0.6,
 		'vm.pad.42.volMod': 0.4,
 		'vm.pad.42.timbreMod': 0.5,
-		'vm.pad.42.synthType': 3,
-		'vm.pad.42.synthModel': 0,
-		'vm.pad.42.voice1': 0.3,
-		'vm.pad.42.voice2': 0.7,
-		'vm.pad.42.voice3': null,
-		'vm.pad.42.voiceMode': 1
+		'vm.pad.42.sound': 8
 	})
 });
 

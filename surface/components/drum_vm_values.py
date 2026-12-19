@@ -19,7 +19,6 @@ from typing import Optional, Tuple
 
 from .drum_vm_functions import (
     _LOM_ERRORS,
-    FX_TYPE_MAX,
     KIND_ENUM,
     KIND_SEMITONES,
     KIND_T,
@@ -142,21 +141,21 @@ def member_target(fn: VirtualMacro, m: _Member, value):
 
 def coerce(fn: VirtualMacro, value):
     """A wire value as the function's held value: ``t`` clamped to 0..1, an
-    FX type, or whole semitones clamped ±48. ``None`` when not a number."""
+    enum index, or whole semitones clamped ±48. ``None`` when not a number."""
     v = _float_or_none(value)
     if v is None:
         return None
     if fn.kind == KIND_T:
         return _clamp(v, 0.0, 1.0)
     if fn.kind == KIND_ENUM:
-        return int(_clamp(round(v), 0, FX_TYPE_MAX))
+        return int(_clamp(round(v), 0, fn.enum_max))
     return int(_clamp(round(v), PITCH_MIN, PITCH_MAX))
 
 
 def to_t(fn: VirtualMacro, value) -> float:
     """Held value → macro travel ``0..1`` (for the legacy macro)."""
     if fn.kind == KIND_ENUM:
-        return _clamp(float(value) / FX_TYPE_MAX, 0.0, 1.0)
+        return _clamp(float(value) / fn.enum_max, 0.0, 1.0)
     if fn.kind == KIND_SEMITONES:
         return t_from_semitones(value)
     return _clamp(float(value), 0.0, 1.0)
@@ -165,7 +164,7 @@ def to_t(fn: VirtualMacro, value) -> float:
 def from_t(fn: VirtualMacro, t: float):
     """Macro travel ``0..1`` → held value (seeding from a mapped macro)."""
     if fn.kind == KIND_ENUM:
-        return int(_clamp(round(t * FX_TYPE_MAX), 0, FX_TYPE_MAX))
+        return int(_clamp(round(t * fn.enum_max), 0, fn.enum_max))
     if fn.kind == KIND_SEMITONES:
         return int(_clamp(round(semitones_from_t(t)), PITCH_MIN, PITCH_MAX))
     return _clamp(t, 0.0, 1.0)

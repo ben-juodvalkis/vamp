@@ -7,17 +7,18 @@
    * takes values, states and badges and reports a write; the parent
    * decides what a write means (the kit, or the held pads).
    *
-   * The face: Kit (Trnsp the full-height box, then the view's Gain over
-   * Tune, the same Kit columns every Drum Rack kit draws first) · Decay /
-   * Color (one pad, decay across and color up) · Mod (how far the pad's
-   * mod source moves its level and its timbre) · Model. A Drum Synth has
-   * no filter, so the view's Filter pad is not drawn.
+   * The face is the same whatever the pads play (ADR-575): Kit (Trnsp the
+   * full-height box, then the view's Gain over Tune, the same Kit columns
+   * every Drum Rack kit draws first) · Decay / Color (one pad, decay across
+   * and color up) · Mod (how far the pad's mod source moves its level and
+   * its timbre) · Sound. Every one of Drum Synth's 25 sounds has the first
+   * seven, so nothing moves or goes dead when a sound changes. A Drum Synth
+   * has no filter, so the view's Filter pad is not drawn. The knobs a sound
+   * has to itself (a kick's Click, a hat's Noise) are Live's.
    *
-   * The Model section is ONE pad's: its type (Kick, Snare …), the model of
-   * that type, and the knobs and switch that model owns, which differ from
-   * pad to pad, so they have no kit value. With nothing held it says so;
-   * hold or latch a pad and it is that pad's. The knobs' names come from
-   * the pad's own type and model (`drumSynthModel`).
+   * Sound is one button, and ONE pad's: the held pad's, else the pad
+   * selected in Live, which its header names. A tap opens every sound, a
+   * column a type.
    */
   import DeviceXY from '../../../device-panel/DeviceXY.svelte';
   import DeviceSlider from '../../../device-panel/DeviceSlider.svelte';
@@ -30,22 +31,22 @@
   import PanelEyebrow from '../panel/PanelEyebrow.svelte';
   import {
     DRUM_SYNTH_PITCH_RANGE,
-    DRUM_SYNTH_TYPE_NAMES,
+    DRUM_SYNTH_SOUNDS,
+    DRUM_SYNTH_TYPES,
     combineVmStates,
-    drumSynthModel,
-    drumSynthType,
+    drumSynthSound,
     vmStateAcceptsWrites,
     type DrumSynthRowControl,
     type DrumSynthRowSlot,
     type VmState
   } from '$lib/services/drumVirtualMacros';
   import type { DeviceColorScheme } from '$lib/config/devicePresets';
-  import { press } from '$lib/actions';
 
-  const VOICES = ['voice1', 'voice2', 'voice3'] as const;
+  const SOUND_NAMES = DRUM_SYNTH_SOUNDS.map((sound) => sound.short);
+  const SOUND_GROUPS = DRUM_SYNTH_TYPES.map((type) => ({ label: type.name, count: type.models.length }));
 
   interface Props {
-    /** `t` for the knobs and the pad, semitones for pitch, the index for the type, model and switch. A missing entry shows the control at rest. */
+    /** `t` for the knobs and the pad, semitones for pitch, the index for the sound. A missing entry shows the control at rest. */
     values: Partial<Record<DrumSynthRowControl, number>>;
     /** Per control; a missing entry is `live`. */
     states?: Partial<Record<DrumSynthRowControl, VmState>>;
@@ -57,11 +58,11 @@
     gain?: Snippet<[knob?: boolean]>;
     /** Tune's size, the view's Gain's: the Kit column's knobs are one size. */
     knobSize?: 'm' | 'l';
-    /** True while a pad is held or latched: the Model section is that pad's. */
-    scoped?: boolean;
+    /** The label of the pad the Sound button is for, where its tile has one. */
+    soundPad?: string;
   }
 
-  let { values, states = {}, badges = {}, color, onWrite, gain, knobSize = 'l', scoped = false }: Props = $props();
+  let { values, states = {}, badges = {}, color, onWrite, gain, knobSize = 'l', soundPad = '' }: Props = $props();
 
   function t(control: DrumSynthRowControl, atRest: number): number {
     const v = values[control];
@@ -81,18 +82,11 @@
   let volModState = $derived(stateOf('volMod'));
   let timbreModState = $derived(stateOf('timbreMod'));
 
-  // The held pad's own sound. Its type and model are indices into Live's
-  // lists; unread (or a pad that is not a Drum Synth) they are undefined
-  // and the section draws its choosers empty.
-  let typeIndex = $derived(typeof values.synthType === 'number' ? Math.round(values.synthType) : undefined);
-  let modelIndex = $derived(typeof values.synthModel === 'number' ? Math.round(values.synthModel) : undefined);
-  let type = $derived(drumSynthType(typeIndex));
-  let model = $derived(drumSynthModel(typeIndex, modelIndex));
-  let typeState = $derived(stateOf('synthType'));
-  let modeIndex = $derived(typeof values.voiceMode === 'number' ? Math.round(values.voiceMode) : -1);
+  let sound = $derived(drumSynthSound(values.sound));
+  let soundState = $derived(stateOf('sound'));
 </script>
 
-<FaceGrid sections={[2, 2, 1, 3]} class="vm-drumsynth-row">
+<FaceGrid sections={[2, 3, 1, 2]} class="vm-drumsynth-row">
   <FaceSection span={2}>
     {#snippet head()}<PanelEyebrow title="Kit" color={color.primary} />{/snippet}
     <div class="kit-split face-span-all">
@@ -137,7 +131,7 @@
     </div>
   </FaceSection>
   <FaceSeam ink={color.primary} />
-  <FaceSection span={2}>
+  <FaceSection span={3}>
     {#snippet head()}<PanelEyebrow title="Decay / Color" color={color.primary} />{/snippet}
     <VmSlot state={shapeState} class="face-span-all min-w-0" fn="decay|color" badge={badges.shape}>
       <DeviceXY
@@ -191,93 +185,22 @@
     </div>
   </FaceSection>
   <FaceSeam ink={color.primary} />
-  <FaceSection span={3}>
-    {#snippet head()}<PanelEyebrow title="Model" color={color.primary} />{/snippet}
-    {#if !scoped}
-      <!-- Nothing held: a pad's sound is its own, so there is no kit value to show. -->
-      <div class="ds-hint face-span-all" data-vm-synth="idle">
-        <div class="ds-hint-title">Hold a pad</div>
-        <div class="ds-hint-detail">for its type, model and the model's own controls</div>
-      </div>
-    {:else}
-      <div class="ds-model face-span-all" data-vm-synth={model?.name ?? 'unread'}>
-        <div class="ds-pick">
-          <VmSlot state={typeState} class="ds-pick-type min-w-0" fn="synthType">
-            <ChoicePicker
-              options={DRUM_SYNTH_TYPE_NAMES}
-              selected={type ? typeIndex : undefined}
-              onSelect={(index) => write('synthType', index)}
-              label="Drum Synth type"
-              caption="Type"
-              tint={color.primary}
-              ghost={typeState === 'none'}
-            />
-          </VmSlot>
-          <!-- The type's models, one button each: a `use:press`, since this
-               row is worked with a pad held under another finger. -->
-          <VmSlot state={stateOf('synthModel')} class="ds-pick-model min-w-0" fn="synthModel">
-            <div class="device-segmented seg-grid ds-models" role="group" aria-label="Model" style="--btn-tint: {color.primary};">
-              {#each type?.models ?? [] as option, index (option.name)}
-                <button
-                  type="button"
-                  class="device-segment ds-option"
-                  class:active={modelIndex === index}
-                  aria-pressed={modelIndex === index}
-                  aria-label={option.name}
-                  use:press={{ onPress: () => write('synthModel', index), touchAction: 'none' }}
-                >
-                  {option.short}
-                </button>
-              {/each}
-            </div>
-          </VmSlot>
-        </div>
-        <div class="ds-voice">
-          {#if model && model.knobs.length === 0 && !model.mode}
-            <div class="ds-hint ds-hint-inline">
-              <div class="ds-hint-detail">{model.name} has no controls of its own</div>
-            </div>
-          {/if}
-          {#each model?.knobs ?? [] as knob, index (knob.param)}
-            {@const fn = VOICES[index]}
-            <VmSlot state={stateOf(fn)} class="flex-1 flex flex-col min-w-0" {fn} badgeAt="edge">
-              <DeviceSlider
-                value={t(fn, 0)}
-                labelOrientation="horizontal"
-                title={knob.label}
-                face="knob"
-                knobSize="m"
-                knobFit
-                {color}
-                isGhost={stateOf(fn) === 'none'}
-                onInteraction={(value) => write(fn, value)}
-              />
-            </VmSlot>
-          {/each}
-          {#if model?.mode}
-            {@const mode = model.mode}
-            <VmSlot state={stateOf('voiceMode')} class="flex-1 flex flex-col min-w-0" fn="voiceMode">
-              <div class="ds-mode">
-                <div class="ds-mode-name">{mode.label}</div>
-                <div class="device-segmented ds-mode-options" role="group" aria-label={mode.label} style="--btn-tint: {color.primary};">
-                  {#each mode.options as option, index (option)}
-                    <button
-                      type="button"
-                      class="device-segment ds-option"
-                      class:active={modeIndex === index}
-                      aria-pressed={modeIndex === index}
-                      use:press={{ onPress: () => write('voiceMode', index), touchAction: 'none' }}
-                    >
-                      {option}
-                    </button>
-                  {/each}
-                </div>
-              </div>
-            </VmSlot>
-          {/if}
-        </div>
-      </div>
-    {/if}
+  <FaceSection span={2}>
+    {#snippet head()}<PanelEyebrow title={soundPad ? `Sound · ${soundPad}` : 'Sound'} color={color.primary} />{/snippet}
+    <!-- Not a VmSlot: the picker opens over its nearest positioned ancestor,
+         which has to be the view. -->
+    <div class="ds-sound face-span-all" data-vm-function="sound" data-vm-state={soundState}>
+      <ChoicePicker
+        options={SOUND_NAMES}
+        groups={SOUND_GROUPS}
+        selected={sound ? values.sound : undefined}
+        onSelect={(index) => write('sound', index)}
+        label={soundPad ? `Sound for ${soundPad}` : 'Sound'}
+        caption={sound?.type}
+        tint={color.primary}
+        ghost={soundState === 'none'}
+      />
+    </div>
   </FaceSection>
 </FaceGrid>
 
@@ -306,121 +229,10 @@
     min-width: 0;
   }
 
-  /* ---- Model: the choosers on one line, the model's controls under it. */
-  .ds-model {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--central-gap);
-    min-width: 0;
-    min-height: 0;
-  }
-  .ds-pick {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: var(--central-gap);
-    min-width: 0;
-    --picker-h: var(--height-touch, 44px);
-  }
-  .ds-models {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    height: var(--height-touch, 44px);
-  }
-  .ds-option {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2px;
-    min-width: 0;
-    min-height: 0;
-    font-size: 0.8125rem;
-    line-height: 1.1;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .ds-voice {
-    display: flex;
-    gap: var(--central-gap);
-    min-width: 0;
-    min-height: 0;
-  }
-  .ds-mode {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    gap: 0.25rem;
-    height: 100%;
-    min-height: 0;
-  }
-  .ds-mode-name {
-    font-size: 0.75rem;
-    font-weight: var(--font-weight-medium);
-    text-align: center;
-    color: var(--label);
-  }
-  .ds-mode-options {
-    display: flex;
-    flex-direction: column;
-    flex: 0 1 auto;
-    min-height: 0;
-  }
-  .ds-mode-options > .ds-option {
-    flex: 1 1 0;
-    min-height: 1.75rem;
-  }
-
-  /* ---- The card that stands where a pad's sound will: a flat well, the
-     way the pitch-only kit names its class. */
-  .ds-hint {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: var(--surface-well);
-    color: var(--foreground);
-    font-family: var(--font-sans);
-    text-align: center;
-    padding: 0.5rem;
-    min-width: 0;
-    min-height: 0;
-  }
-  .ds-hint-inline {
-    flex: 1 1 0;
-    border-color: transparent;
-    background: none;
-  }
-  .ds-hint-title {
-    font-size: 1.125rem;
-    font-weight: var(--font-weight-medium);
-    letter-spacing: 0.02em;
-    line-height: 1.1;
-  }
-  .ds-hint-detail {
-    font-size: 0.8125rem;
-    font-weight: var(--font-weight-medium);
-    color: var(--signal-dim);
-  }
-
-  /* Ink (ADR-544): an option's word is a label, the chosen one ON's block;
-     the card is a slab with no drawn edge. */
-  :global([data-grammar="flat"]) .ds-option {
-    font-weight: var(--font-weight-medium);
-    color: var(--label);
-  }
-  :global([data-grammar="flat"]) .ds-option.active {
-    background: var(--on-bg);
-    color: var(--on-fg);
-  }
-  :global([data-grammar="flat"]) .ds-hint {
-    border-color: transparent;
-    color: var(--label);
-  }
-  :global([data-grammar="flat"]) .ds-hint-detail {
-    color: var(--value);
+  /* The Sound button fills its section: the type small over the model. */
+  .ds-sound {
+    --picker-h: 100%;
+    --picker-value-size: 1.5rem;
+    --picker-caption-size: 1rem;
   }
 </style>

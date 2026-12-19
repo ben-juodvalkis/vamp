@@ -291,7 +291,6 @@ from .drum_vm_functions import (
     SHIFT_RELEASE_IDLE_MS,
     SELECTED_PAD_PROPERTY,
     STALE_READ_WINDOW_MS,
-    SYNTH_SHAPE_FUNCTIONS,
     TOGGLE_ON_ABOVE_T,
     V3_PROPERTY_VALUE_ADDRESS,
     VirtualMacro,
@@ -546,8 +545,8 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         if fn is None:
             return False, None, "unknown virtual macro %r" % function
         if fn.pad_only:
-            # A Drum Synth's model and its knobs differ from pad to pad
-            # (ADR-574): there is no kit value to hold or fan out.
+            # A Drum Synth's sound is one pad's (ADR-575): there is no kit
+            # value to hold or fan out.
             return False, None, "%s is set per pad (%s<note>.%s)" % (
                 PROPERTY_PREFIX + function, PAD_PROPERTY_PREFIX, function,
             )
@@ -1234,7 +1233,6 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         )
         self._attach_member_listeners(st)
         self._attach_name_listeners(st, walk.instruments)
-        self._attach_shape_listeners(st, walk.shape_params)
 
     # --- member value space (``drum_vm_values``) ---------------------------
     #
@@ -1476,7 +1474,7 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
             span = member.max - member.min
             return _clamp((v - member.min) / span, 0.0, 1.0) if span > 0 else 0.0
         if fn.kind == KIND_ENUM:
-            return int(_clamp(round(v), 0, FX_TYPE_MAX))
+            return int(_clamp(round(v), 0, fn.enum_max))
         # A re-seed while the sequencer holds a shift must not fold that
         # shift into the global (permute ADR-020).
         return int(_clamp(round(v) - st.shift, PITCH_MIN, PITCH_MAX))
@@ -1696,7 +1694,7 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
             v = _float_or_none(self._read_value(member.param))
             if v is None:
                 return None
-            return int(_clamp(round(v), 0, FX_TYPE_MAX))
+            return int(_clamp(round(v), 0, fn.enum_max))
         return self._member_fn_value(member)
 
     def _apply_pad(self, st: _RackState, note: int, fn: VirtualMacro, value) -> int:
@@ -1734,13 +1732,6 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         wrote, switched_on = self._write_members(st, fn, members, value, absolute=True)
         if switched_on and st.missing.get(fn.name):
             wrote += self._grow_sections(st, fn, members, value, note=note, absolute=True)
-        if wrote and fn.name in SYNTH_SHAPE_FUNCTIONS:
-            # The pad now plays another model, so its ``voice`` rows are
-            # other parameters (ADR-574): re-read the kit and push every
-            # watched row. The parameter's own listener asks for the same
-            # when Live dispatches it after the fan-out; once is enough.
-            st.dirty = True
-            self._schedule_reseed(st)
         return wrote
 
     def _selected_pad_note(self, st: _RackState) -> Optional[int]:
@@ -1956,35 +1947,6 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
 
     def _detach_name_listeners(self, st: _RackState) -> None:
         st.name_listeners.clear()
-
-    # --- Drum Synth type / model (ADR-574) -----------------------------------
-
-    def _attach_shape_listeners(self, st: _RackState, params: list[object]) -> None:
-        """Watch each Drum Synth pad's ``Sound Type``, its model chooser and
-        its model's switch. A type or model changed in Live's own device
-        view puts other parameters behind the pad's ``voice`` rows and fires
-        nothing else this component observes, so this is what re-reads the
-        kit and re-emits the watched rows; the switch rides along because a
-        quantized member has no value listener of its own. Mark and
-        schedule only, as every listener here. They share the instrument
-        ``name`` listeners' bag: both are dropped and rebuilt by every
-        resolve. At most three a pad."""
-        if self._disconnected or not params:
-            return
-        change = self._make_change_callback(st, "synth_shape")
-
-        def _on_shape():
-            # Our own write is followed by its own re-seed (``_apply_pad``).
-            if not self._fanning_out:
-                change()
-
-        for param in params:
-            st.name_listeners.add(
-                param, "value", _on_shape, tag=st.device_path,
-                on_error=lambda e: self._warn_once(
-                    st.device_path, "shapelistener", f"add_value_listener raised: {e}",
-                ),
-            )
 
     def _is_held(self, st: _RackState) -> bool:
         return self._states.get(st.device_path) is st

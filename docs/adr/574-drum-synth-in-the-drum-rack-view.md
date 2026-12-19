@@ -1,7 +1,9 @@
 # ADR-574: Drum Synth in the Drum Rack view
 
 ## Status
-**Accepted** (2026-12-19), for testing on the rig. Extends ADR-428.
+**Accepted** (2026-12-19), for testing on the rig. Extends ADR-428. Its
+pad-sound decision (the six pad-only functions and the Model section) is
+superseded by [ADR-575](575-one-sound-button-for-a-drum-synth-pad.md).
 
 ## Context
 Ben asked for control of the Drum Synth devices in his open set (`80s Drum
