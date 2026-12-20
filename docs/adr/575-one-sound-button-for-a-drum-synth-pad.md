@@ -84,5 +84,24 @@ panels imply, and Ableton's own kits and presets leave it at odd values
   wherever the pad went.
 - Not done: the number on the slider is its own -24..24, not Live's percent.
 
+## Addendum: a Drum Synth on a track of its own (2026-12-19)
+The row only appeared on a Drum Rack: a Drum Synth straight on a track was no
+instrument to the app, so its track opened the clip view and listed it among
+the effects. Ben had one in his set and asked for the view.
+
+- **The same row, on the same cells** (`DrumSynthCentralView`), as one
+  Sampler shares the Sampler kit's: "Kit" reads "Global", and Type and Model
+  are the device's. Only the controls every sound has, as on a kit.
+- **No surface in it.** It reads and writes Live's parameters by name, so it
+  works on a running Live with no restart. Trnsp writes only the one of
+  Transpose and Tune in use, where a kit writes both: the surface can put a
+  gesture in one undo step and the interface cannot. A tap on Type or Model
+  hands the pitch over first, so Trnsp stays put; a sound changed in Live
+  shows what that sound's own parameter holds.
+- **The octave is still the notes'.** The clip view's ±12 and Permute's pitch
+  lane move the clip's notes here, as on any instrument that is not a kit (or,
+  for Permute, a Simpler). Whether a Drum Synth follows the note it is played
+  with is not measured.
+
 ## Tags
 `drum-rack`, `drum-synth`, `virtual-macros`, `central-view`, `surface`

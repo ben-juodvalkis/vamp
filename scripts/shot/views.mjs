@@ -1328,6 +1328,8 @@ function instrumentSwapStates() {
 			['Filter Res', 0, 1.25, 0.091]
 		].map(([n, min, max, v]) => [n, n, min, max, v, ''])],
 		['simpler', 'Simpler', 'OriginalSimpler'],
+		// One Drum Synth on a track (ADR-575): the kit's row, by name.
+		['drumsynth', 'Drum Synth', 'DrumSynth', referenceParams('Drum_Synth')],
 		['instrument-rack', 'Instrument Rack', 'InstrumentGroupDevice',
 			macros(['Cutoff', 'Resonance', 'Attack', 'Release', 'Drive', 'Space', 'Macro 7', 'Macro 8'])],
 		// Two macros whose first word is XY play as one pad, placed where

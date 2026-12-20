@@ -127,6 +127,8 @@ export const CENTRAL_VIEW_REGISTRY: ViewRegistry = {
 		// 'drumrack-komplete-kontrol' subtype falls through to `default`
 		// like any other unknown subtype.
 		'drumrack': () => import('./views/DrumRackCentralView.svelte'),
+		// One Drum Synth on a track; a kit of them is 'drumrack'.
+		'drumsynth': () => import('./views/DrumSynthCentralView.svelte'),
 		'electric': () => import('./views/ElectricCentralView.svelte'),
 		'instrument-rack': () => import('./views/InstrumentRackCentralView.svelte'),
 		'instrument-rack-pattern': () => import('./views/InstrumentRackPatternCentralView.svelte'),

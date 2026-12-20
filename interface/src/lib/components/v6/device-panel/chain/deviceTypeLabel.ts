@@ -81,6 +81,7 @@ const CLASS_LABELS: Record<string, string> = {
 	MultiSampler: 'Sampler',
 	OriginalSimpler: 'Simpler',
 	DrumCell: 'Drum Sampler',
+	DrumSynth: 'Drum Synth',
 	InstrumentImpulse: 'Impulse',
 	StringStudio: 'Tension',
 	AuPluginDevice: 'Audio Unit',

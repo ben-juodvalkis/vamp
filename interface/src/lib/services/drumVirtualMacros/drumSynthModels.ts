@@ -62,6 +62,23 @@ export function drumSynthSound(index: number | null | undefined): DrumSynthSound
 	return DRUM_SYNTH_SOUNDS[Math.round(index)] ?? null;
 }
 
+/** The place in `DRUM_SYNTH_SOUNDS` of `Sound Type` `type` with its model chooser at `model`, or null when there is none. */
+export function drumSynthSoundIndex(type: number | undefined, model: number | undefined): number | null {
+	if (type === undefined || model === undefined) return null;
+	const models = DRUM_SYNTH_TYPES[Math.round(type)]?.models;
+	return models?.[Math.round(model)] ? firstDrumSynthSound(Math.round(type)) + Math.round(model) : null;
+}
+
+/** The models pitched by `Tune`; the rest are pitched by `Transpose`. The surface's `TUNE_MODELS`, which says where it was read. */
+export const DRUM_SYNTH_TUNE_MODELS: ReadonlySet<string> = new Set([
+	'Snare TR', 'Snare Acoustic', 'Rim TR', 'Zapp', 'HiHat TR', 'HiHat Digi', 'Spark', 'Clap TR', 'Cymbal TR', 'Cymbal RH', 'Cow TR'
+]);
+
+/** The parameter that pitches a sound; `Transpose` for one the list does not hold. */
+export function drumSynthPitchParam(sound: DrumSynthSound | null): 'Transpose' | 'Tune' {
+	return sound && DRUM_SYNTH_TUNE_MODELS.has(sound.name) ? 'Tune' : 'Transpose';
+}
+
 /** The next type round from `sound`'s, FX back to Kick. */
 export function nextDrumSynthType(sound: DrumSynthSound): number {
 	return (sound.typeIndex + 1) % DRUM_SYNTH_TYPES.length;
@@ -76,4 +93,23 @@ export function firstDrumSynthSound(typeIndex: number): number {
 export function nextDrumSynthModel(index: number): number {
 	const { typeIndex } = DRUM_SYNTH_SOUNDS[index];
 	return DRUM_SYNTH_SOUNDS[index + 1]?.typeIndex === typeIndex ? index + 1 : firstDrumSynthSound(typeIndex);
+}
+
+/**
+ * What a tap on Type or Model picks next, as a place in
+ * `DRUM_SYNTH_SOUNDS` (null: no sound to step from). It keeps the sound
+ * each `key` (a pad, or a device) was last on per type, so going round the
+ * types comes back to a pad's own 90x, not to the first kick in the list.
+ */
+export function drumSynthStepper(): (key: string, sound: number | null | undefined, part: 'type' | 'model') => number | null {
+	const lastOfType = new Map<string, number>();
+	return (key, sound, part) => {
+		const from = drumSynthSound(sound);
+		if (from === null) return null;
+		const index = DRUM_SYNTH_SOUNDS.indexOf(from);
+		if (part === 'model') return nextDrumSynthModel(index);
+		lastOfType.set(`${key}|${from.typeIndex}`, index);
+		const type = nextDrumSynthType(from);
+		return lastOfType.get(`${key}|${type}`) ?? firstDrumSynthSound(type);
+	};
 }

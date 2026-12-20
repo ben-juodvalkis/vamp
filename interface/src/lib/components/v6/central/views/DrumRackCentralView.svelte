@@ -31,17 +31,13 @@
   import DeviceEmptyState from '../DeviceEmptyState.svelte';
   import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
   import {
-    DRUM_SYNTH_SOUNDS,
     VM,
     VM_PITCH_MIN,
     VM_PITCH_MAX,
     combineVmStates,
-    drumSynthSound,
-    firstDrumSynthSound,
+    drumSynthStepper,
     kitClassSummary,
     mappedMacroIndices,
-    nextDrumSynthModel,
-    nextDrumSynthType,
     PAD_MIXER_FUNCTIONS,
     padRackGrid,
     padTileLabels,
@@ -354,18 +350,10 @@
       selectedTrackStore.setPropertyValue(devicePath, vmPadProperty(soundNote, 'sound'), value);
     }
   }
-  // The sound each pad was last on, per type: going round the types comes
-  // back to a pad's own 90x, not to the first kick in the list.
-  const lastOfType = new Map<string, number>();
+  const nextSound = drumSynthStepper();
   function stepSound(part: 'type' | 'model') {
-    const from = drumSynthSound(soundRaw);
-    if (from === null) return;
-    const index = DRUM_SYNTH_SOUNDS.indexOf(from);
-    if (part === 'model') return writeSound(nextDrumSynthModel(index));
-    const key = (type: number) => `${devicePath}|${soundNote}|${type}`;
-    lastOfType.set(key(from.typeIndex), index);
-    const type = nextDrumSynthType(from);
-    writeSound(lastOfType.get(key(type)) ?? firstDrumSynthSound(type));
+    const next = nextSound(`${devicePath}|${soundNote}`, soundRaw, part);
+    if (next !== null) writeSound(next);
   }
   let drumSynthBadges = $derived({
     pitch: vm.badge('pitch'),
@@ -543,7 +531,7 @@
           filter={filterSlot}
         />
       {:else if scopedProfile === 'drumsynth'}
-        <!-- Drum Synth kits (ADR-574): Trnsp, Gain over Tune, the Decay ×
+        <!-- Drum Synth kits (ADR-574): Trnsp, Gain, the Decay ×
              Color pad and the two mod amounts, the same on every sound, and
              two buttons that step the pad's sound (ADR-575). No Filter: a
              Drum Synth has none. -->

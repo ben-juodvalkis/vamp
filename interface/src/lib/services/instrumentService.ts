@@ -54,6 +54,7 @@ export type InstrumentType =
   | 'meld'            // Meld (InstrumentMeld) synthesizer
   | 'sampler'         // Sampler
   | 'simpler'         // Simpler
+  | 'drumsynth'       // Drum Synth on a track (a kit of them is 'drumrack')
   | 'omnisphere'      // AuPluginDevice with Omnisphere name
   | 'komplete-kontrol' // AuPluginDevice with Komplete Kontrol name
   | 'plugin'          // Generic plugin instrument
@@ -72,6 +73,7 @@ const INSTRUMENT_CLASSES = [
   'InstrumentMeld',       // Meld synthesizer
   'MultiSampler',         // Sampler (LOM class_name is MultiSampler, not Sampler)
   'OriginalSimpler',      // Simpler
+  'DrumSynth',            // Drum Synth (Live 13)
   'AuPluginDevice',       // Audio Unit plugins
   'PluginDevice'          // VST plugins
 ];
@@ -158,6 +160,7 @@ class InstrumentService {
     if (className === 'InstrumentMeld') return 'meld';
     if (className === 'MultiSampler') return 'sampler';
     if (className === 'OriginalSimpler') return 'simpler';
+    if (className === 'DrumSynth') return 'drumsynth';
 
     // Instrument rack
     if (className === 'InstrumentGroupDevice') return 'instrument-rack';

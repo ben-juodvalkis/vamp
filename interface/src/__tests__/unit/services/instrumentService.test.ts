@@ -158,6 +158,12 @@ describe('instrumentService', () => {
 			expect(instrumentService.identifyInstrumentType(info)).toBe('drift');
 		});
 
+		it('should identify a Drum Synth on a track as drumsynth', () => {
+			const info = createInstrumentInfo(0, 'DrumSynth', 'Drum Synth');
+			expect(instrumentService.identifyInstrumentType(info)).toBe('drumsynth');
+			expect(instrumentService.isInstrumentClass('DrumSynth')).toBe(true);
+		});
+
 		it('should identify Sampler (MultiSampler) as sampler', () => {
 			const info = createInstrumentInfo(0, 'MultiSampler', 'Sampler');
 			expect(instrumentService.identifyInstrumentType(info)).toBe('sampler');

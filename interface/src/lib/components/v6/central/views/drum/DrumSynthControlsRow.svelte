@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
    * DrumSynthControlsRow — the `drumsynth` profile's row: a kit of Drum
-   * Synths (ADR-574).
+   * Synths (ADR-574), and one Drum Synth on a track of its own
+   * (`DrumSynthCentralView`).
    *
    * A dumb row, the shape the DrumCell, Simpler and Sampler rows have: it
    * takes values, states and badges and reports a write; the parent
@@ -54,13 +55,15 @@
     onWrite: (control: DrumSynthRowControl, value: number) => void;
     /** The view's Gain: a knob (`gain(true)`) in the middle of its column, as on a Simpler kit, Trnsp the full-height column beside. */
     gain?: Snippet<[knob?: boolean]>;
+    /** The first section's name: "Kit", or "Global" on a single Drum Synth. */
+    kitTitle?: string;
     /** The label of the pad the Sound buttons are for, where its tile has one. */
     soundPad?: string;
     /** A tap on Type or Model: that part of the pad's sound steps to the next. */
     onStepSound?: (part: 'type' | 'model') => void;
   }
 
-  let { values, states = {}, badges = {}, color, onWrite, gain, soundPad = '', onStepSound }: Props = $props();
+  let { values, states = {}, badges = {}, color, onWrite, gain, kitTitle = 'Kit', soundPad = '', onStepSound }: Props = $props();
 
   function t(control: DrumSynthRowControl, atRest: number): number {
     const v = values[control];
@@ -88,7 +91,7 @@
 
 <FaceGrid sections={[2, 3, 1, 2]} class="vm-drumsynth-row">
   <FaceSection span={2}>
-    {#snippet head()}<PanelEyebrow title="Kit" color={color.primary} />{/snippet}
+    {#snippet head()}<PanelEyebrow title={kitTitle} color={color.primary} />{/snippet}
     <div class="kit-split face-span-all">
       <div class="ds-col">
         <!-- Trnsp, Transpose or Tune by the pad's sound, on ±24 (the samplers' is ±48). -->

@@ -15,8 +15,12 @@ import DRUM_SYNTH from '../../../../../docs/reference/instruments/dumps/Drum_Syn
 import {
 	DRUM_SYNTH_PITCH_RANGE,
 	DRUM_SYNTH_SOUNDS,
+	DRUM_SYNTH_TUNE_MODELS,
 	DRUM_SYNTH_TYPES,
+	drumSynthPitchParam,
 	drumSynthSound,
+	drumSynthSoundIndex,
+	drumSynthStepper,
 	firstDrumSynthSound,
 	nextDrumSynthModel,
 	nextDrumSynthType
@@ -55,6 +59,15 @@ describe('drumSynthModels — the list is the device', () => {
 		).toEqual(DRUM_SYNTH_TYPES.map((t) => ({ name: t.name, modelParam: t.modelParam, models: t.models.map((m) => m.name) })));
 	});
 
+	it("pitches the surface's eleven models by Tune and the rest by Transpose", () => {
+		const table = readFileSync(resolve(process.cwd(), '../surface/components/drum_synth_models.py'), 'utf8');
+		const listed = /TUNE_MODELS = frozenset\(\(([^)]*)\)\)/.exec(table)?.[1] ?? '';
+		expect([...listed.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([...DRUM_SYNTH_TUNE_MODELS].sort());
+		const byTune = DRUM_SYNTH_SOUNDS.filter((s) => drumSynthPitchParam(s) === 'Tune');
+		expect(byTune).toHaveLength(11);
+		expect(drumSynthPitchParam(null)).toBe('Transpose');
+	});
+
 	it("Transpose runs ±24 on the device, half the samplers' range", () => {
 		const transpose = PARAMS.get('Transpose');
 		expect([transpose?.min, transpose?.max]).toEqual([-DRUM_SYNTH_PITCH_RANGE, DRUM_SYNTH_PITCH_RANGE]);
@@ -73,7 +86,34 @@ describe('drumSynthModels — reading a pad', () => {
 	});
 });
 
+describe('drumSynthModels — reading a device', () => {
+	it("finds every sound by its type and its type's model", () => {
+		DRUM_SYNTH_SOUNDS.forEach((sound, i) => {
+			const model = i - firstDrumSynthSound(sound.typeIndex);
+			expect(drumSynthSoundIndex(sound.typeIndex, model), sound.name).toBe(i);
+		});
+	});
+
+	it('answers null for a chooser not read yet, a later type and a later model', () => {
+		for (const [type, model] of [[undefined, 0], [0, undefined], [9, 0], [0, 3], [-1, 0]] as const) {
+			expect(drumSynthSoundIndex(type, model)).toBeNull();
+		}
+	});
+});
+
 describe('drumSynthModels — stepping', () => {
+	it("comes back round to the sound a pad was last on in each type, each pad its own", () => {
+		const next = drumSynthStepper();
+		let sound: number | null = 1; // Kick 90x
+		for (let i = 0; i < 9; i++) sound = next('pad 36', sound, 'type');
+		expect(sound).toBe(1);
+		let other: number | null = 24; // Liquid, FX
+		other = next('pad 37', other, 'type');
+		expect(other).toBe(0); // Kick 80x: pad 37 was never on 90x
+		expect(next('pad 36', 1, 'model')).toBe(2);
+		expect(next('pad 36', null, 'type')).toBeNull();
+	});
+
 	it('goes round the nine types in order, FX back to Kick', () => {
 		let index = 1; // Kick 90x
 		const seen: string[] = [];

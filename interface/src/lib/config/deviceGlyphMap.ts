@@ -115,6 +115,7 @@ export const INSTRUMENT_GLYPHS: Readonly<Partial<Record<InstrumentType, DeviceGl
 	// A Drum Rack draws the drum, whatever its preset was filed under
 	// (ADR-545: a strip's mark is its instrument's, as its colour is).
 	drumrack: 'drum',
+	drumsynth: 'drum',
 	// The pattern rack plays shaker and tambourine loops, and draws this mark
 	// in place of a knob (user, 2026-09-17) — see useTrackDevice's mode rule.
 	'instrument-rack-pattern': 'shaker',
