@@ -84,6 +84,12 @@ panels imply, and Ableton's own kits and presets leave it at odd values
   and Color do, and a Permute step held across a change of sound is let go
   wherever the pad went.
 - Not done: the number on the slider is its own -24..24, not Live's percent.
+- **A Tune between two steps keeps its place (same day).** Ableton's kits tune
+  pads finer than a step (the 80s kit's clap stands at 8.27), and the first
+  move of Trnsp rounded each to a whole one for good. Trnsp still moves by
+  whole steps and shows whole numbers, but the rest rides along: up and back,
+  past the end of the travel and back, or round the Type button, and the Tune
+  is where the kit had it. A Tune turned in Live sets a new one.
 
 ## Addendum: a Drum Synth on a track of its own (2026-12-19)
 The row only appeared on a Drum Rack: a Drum Synth straight on a track was no

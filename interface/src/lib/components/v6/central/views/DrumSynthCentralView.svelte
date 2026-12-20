@@ -30,6 +30,7 @@
     drumSynthSound,
     drumSynthSoundIndex,
     drumSynthStepper,
+    drumSynthTune,
     drumSynthVoice,
     firstDrumSynthSound,
     type DrumSynthRowControl,
@@ -89,8 +90,11 @@
     sound: soundIndex === null ? 'none' : 'live'
   } as Record<DrumSynthRowControl, VmState>);
 
+  const tuneFor = drumSynthTune();
   function writePitch(name: 'Transpose' | 'Tune', semitones: number) {
-    params.writeUnit(name, (semitones + DRUM_SYNTH_PITCH_RANGE) / (2 * DRUM_SYNTH_PITCH_RANGE));
+    // Asked for a Transpose too, so a Tune being left behind keeps its place.
+    const tune = tuneFor(device?.devicePath ?? '', semitones, pitchParam === 'Tune' ? (params.unit('Tune') ?? null) : null);
+    params.writeUnit(name, name === 'Tune' ? tune : (semitones + DRUM_SYNTH_PITCH_RANGE) / (2 * DRUM_SYNTH_PITCH_RANGE));
   }
   function write(control: DrumSynthRowControl, value: number) {
     if (control === 'pitch') writePitch(pitchParam, value);

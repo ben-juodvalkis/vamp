@@ -269,7 +269,9 @@ Key rules:
   is −24..24 (a kit of them clamps there) and is the pad's `Transpose` or,
   on the eleven sounds pitched by it, its `Tune` (−100..100 % across the
   same −24..24): it reads the one the pad's sound uses and writes both, and
-  a `sound` write keeps it (ADR-575 addendum, 2026-12-19),
+  a `sound` write keeps it (ADR-575 addendum, 2026-12-19). The value is whole
+  semitones; a `Tune` between two reads as the nearest and keeps its distance
+  through a write,
   `vm.decay` its `Decay` and `vm.gain` its `Volume`; three functions are
   its own, each `float` 0..1 through the parameter of the same name —
   `vm.color` (`Color`), `vm.volMod` (`Vol Mod Amt`) and `vm.timbreMod` (`Timbre Mod Amt`,

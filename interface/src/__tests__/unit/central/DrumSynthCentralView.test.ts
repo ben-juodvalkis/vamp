@@ -160,6 +160,20 @@ describe('DrumSynthCentralView — the Drum Synth row by name', () => {
 		expect(sets.at(-1)![1]).toBeLessThanOrEqual(1);
 	});
 
+	it('Trnsp moves a Tune by whole steps and brings it back to its own place', async () => {
+		const container = await mount({ 'Sound Type': 4, Tune: 0.6722 }); // a Clap TR at 8.27
+		expect(valueOf(container, 'Trnsp')).toBe(8);
+		drag(slider(container, 'Trnsp'), [50, 100], [50, 80]);
+		const steps = (writes().at(-1)![1] - 0.6722) * 48;
+		expect(Math.round(steps)).toBeGreaterThan(0);
+		expect(steps).toBeCloseTo(Math.round(steps), 6);
+		await tick();
+		drag(slider(container, 'Trnsp'), [50, 80], [50, 100]);
+		expect(writes().at(-1)![1]).toBeCloseTo(0.6722, 6);
+		await tick();
+		expect(valueOf(container, 'Trnsp')).toBe(8);
+	});
+
 	it('Gain moves Volume', async () => {
 		const container = await mount({ Volume: 0.8 });
 		drag(slider(container, 'Gain'), [50, 100], [50, 140]);
@@ -232,6 +246,18 @@ describe('DrumSynthCentralView — the Drum Synth row by name', () => {
 		await tap(container, 'Model');
 		expect(writes()).toEqual([['Transpose', 6], ['Snare Model', 1]]);
 		expect(valueOf(container, 'Trnsp')).toBe(6);
+	});
+
+	it('a Tune between two steps is still there after nine taps on Type', async () => {
+		const container = await mount({ 'Sound Type': 4, Tune: 0.6722 });
+		const tunes: number[] = [];
+		for (let i = 0; i < 9; i++) {
+			await tap(container, 'Type');
+			expect(valueOf(container, 'Trnsp')).toBe(8);
+			tunes.push(...writes().filter(([name]) => name === 'Tune').map(([, value]) => value as number));
+		}
+		expect(tunes.length).toBeGreaterThan(0);
+		for (const tune of tunes) expect(tune).toBeCloseTo(0.6722, 6);
 	});
 
 	it('nine taps on Type come back to the sound it started on', async () => {

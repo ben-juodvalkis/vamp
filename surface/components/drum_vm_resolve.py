@@ -18,6 +18,8 @@ census rows and each pad's member parameters, returned as a
 from __future__ import annotations
 
 import logging
+import math
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -180,9 +182,19 @@ class DrumSynthPitchParam:
 
     It reads the one the pad's sound uses and writes both, so a sound changed
     in Live finds the pitch where it was left, and no sequencer step stays
-    held in the one that went out of use."""
+    held in the one that went out of use.
 
-    __slots__ = ("sound", "transpose", "tune")
+    It counts in whole semitones, as every pad's pitch does, and a ``Tune``
+    that stands between two keeps its distance (:attr:`_fine`): Ableton's own
+    kits tune a clap to 8.27 on this scale, and a move of the kit and back
+    must not leave it on 8. ``_ours`` holds the last few places we put
+    ``Tune``, each with the semitone it stands for: a read that finds one is
+    not a hand edit, even at the end of the travel where the distance does not
+    show, and even when Live still answers a write behind."""
+
+    __slots__ = ("sound", "transpose", "tune", "_fine", "_ours")
+    #: Two readings of ``Tune`` this close are one (Live keeps it as a float32).
+    _SAME = 1e-6
     min = float(-PITCH_RANGE)
     max = float(PITCH_RANGE)
     is_quantized = False
@@ -192,6 +204,8 @@ class DrumSynthPitchParam:
         self.sound = sound
         self.transpose = transpose
         self.tune = tune
+        self._fine = 0.0
+        self._ours = deque(maxlen=4)
 
     def _used_by(self, sound):
         return self.tune if sound in TUNE_SOUNDS else self.transpose
@@ -200,9 +214,31 @@ class DrumSynthPitchParam:
         semitones = int(round(float(semitones)))
         if param is self.transpose:
             param.value = float(semitones)
-        else:
-            t = (semitones + PITCH_RANGE) / float(2 * PITCH_RANGE)
-            param.value = param.min + t * (param.max - param.min)
+            return
+        t = (semitones + self._fine + PITCH_RANGE) / float(2 * PITCH_RANGE)
+        value = param.min + max(0.0, min(1.0, t)) * (param.max - param.min)
+        param.value = value
+        self._ours.append((value, semitones))
+
+    def _read_tune(self):
+        """``(semitones, fine)`` as ``Tune`` stands."""
+        value = self.tune.value
+        for ours, semitones in reversed(self._ours):
+            if abs(value - ours) <= self._SAME:
+                return semitones, self._fine
+        t = (value - self.tune.min) / (self.tune.max - self.tune.min)
+        exact = t * 2 * PITCH_RANGE - PITCH_RANGE
+        semitones = int(math.floor(exact + 0.5))
+        return semitones, exact - semitones
+
+    def _keep_fine(self) -> None:
+        """Before a write: take the distance from a ``Tune`` in use. Under a
+        sound that ignores ``Tune`` it is a leftover and says nothing."""
+        if self._used_by(self.sound.value) is self.tune:
+            fine = self._read_tune()[1]
+            if fine != self._fine:
+                self._fine = fine
+                self._ours.clear()
 
     @property
     def is_enabled(self):
@@ -211,13 +247,11 @@ class DrumSynthPitchParam:
     @property
     def value(self):
         param = self._used_by(self.sound.value)
-        if param is self.transpose:
-            return param.value
-        t = (param.value - param.min) / (param.max - param.min)
-        return t * 2 * PITCH_RANGE - PITCH_RANGE
+        return param.value if param is self.transpose else self._read_tune()[0]
 
     @value.setter
     def value(self, semitones):
+        self._keep_fine()
         used = self._used_by(self.sound.value)
         self._write(used, semitones)
         other = self.transpose if used is self.tune else self.tune
@@ -229,6 +263,7 @@ class DrumSynthPitchParam:
         pad changes to it: what stands there is a leftover (Ableton's own
         kits keep a −6 st under their hi-hats)."""
         param = self._used_by(sound)
+        self._keep_fine()
         if param is not self._used_by(self.sound.value) and param.is_enabled:
             self._write(param, self.value)
 

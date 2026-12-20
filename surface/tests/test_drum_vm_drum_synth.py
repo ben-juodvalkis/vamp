@@ -197,6 +197,81 @@ def test_pitch_moves_the_parameter_each_pads_sound_uses(comp):
     assert (param(kick, "Transpose").value, param(hat, "Tune").value) == (3, 0.25)
 
 
+def place(name):
+    return next(i for i in range(len(SOUNDS)) if sound_name(i) == name)
+
+
+def tuned(name, tune):
+    sound_type, model = SOUNDS[place(name)]
+    return drumsynth({"Sound Type": sound_type, SOUND_TYPES[sound_type][1]: model, "Tune": tune})
+
+
+def tuned_kit():
+    """Four Tunes read off Ableton's 80s Drum Synth Kit, beside the kick at
+    +3: a rim at the very top, a clap at 8.27 of the slider's 24, a cowbell at
+    -5.15 and a hat at -7.2."""
+    return make_rack([
+        pad(36, drumsynth()),
+        pad(37, tuned("Rim TR", 1.0)),
+        pad(39, tuned("Clap TR", 0.6722)),
+        pad(50, tuned("Cow TR", 0.3927)),
+        pad(51, tuned("HiHat TR", 0.35)),
+    ])
+
+
+def tunes(rack):
+    return [param(synth(rack, n), "Tune").value for n in (37, 39, 50, 51)]
+
+
+def test_a_kit_move_and_back_leaves_every_tune_where_it_was(comp):
+    rack = tuned_kit()
+    was = tunes(rack)
+    assert [comp.read(rack, PATH, "pad.%d.pitch" % n) for n in (37, 39, 50, 51)] == [24, 8, -5, -7]
+    for value in (-1, 2, 3):
+        comp.write(rack, PATH, "pitch", value)
+        assert tunes(rack) == pytest.approx([t + (value - 3) / 48 for t in was])
+        assert comp.read(rack, PATH, "pad.39.pitch") == 8 + value - 3
+    comp.set_sequencer_shift(rack, PATH, 12)
+    comp.set_sequencer_shift(rack, PATH, 0)
+    assert tunes(rack) == pytest.approx(was)
+
+
+def test_a_tune_pushed_past_the_end_comes_back_to_its_own_place(comp):
+    rack = tuned_kit()
+    was = tunes(rack)
+    for value in (24, -24, 3):
+        comp.write(rack, PATH, "pitch", value)
+        assert all(0 <= t <= 1 for t in tunes(rack))
+    assert tunes(rack) == pytest.approx(was)
+
+
+def test_a_tune_turned_in_live_is_the_pads_new_place(comp):
+    rack = tuned_kit()
+    comp.write(rack, PATH, "pitch", 5)
+    clap = param(synth(rack, 39), "Tune")
+    hand_edit(clap, 0.5044)                                         # +0.21
+    assert comp.read(rack, PATH, "pad.39.pitch") == 0
+    comp.write(rack, PATH, "pitch", 7)
+    assert clap.value == pytest.approx(0.5044 + 2 / 48)
+    hand_edit(clap, 1.0)                                            # to the end, by hand
+    comp.write(rack, PATH, "pitch", 6)
+    assert clap.value == pytest.approx(47 / 48)
+
+
+def test_a_pad_stepped_round_the_sounds_keeps_its_fine_tuning(comp):
+    rack = tuned_kit()
+    clap = synth(rack, 39)
+    for sound in [*range(place("Clap TR") + 1, 25), *range(place("Clap TR") + 1)]:
+        comp.write(rack, PATH, "pad.39.sound", sound)
+        assert comp.read(rack, PATH, "pad.39.pitch") == 8, sound_name(sound)
+    assert param(clap, "Tune").value == pytest.approx(0.6722)
+    # A kick has none to hand on, whatever was left under it.
+    kick = synth(rack, 36)
+    param(kick, "Tune").value = 0.6722
+    comp.write(rack, PATH, "pad.36.sound", HAT_TR)
+    assert param(kick, "Tune").value == pytest.approx(27 / 48)
+
+
 def test_one_pads_pitch_leaves_the_other_pads_alone(comp):
     rack = kick_and_hat()
     kick, hat = synth(rack, 36), synth(rack, 42)

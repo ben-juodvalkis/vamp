@@ -185,3 +185,26 @@ export function drumSynthStepper(): (key: string, sound: number | null | undefin
 		return lastOfType.get(`${key}|${type}`) ?? firstDrumSynthSound(type);
 	};
 }
+
+/**
+ * Where `Tune` goes (0..1) for a pitch in whole semitones. A Tune standing
+ * between two keeps its distance, so a clap tuned to 8.27 comes back to 8.27;
+ * `current` is where it stands, or null under a sound that ignores it. The
+ * distance is remembered per `key` (a device), because it does not show at
+ * the end of the travel. The surface's `DrumSynthPitchParam` is the kit's.
+ */
+export function drumSynthTune(): (key: string, semitones: number, current: number | null) => number {
+	const held = new Map<string, { fine: number; ours: number }>();
+	const travel = 2 * DRUM_SYNTH_PITCH_RANGE;
+	return (key, semitones, current) => {
+		let { fine, ours } = held.get(key) ?? { fine: 0, ours: NaN };
+		// A Tune where we put it is ours still; anywhere else, Live moved it.
+		if (current !== null && !(Math.abs(current - ours) <= 1e-6)) {
+			const exact = current * travel;
+			fine = exact - Math.round(exact);
+		}
+		ours = Math.min(1, Math.max(0, (semitones + fine + DRUM_SYNTH_PITCH_RANGE) / travel));
+		held.set(key, { fine, ours });
+		return ours;
+	};
+}

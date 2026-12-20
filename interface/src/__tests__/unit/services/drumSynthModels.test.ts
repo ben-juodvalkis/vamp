@@ -22,6 +22,7 @@ import {
 	drumSynthSound,
 	drumSynthSoundIndex,
 	drumSynthStepper,
+	drumSynthTune,
 	drumSynthVoice,
 	firstDrumSynthSound,
 	nextDrumSynthModel,
@@ -103,6 +104,23 @@ describe('drumSynthModels — what each sound has to itself', () => {
 		const bare = DRUM_SYNTH_SOUNDS.filter((s) => drumSynthVoice(s) === null).map((s) => s.name);
 		expect(bare).toEqual(['Rim TR', 'Cymbal TR', 'Cymbal RH']);
 		expect(drumSynthVoice(null)).toBeNull();
+	});
+});
+
+describe('drumSynthModels — a Tune between two steps', () => {
+	it('keeps its distance through the end of the travel and back', () => {
+		const tune = drumSynthTune();
+		let at = 0.6722; // 8.27
+		for (const semitones of [10, 24, -24, 8]) at = tune('a', semitones, Math.fround(at));
+		expect(at).toBeCloseTo(0.6722, 6);
+	});
+
+	it('takes a new distance from a Tune turned in Live, and none from one a sound ignores', () => {
+		const tune = drumSynthTune();
+		tune('a', 10, 0.6722);
+		expect(tune('a', 2, 0.5044)).toBeCloseTo(0.5044 + 2 / 48, 6);
+		expect(tune('a', 3, null)).toBeCloseTo(0.5044 + 3 / 48, 6); // a sound on Transpose, stepped through
+		expect(tune('b', 3, null)).toBeCloseTo(27 / 48, 6); // another device has none
 	});
 });
 
