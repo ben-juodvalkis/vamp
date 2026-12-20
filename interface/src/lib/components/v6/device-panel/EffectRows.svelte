@@ -5,11 +5,11 @@
 	 * Every effect has a place that never moves, as the FX grid's ghosts had
 	 * (ADR-438), drawn with the chain's cells' faces (ADR-485): a quiet
 	 * effect is a ghost the first drag on its control loads (ADR-167), a
-	 * loaded one is live. One of each type per track. The + in the top-right
-	 * corner opens the palette's four rows of chips over the rows, for the
-	 * effects with no place here (ADR-569); once on the track they, and
-	 * every copy of an effect it holds twice, are chips in a slim strip over
-	 * the rows (ADR-570), which is there only when there are any.
+	 * loaded one is live. One of each type per track. Over the rows stands
+	 * the chain strip (ADR-576): every device on the chain a chip, a tap
+	 * opening its view and a drag moving it. The empty space after the chips
+	 * is the +, which opens the palette's four rows of chips over the rows
+	 * (ADR-569).
 	 *
 	 * Laid out by Ben in the Effect rows planner (2026-12-11): twelve
 	 * units across, an effect one or two of them wide, Utility one of them
@@ -43,10 +43,14 @@
 	import SquashControl from './SquashControl.svelte';
 	import ControlTile from './ControlTile.svelte';
 	import TileInk from './TileInk.svelte';
-	import ExtrasStrip from './ExtrasStrip.svelte';
-	import { effectExtras } from './effectExtras';
+	import ChainStrip from './ChainStrip.svelte';
+	import { stripChips, type StripChip } from './chainStrip';
 	import { padChainOf } from './chain/padChain';
-	import { deviceIndexOf, withLanding } from './chain/chainCells';
+	import { deviceIndexOf, isMidiEffectClass } from './chain/chainCells';
+	import { ChainReorder } from './chain/useChainReorder.svelte';
+	import { arrange, liveChainIndex } from '$lib/utils/chainDrop';
+	import { moveDevice } from '$lib/services/deviceMoveService';
+	import { onDestroy, untrack } from 'svelte';
 	import { trackDeviceGlance } from '$lib/components/v6/tracks/composables/useTrackDevice.svelte';
 	import { effectTypeOf, openEffectView } from '$lib/services/effectView.svelte';
 	import { visibleDevices } from '$lib/config/hiddenDevices';
@@ -105,40 +109,86 @@
 	);
 	let rowsWidth = $state(0);
 
-	// The strip of extras (ADR-570): the same chain's effects, its instrument
-	// aside, with those on their way into it where Live will put them.
+	// The chain strip (ADR-576): the same chain's devices, the instrument
+	// among them, with those on their way into it where Live will put them.
 	const chainPath = $derived(padScope?.padPath ?? loadPath);
-	const chainEffects = $derived.by(() => {
-		if (padScope) return padChainOf(padScope).filter((d) => !d.instrument).map((d) => d.device);
-		const glance = trackDeviceGlance(loadPath);
-		const instrument = glance.kind === 'instrument' ? glance.headPath : null;
-		return visibleDevices([...(loadTrack?.devices.values() ?? [])])
-			.filter((d) => d.devicePath !== instrument)
-			.sort((a, b) => deviceIndexOf(a.devicePath) - deviceIndexOf(b.devicePath));
+	const glance = $derived(trackDeviceGlance(loadPath));
+	const instrumentMark = $derived(
+		!padScope && loadTrack && glance.kind === 'instrument' ? { glance, ink: trackInk(rgbToHex(loadTrack.color), paintModeReactive()) } : null
+	);
+	const chainDevices = $derived.by(() => {
+		if (padScope) {
+			const pad = padChainOf(padScope);
+			return { devices: pad.map((d) => d.device), instrument: pad.find((d) => d.instrument)?.device.devicePath ?? null };
+		}
+		const devices = visibleDevices([...(loadTrack?.devices.values() ?? [])]).sort(
+			(a, b) => deviceIndexOf(a.devicePath) - deviceIndexOf(b.devicePath)
+		);
+		return { devices, instrument: glance.kind === 'instrument' ? glance.headPath : null };
 	});
-	const landing = $derived(
-		landingEffects.inChain(chainPath).map((l) => ({
-			device: {
-				devicePath: landingEffects.ghostPath(chainPath, l.id),
-				name: DEVICE_PRESETS[l.type].defaultName,
-				className: DEVICE_PRESETS[l.type].expectedClassName,
-				params: new Map(),
-				properties: new Map()
-			} as DeviceRecord
-		}))
+	const liveChips = $derived(stripChips(chainDevices.devices, chainDevices.instrument, effectTypeOf));
+	type Chip = StripChip<DeviceRecord> & { landing?: boolean };
+	const landingChips = $derived<Chip[]>(
+		stripChips(
+			landingEffects.inChain(chainPath).map(
+				(l) =>
+					({
+						devicePath: landingEffects.ghostPath(chainPath, l.id),
+						name: DEVICE_PRESETS[l.type].defaultName,
+						className: DEVICE_PRESETS[l.type].expectedClassName,
+						params: new Map(),
+						properties: new Map()
+					}) as DeviceRecord
+			),
+			null,
+			effectTypeOf
+		).map((c) => ({ ...c, key: `landing|${c.path}`, landing: true }))
 	);
-	const landingPaths = $derived(new Set(landing.map((l) => l.device.devicePath)));
-	const extras = $derived(effectExtras(withLanding(chainEffects, landing), places.map((p) => p.type), effectTypeOf));
-	const hasExtras = $derived(extras.length > 0);
-	/** The device whose view is up: the blue hand's, while a device view (or a pad's pane) shows. */
+
+	// Drops Live has not shown yet: the order held on screen, one move on the wire.
+	const reorder = new ChainReorder(
+		() => liveChips,
+		(path, to, drawn) => moveDevice(path, liveChainIndex(drawn, to)),
+		2000
+	);
+	onDestroy(() => reorder.destroy());
+	$effect(() => {
+		chainPath;
+		untrack(() => reorder.reset());
+	});
+	const chips = $derived.by<Chip[]>(() => {
+		const settled = (reorder.state.desired && arrange(liveChips, reorder.state.desired)) || liveChips;
+		// A MIDI effect lands before the first device that is not one; any other at the end.
+		const out: Chip[] = [...settled];
+		for (const chip of landingChips) {
+			const at = isMidiEffectClass(chip.device.className) ? out.findIndex((c) => !isMidiEffectClass(c.device.className)) : -1;
+			out.splice(at < 0 ? out.length : at, 0, chip);
+		}
+		return out;
+	});
+	/** The device whose view is up: the blue hand's while a device view (or a pad's pane) shows; the instrument's view, the instrument. */
 	const shownPath = $derived(
-		centralDisplayStore.view.type === 'device' || padScope ? landingEffects.resolve(fxChainStore.appointed) : null
+		centralDisplayStore.view.type === 'device' || padScope
+			? landingEffects.resolve(fxChainStore.appointed)
+			: centralDisplayStore.view.type === 'instrument'
+				? chainDevices.instrument
+				: null
 	);
-	function openExtra(device: DeviceRecord) {
+	function openChip(chip: Chip) {
 		// Under a held strip nothing opens: it would select that track in Live.
-		if (trackHoldScope.active) return;
-		openEffectView(device, { pickScope: chainPath, padScoped: !!padScope });
+		if (trackHoldScope.active || chip.landing) return;
+		if (chip.instrument) {
+			// A pad's instrument is what the Drum Rack view already shows.
+			if (padScope) return;
+			fxChainStore.appoint(chip.path, { force: true });
+			if (glance.instrumentViewType) {
+				centralDisplayStore.setView('instrument', glance.instrumentViewType, { instrument: glance.instrument });
+				return;
+			}
+		}
+		openEffectView(chip.device, { pickScope: chainPath, padScoped: !!padScope });
 	}
+	let chipsEnd = $state(0);
 
 	function slotOf(type: DeviceTypeKey) {
 		return selectedTrackStore.getFxGridSlot(type, scopeKey);
@@ -154,18 +204,18 @@
 <div
 	class="effect-rows"
 	class:pad-scoped={padScope !== null}
-	class:has-extras={hasExtras}
 	bind:clientWidth={rowsWidth}
 	style:--row-units={ROW_UNITS}
 	style={padInk ? `--scope-ink: ${padInk}` : undefined}
 	data-debug="effect-rows"
 	data-chain-scope={padScope?.note}
 >
-	{#if hasExtras}
-		<div class="extras-row">
-			<ExtrasStrip {extras} {shownPath} isLanding={(path) => landingPaths.has(path)} onOpen={openExtra} />
-		</div>
-	{/if}
+	<div class="strip-row">
+		<!-- A strip per chain: a drag must not outlive a change of track or pad. -->
+		{#key chainPath}
+			<ChainStrip {chips} {shownPath} {instrumentMark} onOpen={openChip} onReorder={(order) => reorder.drop(order)} bind:chipsEnd />
+		{/key}
+	</div>
 	{#each places as place (place.type)}
 		{@const slot = slotOf(place.type)}
 		{@const tile = tileOf(place.type)}
@@ -174,7 +224,7 @@
 			class:ghost={slot.state === 'ghost'}
 			class:loading={slot.state === 'loading'}
 			class:off={!!slot.device && !isOn(place.type)}
-			style:grid-row={place.row + (hasExtras ? 1 : 0)}
+			style:grid-row={place.row + 1}
 			style:grid-column="{place.col} / span {place.span}"
 			style:--family-ink={effectInkHex(place.type)}
 			data-effect={place.type}
@@ -198,13 +248,13 @@
 			type="button"
 			class="chain-button"
 			style:grid-column={UTILITY_PLACE.col}
-			style:grid-row={UTILITY_PLACE.row + (hasExtras ? 1 : 0)}
+			style:grid-row={UTILITY_PLACE.row + 1}
 			use:press={{ onPress: onShowChain, touchAction: 'none' }}
 			aria-label="Show the whole chain"
 			data-debug="effect-rows-chain"
 		>Chain</button>
 	{/if}
-	<ChainPalette kind={paletteKind} corner width={rowsWidth} />
+	<ChainPalette kind={paletteKind} corner width={rowsWidth} cornerLeft={chipsEnd} />
 	{#if padScope}
 		<div class="pad-chip scope-chip" aria-label="Effects of pad {padScope.note}">
 			{padTileLabel(padScope.name) || `Pad ${padScope.note}`}
@@ -224,24 +274,22 @@
 		--ghost-line-strong: color-mix(in oklab, var(--fg-tertiary) 70%, transparent);
 		display: grid;
 		grid-template-columns: repeat(var(--row-units), minmax(0, 1fr));
-		grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+		/* The chain strip a slim first row (ADR-576), the rows under it. */
+		--corner-h: 32px;
+		grid-template-rows: var(--corner-h) minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--spacing-xs) 8px;
 		height: 100%;
 		min-height: 0;
 	}
-	/* The strip of extras: a slim first row, clear of the + at its end. */
-	.effect-rows.has-extras {
-		--corner-h: 32px;
-		grid-template-rows: var(--corner-h) minmax(0, 1fr) minmax(0, 1fr);
-	}
-	.extras-row {
+	.strip-row {
 		grid-column: 1 / -1;
 		grid-row: 1;
 		min-width: 0;
 		display: grid;
+		/* Room for the + after the last chip. */
 		margin-right: 44px;
 	}
-	.has-extras:has(.scope-chip) .extras-row {
+	.strip-row:has(~ .scope-chip) {
 		margin-right: 140px;
 	}
 	.pad-scoped {
@@ -330,8 +378,8 @@
 		--chip-ink: var(--scope-ink, var(--track-ink));
 		position: absolute;
 		top: 6px;
-		/* Clear of the +. */
-		right: 44px;
+		/* At the strip's right end, over the +'s space; a tap falls through to it. */
+		right: 8px;
 		z-index: 3;
 		pointer-events: none;
 	}

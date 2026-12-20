@@ -620,11 +620,11 @@ const SCENARIOS = [
 		}
 	},
 	{
-		name: 'effect-extra-reopens-its-view',
+		name: 'chain-strip-reopens-a-view',
 		view: 'default',
-		description: "an effect with no place on the rows is a chip over them (ADR-570): a tap opens its view, and again after another view",
+		description: "every device on the chain is a chip over the rows (ADR-576): a tap opens its view, and again after another view",
 		async run({ page, fingers, sent, reset }) {
-			const COMP = '[data-debug="effect-extras"] [aria-label="Open Compressor"]';
+			const COMP = '[data-debug="chain-strip"] [aria-label="Open Compressor"]';
 			const lit = () => page.evaluate((s) => document.querySelector(s)?.classList.contains('shown') ?? false, COMP);
 			const comp = await centreOf(page, COMP);
 			const path = await page.getAttribute(COMP, 'data-device-path');
@@ -645,14 +645,76 @@ const SCENARIOS = [
 		}
 	},
 	{
-		name: 'effect-extra-drive-in-view',
+		name: 'chain-strip-drag-moves',
+		view: 'default',
+		description: 'a chip dragged left over the one before it moves the device there in Live, and the strip holds the new order (ADR-576)',
+		async run({ page, fingers, sent, reset }) {
+			const chips = await page.$$eval('[data-debug="chain-strip"] .chip:not(.instrument):not(.landing)', (els) =>
+				els.map((el) => {
+					const r = el.getBoundingClientRect();
+					return { path: el.dataset.devicePath, key: el.dataset.chipKey, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+				})
+			);
+			expect(chips.length >= 2, `the default track needs two effects to reorder (${chips.length})`);
+			const [first, second] = chips;
+			reset();
+			const id = await fingers.down(second.x, second.y);
+			const steps = 8;
+			for (let i = 1; i <= steps; i++) {
+				await fingers.move(id, second.x + ((first.x - 10 - second.x) * i) / steps, second.y);
+				await wait(20);
+			}
+			await fingers.up(id);
+			await wait(300);
+			const moves = sent().filter((m) => m.address === '/looping/v3/device/move');
+			expect(moves.length === 1, `one move must go to Live (${moves.length})`);
+			// Two neighbours trade places by either one's move: the queue sends the first it finds.
+			expect([first.path, second.path].includes(moves[0]?.args[0]), `it must move one of the two (${moves[0]?.args[0]})`);
+			const order = await page.$$eval('[data-debug="chain-strip"] .chip:not(.instrument)', (els) => els.map((el) => el.dataset.chipKey));
+			expect(order.indexOf(second.key) < order.indexOf(first.key), 'the strip must show it before the other');
+			expect(!sent().some((m) => m.address === '/looping/v3/device/load'), 'a drag must load nothing');
+		}
+	},
+	{
+		name: 'chain-strip-two-fingers',
+		view: 'default',
+		description: 'a second finger dragging another chip moves nothing, and neither chip is left out of place (ADR-576)',
+		needs: 'multitouch',
+		async run({ page, fingers, sent, reset }) {
+			const CHIPS = '[data-debug="chain-strip"] .chip:not(.instrument):not(.landing)';
+			const chips = await page.$$eval(CHIPS, (els) =>
+				els.map((el) => {
+					const r = el.getBoundingClientRect();
+					return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+				})
+			);
+			expect(chips.length >= 2, `the default track needs two effects (${chips.length})`);
+			const [first, second] = chips;
+			reset();
+			const a = await fingers.down(first.x, first.y);
+			await fingers.move(a, first.x + 16, first.y);
+			const b = await fingers.down(second.x, second.y);
+			for (let i = 1; i <= 8; i++) {
+				await fingers.move(b, second.x + ((first.x - 10 - second.x) * i) / 8, second.y);
+				await wait(20);
+			}
+			await fingers.up(a);
+			await fingers.up(b);
+			await wait(300);
+			expect(!sent().some((m) => m.address === '/looping/v3/device/move'), 'the second finger must move nothing');
+			const stuck = await page.$$eval(CHIPS, (els) => els.filter((el) => el.style.transform).length);
+			expect(stuck === 0, `no chip may stay out of place (${stuck})`);
+		}
+	},
+	{
+		name: 'chain-strip-drive-in-view',
 		view: 'default',
 		description: "an extra's view carries its main control (ADR-571): a drag on the Saturator's Drive writes the device and stays in the view",
 		async run({ page, fingers, sent, reset }) {
 			// The Bass track: Wavetable, Permute, Saturator.
 			await page.click('[data-track-index="1"] [data-section="clip"]');
 			await wait(400);
-			const chip = await centreOf(page, '[data-debug="effect-extras"] [aria-label="Open Saturator"]');
+			const chip = await centreOf(page, '[data-debug="chain-strip"] [aria-label="Open Saturator"]');
 			await fingers.tap(chip.x, chip.y);
 			await wait(400);
 			const DRIVE = '.central-frame [role="slider"][aria-label^="Drive:"]';

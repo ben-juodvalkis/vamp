@@ -5,7 +5,7 @@
 supersede ADR-485's "the FX section is the chain" as the section's default
 face; the chain and its palette (ADR-523, ADR-548) stay, one tap away.
 Amended by ADR-569: a + in the corner opens the palette over the rows,
-and ADR-570: a strip over them reaches the effects with no place.
+and ADR-576: the chain strip over them lists every device (ADR-570 before it).
 
 ## Context
 The chain (ADR-485) looks right but costs too much to play: an effect is a

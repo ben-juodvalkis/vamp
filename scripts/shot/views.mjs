@@ -212,6 +212,7 @@ const openPermute = (index) => ({ click: `[data-track-index="${index}"] [data-se
 const openInstrument = (index) => ({ click: `[data-track-index="${index}"] [data-section="device"]` });
 // A device's view opens from its cell in the FX chain (the FX grid went with
 // ADR-485): the cell whose head names the device.
+const STRIP_ECHO = '[data-debug="chain-strip"] [aria-label="Open Echo"]';
 const openCell = (name) => ({ click: `.chain-cell:has(.cell-head .name:text-is("${name}"))` });
 
 // Each device view, from its chain cell: the device on the Lead track's chain
@@ -754,22 +755,46 @@ export const TOURS = {
 	},
 
 	'effect-rows': {
-		description: 'The effect rows and the strip of extras over them (ADR-563, ADR-570).',
+		description: 'The effect rows and the chain strip over them (ADR-563, ADR-576).',
 		crop: '[data-debug="devices-panel"]',
 		states: [
 			{
-				name: 'rows-extras-many',
-				description: 'Every palette effect with no place, two Auto Filters, a rack: the strip at its fullest, the Phaser\'s view up',
+				name: 'strip-chain',
+				description: 'The demo chain: every device a chip, the instrument first, the + in the empty space after them',
+				scenePatch: chainDemo,
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { wait: 300 }]
+			},
+			{
+				name: 'strip-drag',
+				description: 'Echo lifted and dragged left: it rides the finger, the others make room',
+				scenePatch: chainDemo,
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { drag: STRIP_ECHO, by: [-260, 0], keep: true }]
+			},
+			{
+				name: 'strip-dropped',
+				description: 'Echo dropped two places left: the strip holds the new order and Live moves it',
+				scenePatch: chainDemo,
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { drag: STRIP_ECHO, by: [-260, 0] }, { wait: 600 }]
+			},
+			{
+				name: 'strip-palette',
+				description: "A tap in the strip's empty space: the palette's four rows over the section",
+				scenePatch: chainDemo,
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: '[data-debug="chain-add"]' }, { wait: 300 }]
+			},
+			{
+				name: 'strip-many',
+				description: 'A long chain: every chip shares the width, the Phaser\'s view up',
 				scenePatch: (scene) =>
 					setTrackDevices(scene, CHAIN_DEMO_TRACK, [
 						CHAIN_DEMO_DEVICES[0], 'Auto Filter', 'Saturator', viewOnly('gate'), viewOnly('compressor'), chainView('redux'), viewOnly('phaser'),
 						'Auto Filter', chainView('comb'), viewOnly('wah'), CHAIN_DEMO_DEVICES[5], 'Echo'
 					]),
-				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: '[data-debug="effect-extras"] [aria-label="Open Phaser"]' }, { wait: 300 }]
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: '[data-debug="chain-strip"] [aria-label="Open Phaser"]' }, { wait: 300 }]
 			},
 			{
-				name: 'rows-extras-pad',
-				description: 'A pad latched whose chain has a Saturator: the strip is the pad\'s, clear of its name chip',
+				name: 'strip-pad',
+				description: 'A pad latched: the strip is the pad\'s chain, its name chip at the right end',
 				scenePatch: (scene) => setTrackDevices(scene, 0, [{ name: 'Drum-Rack', padChains: { 50: ['Saturator', 'Echo'] } }, 'Compressor']),
 				steps: [openInstrument(0), { click: '.pad-tile[data-note="50"]' }, { wait: 300 }]
 			},
@@ -787,7 +812,7 @@ export const TOURS = {
 				description: `${name}'s view, its main control back in it`,
 				crop: '[data-debug="middle-panel"]',
 				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], device]),
-				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: `[data-debug="effect-extras"] [aria-label="Open ${name}"]` }, { wait: 500 }]
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: `[data-debug="chain-strip"] [aria-label="Open ${name}"]` }, { wait: 500 }]
 			}))
 		]
 	},

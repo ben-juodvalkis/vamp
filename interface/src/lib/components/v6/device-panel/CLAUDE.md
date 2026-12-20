@@ -67,10 +67,11 @@ never in a central view; a control's
 ### The FX section is the effect rows; the chain is the phone's (ADR-563, ADR-569)
 
 **On the iPad the FX section is `EffectRows`**: two rows of effects in fixed
-places (`effectRowsLayout.ts`), with a + in the top-right corner that opens
-the palette's four rows of chips over them until one is picked
-(`ChainPalette`'s `corner` mode), and a slim strip over the rows with a chip
-per effect they cannot reach (`ExtrasStrip`, `effectExtras.ts`, ADR-570). `ChainOverview`, described below, is the
+places (`effectRowsLayout.ts`), under the chain strip (`ChainStrip`,
+`chainStrip.ts`, ADR-576): a chip per device on the chain, a tap opening its
+view, a drag moving it. The strip's empty space is the + that opens the
+palette's four rows of chips over the rows until one is picked
+(`ChainPalette`'s `corner` mode with `cornerLeft`). `ChainOverview`, described below, is the
 phone's Track tab.
 
 ### The chain overview (ADR-485)
