@@ -676,6 +676,37 @@ const SCENARIOS = [
 		}
 	},
 	{
+		name: 'chain-strip-two-fingers',
+		view: 'default',
+		description: 'a second finger dragging another chip moves nothing, and neither chip is left out of place (ADR-574)',
+		needs: 'multitouch',
+		async run({ page, fingers, sent, reset }) {
+			const CHIPS = '[data-debug="chain-strip"] .chip:not(.instrument):not(.landing)';
+			const chips = await page.$$eval(CHIPS, (els) =>
+				els.map((el) => {
+					const r = el.getBoundingClientRect();
+					return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+				})
+			);
+			expect(chips.length >= 2, `the default track needs two effects (${chips.length})`);
+			const [first, second] = chips;
+			reset();
+			const a = await fingers.down(first.x, first.y);
+			await fingers.move(a, first.x + 16, first.y);
+			const b = await fingers.down(second.x, second.y);
+			for (let i = 1; i <= 8; i++) {
+				await fingers.move(b, second.x + ((first.x - 10 - second.x) * i) / 8, second.y);
+				await wait(20);
+			}
+			await fingers.up(a);
+			await fingers.up(b);
+			await wait(300);
+			expect(!sent().some((m) => m.address === '/looping/v3/device/move'), 'the second finger must move nothing');
+			const stuck = await page.$$eval(CHIPS, (els) => els.filter((el) => el.style.transform).length);
+			expect(stuck === 0, `no chip may stay out of place (${stuck})`);
+		}
+	},
+	{
 		name: 'chain-strip-drive-in-view',
 		view: 'default',
 		description: "an extra's view carries its main control (ADR-571): a drag on the Saturator's Drive writes the device and stays in the view",

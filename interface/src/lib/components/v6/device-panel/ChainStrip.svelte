@@ -79,7 +79,8 @@
 	});
 
 	function start(chip: Chip) {
-		if (chip.instrument || chip.landing) return;
+		// One chip at a time: a second finger's drag lifts nothing.
+		if (lift || chip.instrument || chip.landing) return;
 		const from = live.findIndex((c) => c.key === chip.key);
 		if (from < 0) return;
 		const boxes = live.map((c) => els.get(c.key)?.getBoundingClientRect());
@@ -116,9 +117,9 @@
 		return x;
 	}
 
-	function move(info: DragInfo) {
+	function move(chip: Chip, info: DragInfo) {
 		const l = lift;
-		if (!l) return;
+		if (l?.key !== chip.key) return;
 		const x = l.centres[l.from] + info.dx;
 		const to = stripDropIndex(l.centres, l.from, x, l.instrument) ?? l.from;
 		if (to !== l.to) l.to = to;
@@ -126,9 +127,9 @@
 		if (el) el.style.transform = `translateX(${l.lefts[l.from] + info.dx - slotLeft(l, to)}px)`;
 	}
 
-	function end(info: DragEndInfo) {
+	function end(chip: Chip, info: DragEndInfo) {
 		const l = lift;
-		if (!l) return;
+		if (l?.key !== chip.key) return;
 		const el = els.get(l.key);
 		if (el) el.style.transform = '';
 		lift = null;
@@ -184,8 +185,8 @@
 					disabled: chip.landing,
 					onTap: () => onOpen(chip),
 					onStart: () => start(chip),
-					onMove: move,
-					onEnd: end
+					onMove: (info) => move(chip, info),
+					onEnd: (info) => end(chip, info)
 				}}
 				animate:slide
 			>

@@ -211,7 +211,10 @@
 	data-chain-scope={padScope?.note}
 >
 	<div class="strip-row">
-		<ChainStrip {chips} {shownPath} {instrumentMark} onOpen={openChip} onReorder={(order) => reorder.drop(order)} bind:chipsEnd />
+		<!-- A strip per chain: a drag must not outlive a change of track or pad. -->
+		{#key chainPath}
+			<ChainStrip {chips} {shownPath} {instrumentMark} onOpen={openChip} onReorder={(order) => reorder.drop(order)} bind:chipsEnd />
+		{/key}
 	</div>
 	{#each places as place (place.type)}
 		{@const slot = slotOf(place.type)}
