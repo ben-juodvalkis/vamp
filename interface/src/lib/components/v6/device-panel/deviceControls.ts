@@ -373,10 +373,15 @@ export const DEVICE_CONTROLS: Readonly<Partial<Record<string, DeviceControl>>> =
 		control: {
 			kind: 'xy',
 			title: 'Echo', picture: 'rings',
-			read: (g) => ({
-				x: ECHO.timeTFrom((g(ECHO.sync) ?? 1) >= 0.5, g(ECHO.sixteenths), g(ECHO.time)),
-				y: clamp01(g(ECHO.feedback) ?? 0)
-			}),
+			read: (g) => {
+				const synced = (g(ECHO.sync) ?? 1) >= 0.5;
+				// No time to read yet (a ghost): the middle, so a first drag has room both ways (Ben, 2026-12-20).
+				const known = g(synced ? ECHO.sixteenths : ECHO.time) !== undefined;
+				return {
+					x: known ? ECHO.timeTFrom(synced, g(ECHO.sixteenths), g(ECHO.time)) : 0.5,
+					y: clamp01(g(ECHO.feedback) ?? 0)
+				};
+			},
 			write: (x, y) => [...ECHO.timeWrites(x), ...ECHO.feedbackMixWrites(y)],
 			label: (g, display) => ECHO.timeLabel((g(ECHO.sync) ?? 1) >= 0.5, g(ECHO.sixteenths), display(ECHO.time), g(ECHO.time))
 		},

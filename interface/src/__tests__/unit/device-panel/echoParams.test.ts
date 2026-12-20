@@ -4,6 +4,7 @@
  * 2026-09-14) — they are Live's, not a guess at Live's.
  */
 import { describe, it, expect } from 'vitest';
+import { controlFor } from '$lib/components/v6/device-panel/deviceControls';
 import {
 	ECHO,
 	ECHO_LFO,
@@ -66,6 +67,23 @@ describe('Echo time', () => {
 
 	it("the tile's Y moves feedback 0..1 and mix at half", () => {
 		expect(ECHO.feedbackMixWrites(1)).toEqual([[ECHO.feedback, 1], [ECHO.mix, 0.5]]);
+	});
+});
+
+describe('Echo pad', () => {
+	const read = (values: Record<number, number>) => {
+		const control = controlFor('echo');
+		if (control?.kind !== 'xy') throw new Error('Echo is an XY');
+		return control.read((ref) => values[ref as number]);
+	};
+
+	it('rests at the middle of X until there is a time to read', () => {
+		expect(read({})).toEqual({ x: 0.5, y: 0 });
+	});
+
+	it('reads a live Echo, its longest time still at the left edge', () => {
+		expect(read({ 1: 1, 4: 4, 16: 0.3 })).toEqual({ x: 0, y: 0.3 });
+		expect(read({ 1: 0, 2: 0 }).x).toBe(1);
 	});
 });
 
