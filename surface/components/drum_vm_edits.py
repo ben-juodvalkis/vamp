@@ -16,6 +16,8 @@ from __future__ import annotations
 import logging
 from typing import Callable, Dict, List, Set, Tuple
 
+from ._common import LOM_ERRORS
+from .drum_synth_models import VOICE_FUNCTIONS
 from .drum_vm_functions import (
     DEV_EPSILON,
     DEV_VOTE_DP,
@@ -36,8 +38,9 @@ logger = logging.getLogger("looping")
 
 #: The pad rows with no deviation to absorb, whose change in Live is
 #: pushed as it stands → the rows that push re-emits. A Drum Synth's new
-#: sound may be pitched by its other parameter, so its pitch goes too.
-PUSHED_PAD_FUNCTIONS = {"chainMute": ("chainMute",), "sound": ("sound", "pitch")}
+#: sound may be pitched by its other parameter, so its pitch goes too, and
+#: it has other controls of its own.
+PUSHED_PAD_FUNCTIONS = {"chainMute": ("chainMute",), "sound": ("sound", "pitch", *VOICE_FUNCTIONS)}
 
 
 class EditAbsorbMixin:
@@ -104,10 +107,32 @@ class EditAbsorbMixin:
                     on_missing=lambda failed=_row_failed: failed(AttributeError("no add_value_listener")),
                 ):
                     budget -= 1
+        for m in st.members.get("sound") or ():
+            if budget > 0:
+                budget -= self._watch_voices(st, m.note)
         logger.debug(
             "DrumVirtualMacroComponent: %s watching %d member parameter(s)",
             st.device_path, len(st.member_listeners),
         )
+
+    def _watch_voices(self, st: _RackState, note: int) -> int:
+        """Watch the knobs and switch of the sound pad ``note`` is playing
+        now, in place of the last sound's, so one turned in Live (or put
+        back by its undo) re-emits its row. Returns how many."""
+        tag = ("voice", note)
+        st.member_listeners.remove_tag(tag)
+        watched = 0
+        for function in VOICE_FUNCTIONS:
+            for m in st.members.get(function) or ():
+                try:
+                    param = m.param.current if m.note == note else None
+                except LOM_ERRORS:
+                    continue
+                if param is not None and st.member_listeners.add(
+                    param, "value", self._make_pad_row_callback(st, note, function), tag=tag,
+                ):
+                    watched += 1
+        return watched
 
     def _detach_member_listeners(self, st: _RackState) -> None:
         st.member_listeners.clear()
@@ -132,7 +157,11 @@ class EditAbsorbMixin:
                 return
 
             def _emit_rows():
-                for row in PUSHED_PAD_FUNCTIONS[function]:
+                if self._disconnected or not self._is_held(st):
+                    return
+                if function == "sound":
+                    self._watch_voices(st, note)
+                for row in PUSHED_PAD_FUNCTIONS.get(function, (function,)):
                     self._emit_pad_row(st, note, row)
 
             if self._schedule_delayed is None:

@@ -168,6 +168,53 @@ describe('DrumSynthCentralView — the Drum Synth row by name', () => {
 		expect(sets.at(-1)![1]).toBeLessThan(0.8);
 	});
 
+	/** The names over and on the sound's own section, or null when it is not drawn. */
+	const own = (container: HTMLElement) => {
+		const section = container.querySelector('[data-vm-own]');
+		return section && [
+			section.getAttribute('data-vm-own'),
+			...Array.from(section.querySelectorAll('[role="slider"], button')).map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').split(':')[0].trim())
+		];
+	};
+
+	it("draws the sound's own knobs and switch, and moves them by Live's names", async () => {
+		const container = await mount({ 'Sound Type': 3, 'HiHat TR Noise': 0.5 });
+		expect(own(container)).toEqual(['HiHat TR', 'Attack', 'Noise', 'Mode']);
+		drag(slider(container, 'Noise'), [50, 100], [50, 60]);
+		const sets = writes();
+		expect(new Set(sets.map(([name]) => name))).toEqual(new Set(['HiHat TR Noise']));
+		expect(sets.at(-1)![1]).toBeGreaterThan(0.5);
+		const mode = container.querySelector<HTMLElement>('[data-vm-function="voiceMode"] button')!;
+		expect(mode.getAttribute('aria-label')).toBe('Mode: I');
+		for (const value of [1, 0]) {
+			pointer(mode, 'pointerdown', 10, 10);
+			pointer(mode, 'pointerup', 10, 10);
+			await tick();
+			expect(writes()).toEqual([['HiHat TR Type', value]]);
+		}
+	});
+
+	it('an Off / On of its own is a switch, lit while on', async () => {
+		const container = await mount({ 'Sound Type': 3, 'HiHat Model': 1, 'HiHat Digi Lock': 1 });
+		const lock = container.querySelector<HTMLElement>('[data-vm-function="voiceMode"] button')!;
+		expect([lock.textContent, lock.getAttribute('aria-pressed')]).toEqual(['Lock', 'true']);
+		pointer(lock, 'pointerdown', 10, 10);
+		pointer(lock, 'pointerup', 10, 10);
+		await tick();
+		expect(writes()).toEqual([['HiHat Digi Lock', 0]]);
+		expect(lock.getAttribute('aria-pressed')).toBe('false');
+	});
+
+	it('its own controls follow the sound, and a sound with none draws none', async () => {
+		const container = await mount({ 'Kick Model': 1 });
+		expect(own(container)).toEqual(['Kick 90x', 'Attack', 'Bend']);
+		await tap(container, 'Type');
+		expect(own(container)).toEqual(['Snare TR', 'Snap']);
+		await tap(container, 'Type');
+		expect(own(container)).toBeNull(); // Rim TR
+		expect(container.querySelectorAll('.vm-none')).toHaveLength(0);
+	});
+
 	it('Model steps the type\'s own chooser and nothing else', async () => {
 		const container = await mount({});
 		await tap(container, 'Model');

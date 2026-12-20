@@ -12,12 +12,15 @@ import json
 import pytest
 
 from components.drum_synth_models import (
+    SOUND_CONTROLS,
     SOUND_MAX,
     SOUND_TYPE_PARAM,
     SOUND_TYPES,
     SOUNDS,
     TUNE_MODELS,
     TUNE_SOUNDS,
+    VOICE_FUNCTIONS,
+    VOICE_MODE_MAX,
     model_param_name,
     sound_index,
 )
@@ -329,7 +332,7 @@ def test_a_sound_chosen_in_live_is_followed(comp, emits):
     hand_edit(param(kick, "HiHat Model"), 1)
     assert rows(emits) == {"vm.pad.36.sound": HAT_DIGI}
     emits.clear()
-    hand_edit(param(hat, "HiHat TR Attack"), 0.9)                   # a model's own knob is nobody's row
+    hand_edit(param(hat, "HiHat TR Attack"), 0.9)                   # nobody opened its own knobs' rows
     assert emits == []
 
 
@@ -368,12 +371,128 @@ def test_releasing_the_rack_takes_its_listeners_with_it(comp):
     assert not param(kick, "Sound Type").listeners and not param(kick, "FX Model").listeners
 
 
+# --- what one sound has to itself ------------------------------------------------
+
+
+def voice(comp, rack, note):
+    return [comp.read(rack, PATH, "pad.%d.%s" % (note, fn)) for fn in VOICE_FUNCTIONS]
+
+
+def test_every_parameter_live_lists_is_shared_or_one_sounds_own():
+    params = dump_params()
+    assert list(SOUND_CONTROLS) == [sound_name(i) for i in range(25)]
+    own = [n for knobs, switch in SOUND_CONTROLS.values() for n in (*knobs, *([switch] if switch else []))]
+    assert len(own) == len(set(own)) == 37
+    for knobs, switch in SOUND_CONTROLS.values():
+        assert len(knobs) <= 3
+        assert all((params[k]["min"], params[k]["max"], params[k]["is_quantized"]) == (0, 1, False) for k in knobs)
+        assert switch is None or params[switch]["is_quantized"]
+    assert max(params[s]["max"] for _k, s in SOUND_CONTROLS.values() if s) == VOICE_MODE_MAX
+    # No knob of a model's is left out.
+    shared = {"Device On", "Sound Type", "Transpose", "Tune", "Decay", "Color", "Volume", "Vol Mod Amt", "Timbre Mod Amt"}
+    rest = set(params) - shared - set(own) - {c for _l, c, _m in SOUND_TYPES}
+    assert not {n for n in rest if any(n.startswith(m) for m in SOUND_CONTROLS)}, rest
+
+
+def test_a_pads_own_knobs_are_its_sounds(comp):
+    rack = kick_and_hat()
+    kick = synth(rack, 36)
+    assert voice(comp, rack, 36) == [
+        pytest.approx(param(kick, "Kick 90x Attack").value), pytest.approx(param(kick, "Kick 90x Bend").value), None, None,
+    ]
+    assert voice(comp, rack, 42) == [pytest.approx(0.3), pytest.approx(0.7), None, 1]
+
+
+@pytest.mark.parametrize("sound", range(25))
+def test_every_sounds_own_controls_move_its_parameters_alone(comp, sound):
+    rack = kick_and_hat()
+    kick = synth(rack, 36)
+    comp.write(rack, PATH, "pad.36.sound", sound)
+    for p in kick.parameters:
+        p.writes.clear()
+    knobs, switch = SOUND_CONTROLS[sound_name(sound)]
+    for i, fn in enumerate(VOICE_FUNCTIONS[:3]):
+        comp.write(rack, PATH, "pad.36." + fn, 0.35)
+        if i < len(knobs):
+            assert param(kick, knobs[i]).value == pytest.approx(0.35)
+            assert comp.read(rack, PATH, "pad.36." + fn) == pytest.approx(0.35)
+        else:
+            assert comp.read(rack, PATH, "pad.36." + fn) is None
+    comp.write(rack, PATH, "pad.36.voiceMode", 2)                   # past a two-way switch
+    if switch:
+        assert param(kick, switch).value == param(kick, switch).max == comp.read(rack, PATH, "pad.36.voiceMode")
+    else:
+        assert comp.read(rack, PATH, "pad.36.voiceMode") is None
+    assert {p.name for p in kick.parameters if p.writes} == {*knobs, *([switch] if switch else [])}
+    assert all(p.writes == [] for p in synth(rack, 42).parameters)
+
+
+def test_a_sounds_own_controls_have_no_kit_value(comp):
+    rack = kick_and_hat()
+    f = json.loads(comp.read(rack, PATH, MEMBERS_KEY))["functions"]
+    for fn in VOICE_FUNCTIONS:
+        assert comp.read(rack, PATH, fn) is None and fn not in f
+        ok, _stored, detail = comp.write(rack, PATH, fn, 1)
+        assert not ok and "per pad" in detail
+
+
+def test_a_new_sound_re_emits_the_pads_own_controls(comp, emits):
+    # Chosen here, or in Live: they are other parameters now.
+    rack = kick_and_hat()
+    kick = synth(rack, 36)
+    for fn in VOICE_FUNCTIONS:
+        comp.subscribe(rack, PATH, "pad.36." + fn)
+    emits.clear()
+    comp.write(rack, PATH, "pad.36.sound", HAT_TR)
+    here = rows(emits)
+    assert here == {
+        "vm.pad.36.voice1": pytest.approx(param(kick, "HiHat TR Attack").value),
+        "vm.pad.36.voice2": pytest.approx(param(kick, "HiHat TR Noise").value),
+        "vm.pad.36.voice3": None,
+        "vm.pad.36.voiceMode": param(kick, "HiHat TR Type").value,
+    }
+    emits.clear()
+    hand_edit(param(kick, "Sound Type"), 0)
+    assert rows(emits)["vm.pad.36.voice1"] == pytest.approx(param(kick, "Kick 90x Attack").value)
+    assert rows(emits)["vm.pad.36.voiceMode"] is None
+
+
+def test_a_sounds_own_knob_turned_in_live_is_followed(comp, emits):
+    rack = kick_and_hat()
+    kick = synth(rack, 36)
+    for fn in VOICE_FUNCTIONS:
+        comp.subscribe(rack, PATH, "pad.36." + fn)
+    emits.clear()
+    hand_edit(param(kick, "Kick 90x Bend"), 0.9)
+    assert rows(emits) == {"vm.pad.36.voice2": pytest.approx(0.9)}
+    # The watch moves with the sound, whoever changed it.
+    for change in (lambda: comp.write(rack, PATH, "pad.36.sound", HAT_TR), lambda: hand_edit(param(kick, "Sound Type"), 3)):
+        change()
+        assert not param(kick, "Kick 90x Bend").listeners
+        emits.clear()
+        hand_edit(param(kick, "HiHat TR Type"), 1)
+        assert rows(emits) == {"vm.pad.36.voiceMode": 1}
+        hand_edit(param(kick, "HiHat TR Type"), 0)
+        hand_edit(param(kick, "Sound Type"), 0)
+    comp.disconnect()
+    assert not any(p.listeners for p in kick.parameters)
+
+
+def test_our_own_write_of_a_sounds_own_knob_is_not_pushed_back(comp, emits):
+    rack = kick_and_hat()
+    comp.subscribe(rack, PATH, "pad.36.voice1")
+    emits.clear()
+    comp.write(rack, PATH, "pad.36.voice1", 0.6)
+    assert rows(emits) == {}
+
+
 def test_a_kit_of_samplers_has_no_sound_row(comp):
     rack = make_rack([pad(36, drumcell())])
-    assert comp.read(rack, PATH, "pad.36.sound") is None
+    for fn in ("sound", *VOICE_FUNCTIONS):
+        assert comp.read(rack, PATH, "pad.36." + fn) is None
 
 
 def test_the_property_channel_synthesises_the_pad_rows():
-    for fn in ("sound", "color"):
+    for fn in ("sound", "color", *VOICE_FUNCTIONS):
         spec = spec_for("DrumGroupDevice", "vm.pad.36." + fn)
         assert spec is not None and spec.computed == PROVIDER_NAME and spec.writable is True, fn

@@ -546,6 +546,9 @@ describe('pad rows', () => {
 		expect(['color', 'volMod'].map(vmValueKind)).toEqual(['t', 't']);
 		expect(clampVmValue('sound', 24)).toBe(24);
 		expect(clampVmValue('sound', 40)).toBe(24);
+		// Its own controls: knobs that move by delta, and a switch that does not.
+		expect(vmValueKind('voice2')).toBe('t');
+		expect(vmValueKind('voiceMode')).toBe('enum');
 		expect(clampVmValue('decay', 1.4)).toBe(1);
 		expect(clampVmValue('decay', -0.2)).toBe(0);
 		expect(clampVmValue('pitch', 60.4)).toBe(48);
@@ -852,9 +855,10 @@ describe('the Drum Synth profile (ADR-574)', () => {
 		);
 	});
 
-	it('opens the kit rows it draws and the pad\'s own sound, and no filter', () => {
+	it('opens the kit rows it draws, the pad\'s own sound and what that has to itself, and no filter', () => {
 		expect(profileFunctions('drumsynth')).toEqual([
-			'pitch', 'gain', 'decay', 'color', 'volMod', 'timbreMod', 'sound'
+			'pitch', 'gain', 'decay', 'color', 'volMod', 'timbreMod', 'sound',
+			'voice1', 'voice2', 'voice3', 'voiceMode'
 		]);
 	});
 
@@ -867,7 +871,7 @@ describe('the Drum Synth profile (ADR-574)', () => {
 			JSON.stringify({ family: true, functions: { pitch: { members: 24, held: 0 } }, hasMacroMappings: false, padClasses: { DrumCell: 24 }, padCount: 24 })
 		);
 		expect(vmFunctionState(cells, 'color')).toBe('none');
-		expect(vmFunctionState(m, 'sound')).toBe('live');
+		for (const fn of ['sound', 'voice1', 'voiceMode'] as const) expect(vmFunctionState(m, fn), fn).toBe('live');
 		expect(vmFunctionState(cells, 'sound')).toBe('live');
 	});
 });

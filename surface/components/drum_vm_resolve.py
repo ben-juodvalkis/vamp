@@ -29,6 +29,9 @@ from .drum_synth_models import (
     SOUND_TYPES,
     SOUNDS,
     TUNE_SOUNDS,
+    VOICE_FUNCTIONS,
+    VOICE_MODE_MAX,
+    VOICE_PARAMS,
     model_param_name,
     sound_index,
 )
@@ -289,6 +292,48 @@ class DrumSynthSoundParam:
     def remove_value_listener(self, cb):
         for param in self._watched():
             param.remove_value_listener(cb)
+
+
+class DrumSynthVoiceParam:
+    """One of the controls a Drum Synth's sound has to itself, dressed as one
+    ``DeviceParameter`` (ADR-575 addendum): ``voice1`` is a Kick 90x's
+    Attack and a Snare TR's Snap. Which parameter it is follows the sound the
+    device is playing; on a sound without one it reads ``None`` and refuses a
+    write.
+
+    It offers no listener of its own: :attr:`current` is the parameter to
+    watch, and another one once the sound changes (``_watch_voices``)."""
+
+    __slots__ = ("sound", "name", "by_sound", "is_quantized", "max")
+    min = 0.0
+    # A knob a macro holds refuses the write itself; what is read here at
+    # resolve time would be another sound's answer later.
+    is_enabled = True
+
+    def __init__(self, sound: DrumSynthSoundParam, by_name: Dict[str, object], function: str):
+        self.sound = sound
+        self.name = function
+        self.by_sound = tuple(by_name.get(name) for name in VOICE_PARAMS[function])
+        self.is_quantized = function == "voiceMode"
+        self.max = float(VOICE_MODE_MAX) if self.is_quantized else 1.0
+
+    @property
+    def current(self):
+        """The parameter this is on the sound playing now, or ``None``."""
+        sound = self.sound.value
+        return None if sound is None else self.by_sound[sound]
+
+    @property
+    def value(self):
+        param = self.current
+        return None if param is None else param.value
+
+    @value.setter
+    def value(self, v):
+        param = self.current
+        if param is None:
+            raise RuntimeError("the pad's sound has no %s" % self.name)
+        param.value = min(v, param.max)
 
 
 def first_instrument(devices):
@@ -552,6 +597,9 @@ def build_members(device, device_path: str, warn: Callable[[str, str], None]) ->
             if type_param is not None:
                 sound = DrumSynthSoundParam(type_param, by_name)
                 members["sound"].append(make_member(sound, note, cls, sound.name))
+                for function in VOICE_FUNCTIONS:
+                    voice = DrumSynthVoiceParam(sound, by_name, function)
+                    members[function].append(make_member(voice, note, cls, voice.name))
                 if sound.pitch is not None:
                     members["pitch"].append(make_member(sound.pitch, note, cls, sound.pitch.name))
                     counted = True

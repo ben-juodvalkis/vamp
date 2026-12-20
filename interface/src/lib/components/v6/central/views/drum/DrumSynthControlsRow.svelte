@@ -14,10 +14,17 @@
    * and color up) · Mod (how far the pad's mod source moves its level and
    * its timbre) · Sound. Every one of Drum Synth's 25 sounds has the first
    * six, so nothing moves or goes dead when a sound changes. A Drum Synth
-   * has no filter, so the view's Filter pad is not drawn. The knobs a sound
-   * has to itself (a kick's Click, a hat's Noise) are Live's. Trnsp is the
+   * has no filter, so the view's Filter pad is not drawn. Trnsp is the
    * pitch of any of them: Live gives some sounds a Transpose and the rest a
    * Tune, and the surface moves the one the pad's sound has.
+   *
+   * With ONE sound in front of the hand (`single`: a Drum Synth on a track,
+   * or one pad held or latched) the row also draws what that sound has to
+   * itself, under its name: a kick's Click, a hat's Attack, Noise and Mode
+   * (`drumSynthVoice`, up to three knobs and a switch). The Decay / Color
+   * pad gives up a column for them, so every other control stays where the
+   * hand knows it; a sound with nothing of its own (Rim TR, the cymbals)
+   * leaves the pad its width.
    *
    * Sound is two buttons, and ONE pad's: the held pad's, else the pad
    * selected in Live, which the header names. A tap on Type steps to the
@@ -34,14 +41,17 @@
   import PanelEyebrow from '../panel/PanelEyebrow.svelte';
   import {
     DRUM_SYNTH_PITCH_RANGE,
+    DRUM_SYNTH_VOICE_KNOBS,
     combineVmStates,
     drumSynthSound,
+    drumSynthVoice,
     vmStateAcceptsWrites,
     type DrumSynthRowControl,
     type DrumSynthRowSlot,
     type VmState
   } from '$lib/services/drumVirtualMacros';
   import type { DeviceColorScheme } from '$lib/config/devicePresets';
+  import { glyphForName } from '$lib/config/controlGlyphMap';
   import { press } from '$lib/actions';
 
   interface Props {
@@ -57,13 +67,15 @@
     gain?: Snippet<[knob?: boolean]>;
     /** The first section's name: "Kit", or "Global" on a single Drum Synth. */
     kitTitle?: string;
+    /** One sound is in front of the hand: draw what it has to itself too. */
+    single?: boolean;
     /** The label of the pad the Sound buttons are for, where its tile has one. */
     soundPad?: string;
     /** A tap on Type or Model: that part of the pad's sound steps to the next. */
     onStepSound?: (part: 'type' | 'model') => void;
   }
 
-  let { values, states = {}, badges = {}, color, onWrite, gain, kitTitle = 'Kit', soundPad = '', onStepSound }: Props = $props();
+  let { values, states = {}, badges = {}, color, onWrite, gain, kitTitle = 'Kit', single = false, soundPad = '', onStepSound }: Props = $props();
 
   function t(control: DrumSynthRowControl, atRest: number): number {
     const v = values[control];
@@ -87,9 +99,18 @@
   function stepSound(part: 'type' | 'model') {
     if (sound && vmStateAcceptsWrites(soundState)) onStepSound?.(part);
   }
+
+  let own = $derived(single ? drumSynthVoice(sound) : null);
+  let mode = $derived(own?.mode ?? null);
+  let modeIndex = $derived(t('voiceMode', 0));
+  // Off / On is a switch, lit while on; any other choice steps, as Type and Model do.
+  let modeSwitch = $derived(mode?.options[0] === 'Off');
+  function stepMode() {
+    if (mode) write('voiceMode', (modeIndex + 1) % mode.options.length);
+  }
 </script>
 
-<FaceGrid sections={[2, 3, 1, 2]} class="vm-drumsynth-row">
+<FaceGrid sections={own ? [2, 2, 1, 1, 2] : [2, 3, 1, 2]} class="vm-drumsynth-row">
   <FaceSection span={2}>
     {#snippet head()}<PanelEyebrow title={kitTitle} color={color.primary} />{/snippet}
     <div class="kit-split face-span-all">
@@ -118,7 +139,7 @@
     </div>
   </FaceSection>
   <FaceSeam ink={color.primary} />
-  <FaceSection span={3}>
+  <FaceSection span={own ? 2 : 3}>
     {#snippet head()}<PanelEyebrow title="Decay / Color" color={color.primary} />{/snippet}
     <VmSlot state={shapeState} class="face-span-all min-w-0" fn="decay|color" badge={badges.shape}>
       <DeviceXY
@@ -135,6 +156,58 @@
       />
     </VmSlot>
   </FaceSection>
+  {#if own && sound}
+    <FaceSeam ink={color.primary} />
+    <FaceSection span={1} data-vm-own={sound.name}>
+      {#snippet head()}<PanelEyebrow title={sound?.name ?? ''} color={color.primary} />{/snippet}
+      <div class="ds-col">
+        <!-- Keyed by parameter: another sound's knob is another knob, not this one moved. -->
+        {#each own.knobs as knob, i (knob.param)}
+          {@const control = DRUM_SYNTH_VOICE_KNOBS[i]}
+          <VmSlot state={stateOf(control)} class="flex-1 flex flex-col" fn={control}>
+            <DeviceSlider
+              value={t(control, knob.bipolar ? 0.5 : 0)}
+              labelOrientation="horizontal"
+              title={knob.label}
+              face="knob"
+              knobSize="m"
+              knobFit
+              icon={glyphForName(knob.label)}
+              {color}
+              centerOrigin={knob.bipolar}
+              centerValue={knob.bipolar ? 0.5 : undefined}
+              isGhost={stateOf(control) === 'none'}
+              onInteraction={(value) => write(control, value)}
+            />
+          </VmSlot>
+        {/each}
+        {#if mode}
+          <VmSlot state={stateOf('voiceMode')} class="ds-mode" fn="voiceMode">
+            {#if modeSwitch}
+              <button
+                type="button"
+                class="physical-button btn-toggle ds-lock"
+                class:active={modeIndex === 1}
+                aria-pressed={modeIndex === 1}
+                use:press={{ onPress: stepMode }}>{mode.label}</button
+              >
+            {:else}
+              <button
+                type="button"
+                class="btn-action ds-step"
+                data-layout-box
+                aria-label="{mode.label}: {mode.options[modeIndex] ?? 'none'}"
+                use:press={{ onPress: stepMode }}
+              >
+                <span class="ds-step-name">{mode.label}</span>
+                <span class="ds-step-value">{mode.options[modeIndex] ?? '—'}</span>
+              </button>
+            {/if}
+          </VmSlot>
+        {/if}
+      </div>
+    </FaceSection>
+  {/if}
   <FaceSeam ink={color.primary} />
   <FaceSection span={1}>
     {#snippet head()}<PanelEyebrow title="Mod" color={color.primary} />{/snippet}
@@ -228,6 +301,18 @@
     flex: 1 1 0;
     min-height: 0;
     min-width: 0;
+  }
+
+  /* A sound's own switch, under its knobs: one touch row. */
+  :global(.ds-col > .vm-slot.ds-mode) {
+    flex: 0 0 var(--height-touch);
+    container-type: size;
+  }
+  .ds-lock {
+    width: 100%;
+    height: 100%;
+    font-size: 14px;
+    font-weight: 600;
   }
 
   /* Type over Model, round: the Clip view's one-shots. The button fills

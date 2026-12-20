@@ -246,6 +246,7 @@ import time
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from . import drum_vm_values
+from .drum_synth_models import VOICE_FUNCTIONS
 from .drum_vm_edits import EditAbsorbMixin
 from .drum_vm_pitch import PitchMixin
 from .DrumPadChainComponent import PadChainWatcher
@@ -1260,8 +1261,9 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
           wrongly here;
         - **pitch** keeps its own ``_PadPitch`` offsets, reconciled by the
           read-before-write poll the sequencer depends on (ADR-429);
+        - a **pad-only** function has no kit value to deviate from;
         - a pad with no note (``-1``) cannot be addressed per pad."""
-        return fn.kind == KIND_T and not m.quantized and m.note >= 0
+        return fn.kind == KIND_T and not fn.pad_only and not m.quantized and m.note >= 0
 
     _member_write = staticmethod(drum_vm_values.member_write)
 
@@ -1732,6 +1734,12 @@ class DrumVirtualMacroComponent(EditAbsorbMixin, PitchMixin):
         wrote, switched_on = self._write_members(st, fn, members, value, absolute=True)
         if switched_on and st.missing.get(fn.name):
             wrote += self._grow_sections(st, fn, members, value, note=note, absolute=True)
+        if fn.name == "sound":
+            # The channel echoes the sound; the new sound's own controls are
+            # other parameters, which nothing else reads back.
+            self._watch_voices(st, note)
+            for row in VOICE_FUNCTIONS:
+                self._emit_pad_row(st, note, row)
         return wrote
 
     def _selected_pad_note(self, st: _RackState) -> Optional[int]:

@@ -1097,7 +1097,7 @@ export const TOURS = {
 			},
 			{
 				name: 'drumrack-drumsynth-pad',
-				description: 'Drum Synth kit with the hat (pad 42) held: the same face, that pad\'s values and sound',
+				description: 'Drum Synth kit with the hat (pad 42) held: that pad\'s values and sound, and the knobs and switch its sound alone has',
 				scenePatch: drumSynthKit,
 				steps: [openInstrument(10), { hold: '.pad-tile[data-note="42"]' }]
 			},

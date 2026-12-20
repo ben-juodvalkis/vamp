@@ -6,6 +6,7 @@
  */
 
 import { cleanParameterName } from '$lib/utils/macroLayoutUtils';
+import { DRUM_SYNTH_VOICE_FUNCTIONS } from './drumSynthModels';
 import {
 	EMPTY_CENSUS,
 	PAD_MIXER_FUNCTIONS,
@@ -41,9 +42,9 @@ export function vmFunctionState(members: VmMembers | null | undefined, fn: VmFun
 	if (!members) return 'unknown';
 	// Every pad with a chain has a mixer strip; the census does not count them.
 	if ((PAD_MIXER_FUNCTIONS as readonly string[]).includes(fn)) return 'live';
-	// A Drum Synth pad's own sound is a pad row only: whether a pad has it is
+	// A Drum Synth pad's own sound, and what that has to itself, are pad rows only: whether a pad has it is
 	// that row reading nil or not, which the scope rule answers (`useDrumVm`).
-	if (fn === 'sound') return 'live';
+	if (fn === 'sound' || (DRUM_SYNTH_VOICE_FUNCTIONS as readonly string[]).includes(fn)) return 'live';
 	return censusState(members.functions[fn]);
 }
 
@@ -317,8 +318,8 @@ export function profileFunctions(profile: KitProfile, macroNames: readonly strin
 				'gain'
 			];
 		case 'drumsynth':
-			// No filter: a Drum Synth has none. One pad's sound last.
-			return ['pitch', 'gain', 'decay', 'color', 'volMod', 'timbreMod', 'sound'];
+			// No filter: a Drum Synth has none. One pad's sound, and that sound's own, last.
+			return ['pitch', 'gain', 'decay', 'color', 'volMod', 'timbreMod', 'sound', ...DRUM_SYNTH_VOICE_FUNCTIONS];
 		case 'rack-macros':
 			return [...macroNames.map((n) => `macro.${n}`), 'pitch', 'filterFreq', 'filterRes', 'gain'];
 		case 'pitch-only':

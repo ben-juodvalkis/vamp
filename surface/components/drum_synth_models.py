@@ -9,9 +9,13 @@ A type and its model together are one **sound**, and there are 25.
 A pad's ``sound`` row is that pair as one number: its place in
 :data:`SOUNDS`, the types in Live's order and each type's models in
 theirs. The interface holds the same list to name them
-(``drumVirtualMacros/drumSynthModels.ts``). Each model also owns knobs of
-its own (``Kick 90x Attack``); those differ from sound to sound and are
-left to Live (ADR-575).
+(``drumVirtualMacros/drumSynthModels.ts``). Each model also owns up to
+three knobs and at most one switch, named after it (``Kick 90x Attack``,
+``HiHat TR Type``); :data:`SOUND_CONTROLS` says which, and the pad rows
+:data:`VOICE_FUNCTIONS` are those of the sound the pad is playing. The one
+association not read off a name is ``Material`` (Marble / Wood / Plastic),
+taken to be the Marbles model's from where Live lists it, between the Clap
+TR and Marbles knobs.
 
 No Live imports; ``tests/test_drum_vm_drum_synth.py`` checks every name
 against the dump.
@@ -62,6 +66,56 @@ TUNE_MODELS = frozenset((
 
 #: The same, as places in :data:`SOUNDS`.
 TUNE_SOUNDS = frozenset(i for i, (t, m) in enumerate(SOUNDS) if SOUND_TYPES[t][2][m] in TUNE_MODELS)
+
+#: What each model has to itself: its knobs (all 0..1), in Live's order, and
+#: its switch. The other models' knobs stay listed and do nothing.
+SOUND_CONTROLS: Dict[str, Tuple[Tuple[str, ...], Optional[str]]] = {
+    "Kick 80x": (("Kick 80x Click",), None),
+    "Kick 90x": (("Kick 90x Attack", "Kick 90x Bend"), None),
+    "Kick 78": (("Kick 78 Click", "Kick 78 Bend"), None),
+    "Snare TR": (("Snare TR Snap",), None),
+    "Snare Modal": (("Snare Modal Body", "Snare Modal Hiss"), None),
+    "Snare Acoustic": (("Snare Acoustic Tone",), None),
+    "Rim TR": ((), None),
+    "Zapp": (("Zapp Snap",), None),
+    "HiHat TR": (("HiHat TR Attack", "HiHat TR Noise"), "HiHat TR Type"),
+    "HiHat Digi": (("HiHat Digi Attack", "HiHat Digi Stereo"), "HiHat Digi Lock"),
+    "Spark": (("Spark Stereo",), None),
+    "Clap TR": (("Clap TR Tail", "Clap TR Stereo"), None),
+    "Marbles": (("Marbles Start", "Marbles End"), "Material"),
+    "Guiro": (("Guiro Stroke",), None),
+    "Tom 80x": (("Tom 80x Bend", "Tom 80x Click"), None),
+    "Tom 90x": (("Tom 90x Bend",), None),
+    "Simple Drum": (("Simple Noise",), None),
+    "Bongo": (("Bongo Drive",), None),
+    "Timpani": (("Timpani Attack", "Timpani Bend", "Timpani Time"), None),
+    "Cymbal TR": ((), None),
+    "Cymbal RH": ((), None),
+    "Cow TR": (("Cow TR Reverb",), None),
+    "FM": (("FM Mod Amt", "FM Mod Rate"), None),
+    "Metallic": (("Metallic Smooth", "Metallic Tone"), None),
+    "Liquid": (("Liquid Glide",), None),
+}
+
+#: The pad functions a sound's own controls are: its first, second and third
+#: knob and its switch.
+VOICE_FUNCTIONS = ("voice1", "voice2", "voice3", "voiceMode")
+
+#: The last index of the longest switch (``Material``, three options).
+VOICE_MODE_MAX = 2
+
+
+def _voice_params() -> Dict[str, Tuple[Optional[str], ...]]:
+    table: Dict[str, Tuple[Optional[str], ...]] = {}
+    controls = [SOUND_CONTROLS[SOUND_TYPES[t][2][m]] for t, m in SOUNDS]
+    for slot, function in enumerate(VOICE_FUNCTIONS[:3]):
+        table[function] = tuple(knobs[slot] if slot < len(knobs) else None for knobs, _switch in controls)
+    table["voiceMode"] = tuple(switch for _knobs, switch in controls)
+    return table
+
+
+#: Voice function → the parameter it is on each of :data:`SOUNDS`, or ``None``.
+VOICE_PARAMS = _voice_params()
 
 _SOUND_INDEX: Dict[Tuple[int, int], int] = {pair: i for i, pair in enumerate(SOUNDS)}
 

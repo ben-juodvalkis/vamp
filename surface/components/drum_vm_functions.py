@@ -16,7 +16,7 @@ import math
 import re
 from typing import Dict, Optional, Tuple
 
-from .drum_synth_models import DRUM_SYNTH_CLASS_NAME, SOUND_MAX
+from .drum_synth_models import DRUM_SYNTH_CLASS_NAME, SOUND_MAX, VOICE_MODE_MAX
 from .path_resolver import PAD_NOTE_MAX
 from ._common import LOM_ERRORS
 from .component_util import safe_class_name as _safe_class_name  # noqa: F401  (re-exported)
@@ -423,6 +423,14 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
     # empty: the member is a :class:`DrumSynthSoundParam` over the two
     # choosers, added per pad in ``drum_vm_resolve``.
     "sound": VirtualMacro("sound", KIND_ENUM, 0, {}, pad_only=True, enum_max=SOUND_MAX),
+    # What that sound has to itself (ADR-575 addendum): up to three knobs
+    # and a switch, whichever parameters those are on it
+    # (``drum_synth_models.VOICE_PARAMS``). Same shape: a
+    # :class:`DrumSynthVoiceParam` each, added per pad.
+    "voice1": VirtualMacro("voice1", KIND_T, 0, {}, pad_only=True),
+    "voice2": VirtualMacro("voice2", KIND_T, 0, {}, pad_only=True),
+    "voice3": VirtualMacro("voice3", KIND_T, 0, {}, pad_only=True),
+    "voiceMode": VirtualMacro("voiceMode", KIND_ENUM, 0, {}, pad_only=True, enum_max=VOICE_MODE_MAX),
 }
 
 #: Functions the ``vm.members`` census leaves out: every pad with a chain

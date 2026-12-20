@@ -1874,12 +1874,61 @@ describe('DrumRackCentralView — a kit of Drum Synths (ADR-574, ADR-575)', () =
 		}
 	});
 
+	/** The knobs and switch one sound has to itself, or null when the row draws the kit's alone. */
+	const own = (container: HTMLElement) => {
+		const section = container.querySelector('[data-vm-own]');
+		return section && [
+			section.getAttribute('data-vm-own'),
+			...Array.from(section.querySelectorAll('[role="slider"], button')).map((el) => el.getAttribute('aria-label')?.split(':')[0])
+		];
+	};
+	const HAT = { sound: 8, voice1: 0.3, voice2: 0.7, voice3: null, voiceMode: 1 };
+
+	it("one held pad adds its sound's own knobs and switch, and they write that pad", async () => {
+		const { container } = await mounted({ 'vm.pad.36.sound': 1 });
+		expect(own(container)).toBeNull(); // the kit: what every sound has
+		await hold(container, 42, HAT);
+		expect(own(container)).toEqual(['HiHat TR', 'Attack', 'Noise', 'Mode']);
+		expect(titles(container)).toEqual(['Trnsp', 'Gain', 'Shape', 'Attack', 'Noise', 'Vol', 'Timbre']);
+		expect(slider(container, 'Noise').getAttribute('aria-valuenow')).toBe('0.7');
+		sendMock.mockClear();
+		drag(slider(container, 'Noise'), 150, 100);
+		expect(sets().length).toBeGreaterThan(0);
+		expect(sets().every(([, name]) => name === 'vm.pad.42.voice2')).toBe(true);
+		sendMock.mockClear();
+		tap(container.querySelector<HTMLElement>('[data-vm-function="voiceMode"] button')!);
+		await tick();
+		expect(sets()).toEqual([[DEVICE, 'vm.pad.42.voiceMode', 0]]);
+		padPointer(tile(container, 42), 'pointerup', 7);
+		await tick();
+	});
+
+	it("two held pads are two sounds: the row goes back to what they share", async () => {
+		const { container } = await mounted();
+		await hold(container, 42, HAT);
+		expect(own(container)).not.toBeNull();
+		padPointer(tile(container, 38), 'pointerdown', 8);
+		await tick();
+		applyPropertyValue(DEVICE, 'vm.pad.38.sound', 3);
+		await tick();
+		expect(own(container)).toBeNull();
+	});
+
+	it('a surface that has not sent the own rows (Live not restarted) leaves them dim and inert', async () => {
+		const { container } = await mounted();
+		await hold(container, 42, { sound: 8 });
+		expect(stateOf(container, 'Attack')).toBe('none');
+		sendMock.mockClear();
+		drag(slider(container, 'Attack'), 150, 100);
+		expect(sets()).toEqual([]);
+	});
+
 	it('opens the sound row for the pads on screen and never as a kit row', async () => {
 		const { container } = await mounted();
 		padPointer(tile(container, 38), 'pointerdown', 7);
 		await tick();
 		const subscribed = propertyWireCalls('/looping/v3/property/subscribe');
-		for (const fn of ['sound', 'color']) expect(subscribed).toContain(`vm.pad.38.${fn}`);
+		for (const fn of ['sound', 'color', 'voice1', 'voiceMode']) expect(subscribed).toContain(`vm.pad.38.${fn}`);
 		expect(subscribed).toContain('vm.pad.36.sound');
 		expect(subscribed).not.toContain('vm.sound');
 	});

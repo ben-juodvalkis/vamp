@@ -17,10 +17,12 @@ import {
 	DRUM_SYNTH_SOUNDS,
 	DRUM_SYNTH_TUNE_MODELS,
 	DRUM_SYNTH_TYPES,
+	DRUM_SYNTH_VOICES,
 	drumSynthPitchParam,
 	drumSynthSound,
 	drumSynthSoundIndex,
 	drumSynthStepper,
+	drumSynthVoice,
 	firstDrumSynthSound,
 	nextDrumSynthModel,
 	nextDrumSynthType
@@ -71,6 +73,36 @@ describe('drumSynthModels — the list is the device', () => {
 	it("Transpose runs ±24 on the device, half the samplers' range", () => {
 		const transpose = PARAMS.get('Transpose');
 		expect([transpose?.min, transpose?.max]).toEqual([-DRUM_SYNTH_PITCH_RANGE, DRUM_SYNTH_PITCH_RANGE]);
+	});
+});
+
+describe('drumSynthModels — what each sound has to itself', () => {
+	it('lists a parameter of the device for every knob and switch, at its range', () => {
+		expect(Object.keys(DRUM_SYNTH_VOICES)).toEqual(DRUM_SYNTH_SOUNDS.map((s) => s.name));
+		for (const [model, { knobs, mode }] of Object.entries(DRUM_SYNTH_VOICES)) {
+			expect(knobs.length, model).toBeLessThanOrEqual(3);
+			for (const { param, bipolar } of knobs) {
+				const live = PARAMS.get(param);
+				expect([live?.min, live?.max, live?.is_quantized], param).toEqual([0, 1, false]);
+				// Live says -100 % at the bottom of a knob that is centred.
+				expect(optionNames(param)[0] === '-100 %', param).toBe(bipolar ?? false);
+			}
+			if (mode) expect(mode.options, model).toEqual(optionNames(mode.param));
+		}
+	});
+
+	it("is the surface's table, knob for knob: a pad's rows count through it", () => {
+		const table = readFileSync(resolve(process.cwd(), '../surface/components/drum_synth_models.py'), 'utf8');
+		const rows = [...table.matchAll(/^ {4}"([^"]+)": \(\(([^)]*)\), (None|"[^"]+")\),$/gm)];
+		expect(
+			rows.map(([, model, knobs, mode]) => [model, [...knobs.matchAll(/"([^"]+)"/g)].map((m) => m[1]), mode === 'None' ? null : mode.slice(1, -1)])
+		).toEqual(Object.entries(DRUM_SYNTH_VOICES).map(([model, v]) => [model, v.knobs.map((k) => k.param), v.mode?.param ?? null]));
+	});
+
+	it('answers null for a sound with nothing of its own, and for no sound', () => {
+		const bare = DRUM_SYNTH_SOUNDS.filter((s) => drumSynthVoice(s) === null).map((s) => s.name);
+		expect(bare).toEqual(['Rim TR', 'Cymbal TR', 'Cymbal RH']);
+		expect(drumSynthVoice(null)).toBeNull();
 	});
 });
 

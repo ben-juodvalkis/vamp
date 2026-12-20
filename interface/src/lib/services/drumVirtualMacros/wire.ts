@@ -67,7 +67,7 @@
  * every function is `unknown` and renders exactly as Milestone 1 did.
  */
 
-import { DRUM_SYNTH_SOUNDS } from './drumSynthModels';
+import { DRUM_SYNTH_SOUNDS, type DRUM_SYNTH_VOICE_FUNCTIONS } from './drumSynthModels';
 
 export const VM = {
 	fx1: 'vm.fx1',
@@ -97,6 +97,11 @@ export const VM = {
 	chainMute: 'vm.chainMute',
 	/** One Drum Synth pad's sound (ADR-575), a place in `DRUM_SYNTH_SOUNDS`. A pad row only: the kit row reads nil and refuses a write. */
 	sound: 'vm.sound',
+	/** What that sound has to itself (ADR-575 addendum): its knobs in order and its switch, whichever parameters those are on it (`drumSynthVoice`). Pad rows only, nil where the sound has no such control. */
+	voice1: 'vm.voice1',
+	voice2: 'vm.voice2',
+	voice3: 'vm.voice3',
+	voiceMode: 'vm.voiceMode',
 	members: 'vm.members',
 	/** Live's selected pad on the rack, as a MIDI note (2026-09-08). Read, write, and re-emitted when Live's selection moves. */
 	selectedPad: 'vm.selectedPad',
@@ -151,7 +156,8 @@ export type VmFunction =
 	| 'volMod'
 	| 'timbreMod'
 	| PadMixerFunction
-	| 'sound';
+	| 'sound'
+	| DrumSynthVoiceControl;
 
 /**
  * The pad's own mixer strip (2026-09-29): its first chain's volume (0..1,
@@ -199,8 +205,11 @@ export type SimplerRowControl = 'attack' | 'release' | 'pitch';
 
 export type SimplerRowSlot = 'time' | 'pitch';
 
+/** The controls one Drum Synth sound has to itself, by place: see `drumSynthVoice`. */
+export type DrumSynthVoiceControl = (typeof DRUM_SYNTH_VOICE_FUNCTIONS)[number];
+
 /** The Drum Synth row's controls (`DrumSynthControlsRow`, ADR-574): the kit's, then one pad's own. */
-export type DrumSynthRowControl = 'pitch' | 'decay' | 'color' | 'volMod' | 'timbreMod' | 'sound';
+export type DrumSynthRowControl = 'pitch' | 'decay' | 'color' | 'volMod' | 'timbreMod' | 'sound' | DrumSynthVoiceControl;
 
 export type DrumSynthRowSlot = 'pitch' | 'shape' | 'volMod' | 'timbreMod';
 
@@ -471,7 +480,7 @@ export type VmValueKind = 't' | 'pitch' | 'enum';
 
 export function vmValueKind(fn: string): VmValueKind {
 	if (fn === 'pitch') return 'pitch';
-	if (fn === 'fxType' || fn === 'chainMute' || fn === 'sound') return 'enum';
+	if (fn === 'fxType' || fn === 'chainMute' || fn === 'sound' || fn === 'voiceMode') return 'enum';
 	return 't';
 }
 

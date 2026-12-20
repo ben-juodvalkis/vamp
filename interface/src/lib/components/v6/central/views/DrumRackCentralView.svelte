@@ -34,6 +34,7 @@
     VM,
     VM_PITCH_MIN,
     VM_PITCH_MAX,
+    DRUM_SYNTH_VOICE_FUNCTIONS,
     combineVmStates,
     drumSynthStepper,
     kitClassSummary,
@@ -336,12 +337,20 @@
   let soundNote = $derived(scopeNote ?? selectedNote);
   let soundRaw = $derived(soundNote === null ? null : vm.padRaw(soundNote, 'sound'));
   let soundPad = $derived(soundNote === null ? '' : (padTileLabels(members?.pads ?? []).get(soundNote)?.label ?? ''));
+  // One pad held or latched: its sound's own knobs and switch join the row.
+  // Its rows alone carry them, so until one is read the control is dim.
+  let onePad = $derived(heldNotes.length === 1 ? scopeNote : null);
+  let voiceRows = $derived(
+    DRUM_SYNTH_VOICE_FUNCTIONS.map((fn) => [fn, onePad === null ? undefined : vm.padRaw(onePad, fn)] as const)
+  );
   let drumSynthValues = $derived({
     ...Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.value(fn)])),
+    ...Object.fromEntries(voiceRows.map(([fn, raw]) => [fn, raw ?? undefined])),
     sound: soundRaw ?? undefined
   } as Partial<Record<DrumSynthRowControl, number>>);
   let drumSynthStates = $derived({
     ...Object.fromEntries(DRUM_SYNTH_ROW.map((fn) => [fn, vm.state(fn)])),
+    ...Object.fromEntries(voiceRows.map(([fn, raw]) => [fn, typeof raw === 'number' ? 'live' : 'none'])),
     sound: soundRaw === null ? 'none' : 'live'
   } as Record<DrumSynthRowControl, VmState>);
   function writeSound(value: number) {
@@ -533,13 +542,15 @@
       {:else if scopedProfile === 'drumsynth'}
         <!-- Drum Synth kits (ADR-574): Trnsp, Gain, the Decay ×
              Color pad and the two mod amounts, the same on every sound, and
-             two buttons that step the pad's sound (ADR-575). No Filter: a
-             Drum Synth has none. -->
+             two buttons that step the pad's sound (ADR-575). One pad
+             held or latched: its sound's own knobs too. No Filter: a Drum
+             Synth has none. -->
         <DrumSynthControlsRow
           values={drumSynthValues}
           states={drumSynthStates}
           badges={drumSynthBadges}
           color={controlInk}
+          single={onePad !== null}
           {soundPad}
           onStepSound={stepSound}
           onWrite={(control, value) => vm.write(control, value)}

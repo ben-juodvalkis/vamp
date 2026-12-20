@@ -79,6 +79,78 @@ export function drumSynthPitchParam(sound: DrumSynthSound | null): 'Transpose' |
 	return sound && DRUM_SYNTH_TUNE_MODELS.has(sound.name) ? 'Tune' : 'Transpose';
 }
 
+/** One control a sound has to itself: the parameter, named as Live does, and its name without the sound's. */
+export interface DrumSynthOwnControl {
+	param: string;
+	label: string;
+}
+
+/** What one sound has that the others do not: up to three knobs (0..1), and at most one switch. */
+export interface DrumSynthVoice {
+	knobs: readonly (DrumSynthOwnControl & { bipolar?: boolean })[];
+	mode: (DrumSynthOwnControl & { options: readonly string[] }) | null;
+}
+
+function voice(model: string, labels: readonly string[], mode: DrumSynthVoice['mode'] = null): DrumSynthVoice {
+	return { knobs: labels.map((label) => ({ param: `${model} ${label}`, label })), mode };
+}
+
+/**
+ * Each model's own controls, in Live's order: the surface's
+ * `SOUND_CONTROLS`, which a pad's `voice1..3` and `voiceMode` rows count
+ * through. `Mode` is the hat's `Type`, renamed beside the Type button.
+ */
+export const DRUM_SYNTH_VOICES: Readonly<Record<string, DrumSynthVoice>> = {
+	'Kick 80x': voice('Kick 80x', ['Click']),
+	'Kick 90x': voice('Kick 90x', ['Attack', 'Bend']),
+	'Kick 78': voice('Kick 78', ['Click', 'Bend']),
+	'Snare TR': voice('Snare TR', ['Snap']),
+	'Snare Modal': voice('Snare Modal', ['Body', 'Hiss']),
+	'Snare Acoustic': voice('Snare Acoustic', ['Tone']),
+	'Rim TR': voice('Rim TR', []),
+	Zapp: voice('Zapp', ['Snap']),
+	'HiHat TR': voice('HiHat TR', ['Attack', 'Noise'], { param: 'HiHat TR Type', label: 'Mode', options: ['I', 'II'] }),
+	'HiHat Digi': voice('HiHat Digi', ['Attack', 'Stereo'], { param: 'HiHat Digi Lock', label: 'Lock', options: ['Off', 'On'] }),
+	Spark: voice('Spark', ['Stereo']),
+	'Clap TR': voice('Clap TR', ['Tail', 'Stereo']),
+	Marbles: voice('Marbles', ['Start', 'End'], { param: 'Material', label: 'Material', options: ['Marble', 'Wood', 'Plastic'] }),
+	Guiro: voice('Guiro', ['Stroke']),
+	'Tom 80x': voice('Tom 80x', ['Bend', 'Click']),
+	'Tom 90x': voice('Tom 90x', ['Bend']),
+	'Simple Drum': voice('Simple', ['Noise']),
+	Bongo: voice('Bongo', ['Drive']),
+	Timpani: {
+		knobs: [
+			{ param: 'Timpani Attack', label: 'Attack' },
+			{ param: 'Timpani Bend', label: 'Bend', bipolar: true },
+			{ param: 'Timpani Time', label: 'Time' }
+		],
+		mode: null
+	},
+	'Cymbal TR': voice('Cymbal TR', []),
+	'Cymbal RH': voice('Cymbal RH', []),
+	'Cow TR': voice('Cow TR', ['Reverb']),
+	FM: {
+		knobs: [
+			{ param: 'FM Mod Amt', label: 'Amount' },
+			{ param: 'FM Mod Rate', label: 'Rate' }
+		],
+		mode: null
+	},
+	Metallic: voice('Metallic', ['Smooth', 'Tone']),
+	Liquid: voice('Liquid', ['Glide'])
+};
+
+/** The pad rows a sound's own controls are: its first, second and third knob, and its switch. */
+export const DRUM_SYNTH_VOICE_KNOBS = ['voice1', 'voice2', 'voice3'] as const;
+export const DRUM_SYNTH_VOICE_FUNCTIONS = [...DRUM_SYNTH_VOICE_KNOBS, 'voiceMode'] as const;
+
+/** What `sound` has to itself, or null when it has nothing (or there is no sound). */
+export function drumSynthVoice(sound: DrumSynthSound | null): DrumSynthVoice | null {
+	const own = sound ? DRUM_SYNTH_VOICES[sound.name] : undefined;
+	return own && (own.knobs.length || own.mode) ? own : null;
+}
+
 /** The next type round from `sound`'s, FX back to Kick. */
 export function nextDrumSynthType(sound: DrumSynthSound): number {
 	return (sound.typeIndex + 1) % DRUM_SYNTH_TYPES.length;

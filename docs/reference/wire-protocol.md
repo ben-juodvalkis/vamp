@@ -282,8 +282,15 @@ Key rules:
   choosers, the model first. It reads `nil` on a pad that is not a Drum
   Synth and for a sound the list does not hold; the kit row `vm.sound`
   reads `nil`, a `set` to it is rejected (`per pad`), and the census does
-  not list it. A sound chosen in Live re-emits the pad's watched `sound` and `pitch` rows. The
-  list is `surface/components/drum_synth_models.py`
+  not list it. A sound chosen in Live re-emits the pad's watched `sound` and `pitch` rows.
+  What that sound has to itself is four more pad-only functions (ADR-575
+  addendum, 2026-12-19): `voice1`, `voice2`, `voice3` (`float` 0..1), its own
+  knobs in Live's order, and `voiceMode` (`int` 0..2), its own switch. Which
+  parameter each one is follows the pad's sound (`voice1` is `Kick 90x
+  Attack` on a Kick 90x and `Snare TR Snap` on a Snare TR); one the sound
+  does not have reads `nil` and drops a write. A change of sound, from either
+  side, re-emits the pad's watched ones, and so does a knob turned in Live.
+  Both lists are in `surface/components/drum_synth_models.py`
   (`drumVirtualMacros/drumSynthModels.ts` in the interface);
   a section's switch is the function's first member and turns on above
   1/127 of travel like FX On —

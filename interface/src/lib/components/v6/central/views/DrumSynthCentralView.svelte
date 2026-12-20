@@ -13,6 +13,9 @@
    * turn would bury the undo list); a tap on Type or Model hands the pitch
    * to the other one when the next sound uses it, so Trnsp stays put.
    *
+   * One sound is always in front of the hand here, so its own knobs and
+   * switch are always drawn (the row's `single`).
+   *
    * A tap sets the new type's model before the type, so the sound goes from
    * the old one straight to the new.
    */
@@ -22,10 +25,12 @@
     DRUM_SYNTH_PITCH_RANGE,
     DRUM_SYNTH_SOUNDS,
     DRUM_SYNTH_TYPES,
+    DRUM_SYNTH_VOICE_KNOBS,
     drumSynthPitchParam,
     drumSynthSound,
     drumSynthSoundIndex,
     drumSynthStepper,
+    drumSynthVoice,
     firstDrumSynthSound,
     type DrumSynthRowControl,
     type VmState
@@ -66,13 +71,19 @@
     return t === undefined ? undefined : Math.round(t * 2 * DRUM_SYNTH_PITCH_RANGE - DRUM_SYNTH_PITCH_RANGE);
   });
 
-  const stateOf = (name: string): VmState => (params.has(name) ? 'live' : 'none');
+  const stateOf = (name: string | undefined): VmState => (name !== undefined && params.has(name) ? 'live' : 'none');
+  let voice = $derived(drumSynthVoice(drumSynthSound(soundIndex)));
+  const knobParam = (i: number) => voice?.knobs[i]?.param;
   let values = $derived({
+    ...Object.fromEntries(DRUM_SYNTH_VOICE_KNOBS.map((c, i) => [c, params.unit(knobParam(i) ?? '')])),
+    voiceMode: voice?.mode ? params.raw(voice.mode.param) : undefined,
     ...Object.fromEntries(AMOUNT_NAMES.map((c) => [c, params.unit(AMOUNTS[c])])),
     pitch,
     sound: soundIndex ?? undefined
   } as Partial<Record<DrumSynthRowControl, number>>);
   let states = $derived({
+    ...Object.fromEntries(DRUM_SYNTH_VOICE_KNOBS.map((c, i) => [c, stateOf(knobParam(i))])),
+    voiceMode: stateOf(voice?.mode?.param),
     ...Object.fromEntries(AMOUNT_NAMES.map((c) => [c, stateOf(AMOUNTS[c])])),
     pitch: stateOf(pitchParam),
     sound: soundIndex === null ? 'none' : 'live'
@@ -83,7 +94,12 @@
   }
   function write(control: DrumSynthRowControl, value: number) {
     if (control === 'pitch') writePitch(pitchParam, value);
-    else if (control !== 'sound') params.writeUnit(AMOUNTS[control], value);
+    else if (control === 'voiceMode') {
+      if (voice?.mode) params.write(voice.mode.param, value);
+    } else if (control === 'voice1' || control === 'voice2' || control === 'voice3') {
+      const name = knobParam(DRUM_SYNTH_VOICE_KNOBS.indexOf(control));
+      if (name) params.writeUnit(name, value);
+    } else if (control !== 'sound') params.writeUnit(AMOUNTS[control], value);
   }
 
   const nextSound = drumSynthStepper();
@@ -123,6 +139,7 @@
       {states}
       color={ink}
       kitTitle="Global"
+      single
       onWrite={write}
       onStepSound={stepSound}
       gain={gainSlot}

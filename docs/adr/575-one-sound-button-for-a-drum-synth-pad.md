@@ -4,7 +4,8 @@
 **Accepted** (2026-12-19), for testing on the rig. Supersedes ADR-574's
 pad-sound decision (the six pad-only functions and the Model section); the
 rest of ADR-574 stands. The button and its list became two buttons the same
-day (addendum below).
+day, and a sound's own knobs came back for one sound at a time (addenda
+below).
 
 ## Context
 ADR-574 gave the Drum Synth row a Model section: a held pad's type, its
@@ -36,7 +37,7 @@ Tune, Decay, Color, Volume and the two mod amounts). The other 34 knobs and
 
 ## Consequences
 - The knobs a sound has to itself (Click, Bend, Snap …) and the 3 switches
-  are reached in Live only.
+  are reached in Live only (until the last addendum).
 - A type or model a later Live adds reads as no sound: the button dims for
   that pad until the list on both sides is extended.
 - Each side's test checks its list against the dump, and the interface's
@@ -91,7 +92,7 @@ the effects. Ben had one in his set and asked for the view.
 
 - **The same row, on the same cells** (`DrumSynthCentralView`), as one
   Sampler shares the Sampler kit's: "Kit" reads "Global", and Type and Model
-  are the device's. Only the controls every sound has, as on a kit.
+  are the device's.
 - **No surface in it.** It reads and writes Live's parameters by name, so it
   works on a running Live with no restart. Trnsp writes only the one of
   Transpose and Tune in use, where a kit writes both: the surface can put a
@@ -102,6 +103,34 @@ the effects. Ben had one in his set and asked for the view.
   lane move the clip's notes here, as on any instrument that is not a kit (or,
   for Permute, a Simpler). Whether a Drum Synth follows the note it is played
   with is not measured.
+
+## Addendum: a sound's own knobs, for one sound at a time (2026-12-19)
+Ben asked whether the extra parameters show "when there's just one drumsynth,
+or when a single pad is focussed", and chose that they should. The kit's row
+keeps to what every sound has; with one sound in front of the hand there is
+no reason to hide the rest.
+
+- **When:** a Drum Synth on a track, always; a kit, while exactly one pad is
+  held or latched. Nothing held, or several pads, draws the shared controls
+  alone. A pad only selected in Live is not enough: the knobs beside it move
+  the kit.
+- **What:** up to three knobs and a switch, in a section under the sound's
+  name between Decay / Color and Mod. Decay / Color gives up a column for it,
+  so nothing else moves; Rim TR and the two cymbals have nothing of their own
+  and leave the pad its width. A switch that is Off / On (the Digi hat's
+  Lock) is lit while on; the TR hat's I / II and the Marbles' Material step on
+  a tap, as Type and Model do. The hat's is Live's `HiHat TR Type`, named Mode
+  here, beside a button already named Type.
+- **On the wire** four pad-only functions, `voice1` … `voice3` and
+  `voiceMode`, mean whatever the pad's sound has in that place, and read nil
+  where it has nothing. One per parameter would be 37 rows a pad. The surface
+  watches only the parameters of the sound playing, and re-emits all four when
+  the sound changes.
+- **`Material` is taken to be the Marbles'** from where Live lists it; it is
+  the one control not named after its model.
+- The single Drum Synth writes Live's parameters by name and needs no
+  restart. A kit's pads need the new surface; until Live restarts, their own
+  knobs are dim.
 
 ## Tags
 `drum-rack`, `drum-synth`, `virtual-macros`, `central-view`, `surface`
