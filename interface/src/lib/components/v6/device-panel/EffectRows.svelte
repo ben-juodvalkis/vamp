@@ -113,6 +113,9 @@
 	// among them, with those on their way into it where Live will put them.
 	const chainPath = $derived(padScope?.padPath ?? loadPath);
 	const glance = $derived(trackDeviceGlance(loadPath));
+	const instrumentMark = $derived(
+		!padScope && loadTrack && glance.kind === 'instrument' ? { glance, ink: trackInk(rgbToHex(loadTrack.color), paintModeReactive()) } : null
+	);
 	const chainDevices = $derived.by(() => {
 		if (padScope) {
 			const pad = padChainOf(padScope);
@@ -208,7 +211,7 @@
 	data-chain-scope={padScope?.note}
 >
 	<div class="strip-row">
-		<ChainStrip {chips} {shownPath} onOpen={openChip} onReorder={(order) => reorder.drop(order)} bind:chipsEnd />
+		<ChainStrip {chips} {shownPath} {instrumentMark} onOpen={openChip} onReorder={(order) => reorder.drop(order)} bind:chipsEnd />
 	</div>
 	{#each places as place (place.type)}
 		{@const slot = slotOf(place.type)}

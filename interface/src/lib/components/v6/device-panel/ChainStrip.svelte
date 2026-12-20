@@ -21,6 +21,8 @@
 	import { flip } from 'svelte/animate';
 	import EffectGlyph from './chain/EffectGlyph.svelte';
 	import { effectGlyph } from './chain/effectGlyphs';
+	import TrackDeviceView from '$lib/components/v6/tracks/TrackStrip/components/TrackDeviceView.svelte';
+	import type { TrackDeviceGlance } from '$lib/components/v6/tracks/composables/useTrackDevice.svelte';
 
 	type Chip = StripChip<DeviceRecord> & { landing?: boolean };
 
@@ -28,13 +30,15 @@
 		chips: Chip[];
 		/** The device whose view is up. */
 		shownPath: string | null;
+		/** The track's mark, as its strip draws it, for the instrument's chip; none under a pad. */
+		instrumentMark?: { glance: TrackDeviceGlance; ink: string } | null;
 		onOpen: (chip: Chip) => void;
 		/** A drop: the order to hold, as keys and sigs, landing chips left out. */
 		onReorder: (order: { key: string; sig: string }[]) => void;
 		/** Out: where the strip's empty space starts, from its left edge. */
 		chipsEnd?: number;
 	}
-	let { chips, shownPath, onOpen, onReorder, chipsEnd = $bindable(0) }: Props = $props();
+	let { chips, shownPath, instrumentMark = null, onOpen, onReorder, chipsEnd = $bindable(0) }: Props = $props();
 
 	const isOn = (device: DeviceRecord) => (selectedTrackStore.paramValueArmed(selectedTrackStore.paramPath(device, 0)) ?? 1) > 0;
 
@@ -158,6 +162,7 @@
 	<div class="chips" bind:this={chipsEl}>
 		{#each shown as chip (chip.key)}
 			{@const glyph = chip.instrument ? null : effectGlyph(chip.type ?? chip.device.name)}
+			{@const mark = chip.instrument ? instrumentMark : null}
 			{@const dragging = lift?.key === chip.key}
 			<button
 				type="button"
@@ -168,7 +173,7 @@
 				class:off={!chip.landing && !chip.instrument && !isOn(chip.device)}
 				class:dragging
 				data-dragging={dragging}
-				style:--chip-ink={familyInkHex(chip.family) ?? 'var(--fg-tertiary)'}
+				style:--chip-ink={mark?.ink ?? familyInkHex(chip.family) ?? 'var(--fg-tertiary)'}
 				aria-label="Open {chip.device.name}"
 				data-device-path={chip.device.devicePath}
 				data-chip-key={chip.key}
@@ -184,7 +189,12 @@
 				}}
 				animate:slide
 			>
-				{#if glyph}<span class="glyph"><EffectGlyph strokes={glyph} /></span>{/if}
+				{#if mark}
+					<!-- The strip's own mark, so the two agree. -->
+					<span class="glyph"><TrackDeviceView glance={mark.glance} color="currentColor" /></span>
+				{:else if glyph}
+					<span class="glyph"><EffectGlyph strokes={glyph} /></span>
+				{/if}
 				<span class="name">{chip.label}</span>
 			</button>
 		{/each}
@@ -230,6 +240,9 @@
 		width: 18px;
 		height: 18px;
 		color: color-mix(in srgb, var(--chip-ink) 78%, var(--foreground));
+	}
+	.chip.instrument .glyph {
+		color: var(--chip-ink);
 	}
 	.glyph :global(svg) {
 		display: block;
