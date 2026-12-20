@@ -16,6 +16,8 @@ from components.drum_synth_models import (
     SOUND_TYPE_PARAM,
     SOUND_TYPES,
     SOUNDS,
+    TUNE_MODELS,
+    TUNE_SOUNDS,
     model_param_name,
     sound_index,
 )
@@ -39,8 +41,7 @@ from tests.support.lom_fakes import (
 
 PATH = "tracks/0/devices/0"
 
-#: The kit controls: the seven parameters every Drum Synth shares, whatever
-#: it plays.
+#: The kit controls: what every Drum Synth has, whatever it plays.
 KIT_FUNCTIONS = ("pitch", "decay", "gain", "color", "volMod", "timbreMod")
 
 #: Places in ``SOUNDS`` the tests name.
@@ -75,13 +76,20 @@ def synth(rack, note):
 
 
 def kick_and_hat():
-    """Pad 36 a Kick 90x (the dump as it is), pad 42 a HiHat TR."""
+    """Pad 36 a Kick 90x (the dump as it is: +3 st), pad 42 a HiHat TR with
+    its Tune at -50 % (-12 of the slider's 24) over a leftover Transpose, as
+    Ableton's own kits keep one."""
     return make_rack([
         pad(36, drumsynth()),
         pad(42, drumsynth({"Sound Type": 3, "HiHat Model": 0, "HiHat TR Attack": 0.3,
-                           "HiHat TR Noise": 0.7, "HiHat TR Type": 1, "Transpose": -6.0,
+                           "HiHat TR Noise": 0.7, "HiHat TR Type": 1, "Transpose": -6.0, "Tune": 0.25,
                            "Decay": 0.5, "Color": 0.75})),
     ])
+
+
+def pitches(device):
+    """``(Transpose, Tune)``, the two parameters behind one pad's pitch."""
+    return param(device, "Transpose").value, param(device, "Tune").value
 
 
 def rows(emits):
@@ -117,10 +125,20 @@ def test_a_sound_is_one_number_for_a_type_and_its_model():
 
 def test_the_kit_wide_bindings_name_parameters_live_lists():
     params = dump_params()
-    for fn in KIT_FUNCTIONS:
+    for fn in KIT_FUNCTIONS[1:]:
         (name,) = FUNCTIONS[fn].bindings["DrumSynth"]
         assert not params[name]["is_quantized"], fn
+    # Pitch is two of them, one or the other by sound.
     assert (params["Transpose"]["min"], params["Transpose"]["max"]) == (-24, 24)
+    assert (params["Tune"]["min"], params["Tune"]["max"]) == (0, 1)
+
+
+def test_eleven_sounds_are_pitched_by_tune_and_the_rest_by_transpose():
+    assert TUNE_MODELS <= {m for _t, _c, models in SOUND_TYPES for m in models}
+    assert {sound_name(i) for i in TUNE_SOUNDS} == TUNE_MODELS and len(TUNE_SOUNDS) == 11
+    # Types are not enough to tell: a snare and a clap come both ways.
+    assert HAT_TR in TUNE_SOUNDS and KICK_90X not in TUNE_SOUNDS
+    assert {"Snare TR", "Clap TR"} <= TUNE_MODELS and not {"Snare Modal", "Guiro"} & TUNE_MODELS
 
 
 # --- the kit-wide controls ----------------------------------------------------
@@ -161,26 +179,61 @@ def test_a_kit_control_moves_every_pad_and_keeps_their_distance(comp):
     assert param(kick, "Timbre Mod Amt").value == pytest.approx(0.5)
 
 
-def test_transpose_keeps_the_kits_tuning_and_stops_at_the_synths_own_range(comp):
+def test_pitch_moves_the_parameter_each_pads_sound_uses(comp):
     rack = kick_and_hat()
     kick, hat = synth(rack, 36), synth(rack, 42)
     assert comp.read(rack, PATH, "pitch") == 3
-    comp.write(rack, PATH, "pitch", 5)
-    assert (param(kick, "Transpose").value, param(hat, "Transpose").value) == (5, -4)
+    assert comp.read(rack, PATH, "pad.36.pitch") == 3
+    assert comp.read(rack, PATH, "pad.42.pitch") == -12             # its Tune, not the leftover -6
+    comp.write(rack, PATH, "pitch", 5)                              # the kit keeps its tuning
+    assert param(kick, "Transpose").value == 5
+    assert param(hat, "Tune").value == pytest.approx(14 / 48)       # -10
     comp.write(rack, PATH, "pitch", 40)                             # past Drum Synth's 24
-    assert (param(kick, "Transpose").value, param(hat, "Transpose").value) == (24, 24)
+    assert (param(kick, "Transpose").value, param(hat, "Tune").value) == (24, 1.0)
     comp.write(rack, PATH, "pitch", 3)
-    assert (param(kick, "Transpose").value, param(hat, "Transpose").value) == (3, -6)
+    assert (param(kick, "Transpose").value, param(hat, "Tune").value) == (3, 0.25)
+
+
+def test_one_pads_pitch_leaves_the_other_pads_alone(comp):
+    rack = kick_and_hat()
+    kick, hat = synth(rack, 36), synth(rack, 42)
+    comp.write(rack, PATH, "pad.42.pitch", 0)
+    assert param(hat, "Tune").value == pytest.approx(0.5)
+    assert all(p.writes == [] for p in kick.parameters)
 
 
 def test_the_sequencers_octave_rides_a_drum_synth_kit(comp):
     rack = kick_and_hat()
     kick, hat = synth(rack, 36), synth(rack, 42)
     assert comp.set_sequencer_shift(rack, PATH, 12) is True
-    assert (param(kick, "Transpose").value, param(hat, "Transpose").value) == (15, 6)
+    assert (param(kick, "Transpose").value, param(hat, "Tune").value) == (15, 0.5)
     assert comp.set_sequencer_shift(rack, PATH, 0) is True
-    assert (param(kick, "Transpose").value, param(hat, "Transpose").value) == (3, -6)
+    assert (param(kick, "Transpose").value, param(hat, "Tune").value) == (3, 0.25)
     assert comp.read(rack, PATH, "pitch") == 3
+
+
+def test_a_sound_changed_under_a_held_octave_is_not_left_up_there(comp):
+    # Kick (Transpose) -> hat (Tune) while the step is held, then back.
+    rack = kick_and_hat()
+    kick = synth(rack, 36)
+    comp.set_sequencer_shift(rack, PATH, 12)
+    comp.write(rack, PATH, "pad.36.sound", HAT_TR)
+    assert comp.read(rack, PATH, "pad.36.pitch") == 3
+    comp.set_sequencer_shift(rack, PATH, 0)
+    assert pitches(kick) == (3, pytest.approx(27 / 48))
+    hand_edit(param(kick, "Sound Type"), 0)                         # back to a kick, in Live
+    assert comp.read(rack, PATH, "pad.36.pitch") == 3
+
+
+def test_a_parameter_out_of_use_and_held_by_a_macro_does_not_cost_the_pad_its_pitch(comp):
+    rack = kick_and_hat()
+    kick = synth(rack, 36)
+    param(kick, "Tune").is_enabled = False
+    comp.write(rack, PATH, "pad.36.pitch", 7)
+    assert pitches(kick) == (7, 0.5)
+    ok, _stored, _detail = comp.write(rack, PATH, "pad.36.sound", HAT_TR)
+    assert ok and comp.read(rack, PATH, "pad.36.sound") == HAT_TR
+    assert param(kick, "Tune").writes == []
 
 
 # --- one pad's sound ------------------------------------------------------------
@@ -203,9 +256,21 @@ def test_every_sound_can_be_chosen_and_reads_back(comp, sound):
     assert param(kick, "Sound Type").value == t
     assert param(kick, SOUND_TYPES[t][1]).value == m
     # Nothing else moves: not the pad's other parameters, not another pad.
+    # The kick's +3 st goes with it onto a sound pitched by Tune.
     touched = {p.name for p in kick.parameters if p.writes}
-    assert touched <= {"Sound Type", SOUND_TYPES[t][1]}
+    carried = {"Tune"} if sound in TUNE_SOUNDS else set()
+    assert carried <= touched <= {"Sound Type", SOUND_TYPES[t][1]} | carried
+    assert comp.read(rack, PATH, "pad.36.pitch") == 3
     assert all(p.writes == [] for p in hat.parameters)
+
+
+def test_a_pad_stepped_through_every_sound_keeps_its_pitch(comp):
+    rack = kick_and_hat()
+    hat = synth(rack, 42)
+    for sound in [*range(HAT_TR, 25), *range(HAT_TR + 1)]:
+        comp.write(rack, PATH, "pad.42.sound", sound)
+        assert comp.read(rack, PATH, "pad.42.pitch") == -12, sound_name(sound)
+    assert param(hat, "Tune").value == 0.25
 
 
 def test_the_model_is_set_before_the_type_so_no_third_sound_is_heard(comp):
@@ -228,7 +293,7 @@ def test_choosing_the_sound_a_pad_already_plays_writes_nothing(comp):
 
 
 def test_the_kit_controls_reach_a_pad_whatever_sound_it_plays(comp):
-    # The point of the row: the same seven controls on every sound.
+    # The point of the row: the same controls on every sound.
     rack = kick_and_hat()
     kick = synth(rack, 36)
     for sound in range(25):
@@ -236,10 +301,12 @@ def test_the_kit_controls_reach_a_pad_whatever_sound_it_plays(comp):
         for fn in KIT_FUNCTIONS:
             target = 5 if fn == "pitch" else 0.4
             comp.write(rack, PATH, "pad.36." + fn, target)
+            if fn == "pitch":
+                assert pitches(kick) == (5, pytest.approx(29 / 48)), sound_name(sound)
+                continue
             (name,) = FUNCTIONS[fn].bindings["DrumSynth"]
             p = param(kick, name)
-            got = p.value if fn == "pitch" else (p.value - p.min) / (p.max - p.min)
-            assert got == pytest.approx(target), (sound_name(sound), fn)
+            assert (p.value - p.min) / (p.max - p.min) == pytest.approx(target), (sound_name(sound), fn)
 
 
 def test_the_sound_has_no_kit_value(comp):
@@ -266,10 +333,20 @@ def test_a_sound_chosen_in_live_is_followed(comp, emits):
     assert emits == []
 
 
+def test_a_sound_chosen_in_live_re_emits_the_pads_pitch(comp, emits):
+    # It may be pitched by the other parameter, and hold another pitch.
+    rack = kick_and_hat()
+    comp.subscribe(rack, PATH, "pad.36.pitch")
+    emits.clear()
+    hand_edit(param(synth(rack, 36), "Sound Type"), 3)
+    assert rows(emits) == {"vm.pad.36.pitch": 0}                    # its Tune, untouched so far
+
+
 def test_a_type_a_later_live_adds_reads_as_no_sound(comp):
     rack = kick_and_hat()
     param(synth(rack, 36), "Sound Type")._value = 9
     assert comp.read(rack, PATH, "pad.36.sound") is None
+    assert comp.read(rack, PATH, "pad.36.pitch") == 3               # its Transpose
     comp.write(rack, PATH, "pad.36.sound", KICK_90X)                # and a choice still takes
     assert comp.read(rack, PATH, "pad.36.sound") == KICK_90X
 

@@ -35,8 +35,9 @@ logger = logging.getLogger("looping")
 
 
 #: The pad rows with no deviation to absorb, whose change in Live is
-#: pushed as it stands.
-PUSHED_PAD_FUNCTIONS = ("chainMute", "sound")
+#: pushed as it stands → the rows that push re-emits. A Drum Synth's new
+#: sound may be pitched by its other parameter, so its pitch goes too.
+PUSHED_PAD_FUNCTIONS = {"chainMute": ("chainMute",), "sound": ("sound", "pitch")}
 
 
 class EditAbsorbMixin:
@@ -129,11 +130,16 @@ class EditAbsorbMixin:
             # is two writes: read between them it is a third sound.
             if self._disconnected or self._fanning_out or not self._is_held(st):
                 return
+
+            def _emit_rows():
+                for row in PUSHED_PAD_FUNCTIONS[function]:
+                    self._emit_pad_row(st, note, row)
+
             if self._schedule_delayed is None:
-                self._emit_pad_row(st, note, function)
+                _emit_rows()
                 return
             try:
-                self._schedule_delayed(0, lambda: self._emit_pad_row(st, note, function))
+                self._schedule_delayed(0, _emit_rows)
             except Exception as e:
                 logger.warning(
                     "DrumVirtualMacroComponent: schedule_delayed failed: %s", e,

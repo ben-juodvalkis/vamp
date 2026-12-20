@@ -53,7 +53,7 @@ export const DRUM_SYNTH_SOUNDS: readonly DrumSynthSound[] = DRUM_SYNTH_TYPES.fla
 	t.models.map((m) => ({ type: t.name, typeIndex, ...m }))
 );
 
-/** Drum Synth's `Transpose` runs ±24, half the samplers' ±48. */
+/** Drum Synth's pitch runs ±24 (its `Transpose`, or the whole of its `Tune`), half the samplers' ±48. */
 export const DRUM_SYNTH_PITCH_RANGE = 24;
 
 /** The sound a `sound` row names, or null (unread, a pad that is not a Drum Synth, or one a later Live added). */

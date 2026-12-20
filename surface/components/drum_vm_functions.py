@@ -277,8 +277,9 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
         "DrumCell": ("Transpose",),
         "OriginalSimpler": ("Transpose",),
         "MultiSampler": ("Transpose",),
-        # −24..24 on a Drum Synth; the fan-out clamps to each member's range.
-        DRUM_SYNTH_CLASS_NAME: ("Transpose",),
+        # A Drum Synth's is its sound's `Transpose` or `Tune`, −24..24
+        # (``drum_vm_resolve.DrumSynthPitchParam``, added by the kit walk);
+        # the fan-out clamps to each member's range.
     }),
     "attack": VirtualMacro("attack", KIND_T, 9, {
         "DrumCell": ("Attack",),
@@ -399,8 +400,7 @@ FUNCTIONS: Dict[str, VirtualMacro] = {
     # sound type, all 0..1. `Color` is the model's brightness; the two mod
     # amounts are how much the pad's chosen source (velocity or slide)
     # moves its level and its timbre (`Timbre Mod Amt` is bipolar, centre =
-    # none). Its `Tune` is left to Live: `pitch` is the kit's one pitch
-    # control, as on every other class.
+    # none). Its `Tune` is not here: it is half of `pitch`.
     "color": VirtualMacro("color", KIND_T, 0, {
         DRUM_SYNTH_CLASS_NAME: ("Color",),
     }),

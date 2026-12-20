@@ -23,10 +23,12 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from .drum_synth_models import (
     DRUM_SYNTH_CLASS_NAME,
+    PITCH_RANGE,
     SOUND_MAX,
     SOUND_TYPE_PARAM,
     SOUND_TYPES,
     SOUNDS,
+    TUNE_SOUNDS,
     model_param_name,
     sound_index,
 )
@@ -167,6 +169,67 @@ class PadMuteParam:
         self.pad.remove_mute_listener(cb)
 
 
+class DrumSynthPitchParam:
+    """A Drum Synth's ``Transpose`` and ``Tune`` dressed as one
+    ``DeviceParameter`` in semitones (ADR-575). A sound is pitched by one of
+    them and ignores the other (``drum_synth_models.TUNE_SOUNDS``); ``Tune``'s
+    whole travel stands for ``Transpose``'s −24..24.
+
+    It reads the one the pad's sound uses and writes both, so a sound changed
+    in Live finds the pitch where it was left, and no sequencer step stays
+    held in the one that went out of use."""
+
+    __slots__ = ("sound", "transpose", "tune")
+    min = float(-PITCH_RANGE)
+    max = float(PITCH_RANGE)
+    is_quantized = False
+    name = "Pitch"
+
+    def __init__(self, sound: "DrumSynthSoundParam", transpose, tune):
+        self.sound = sound
+        self.transpose = transpose
+        self.tune = tune
+
+    def _used_by(self, sound):
+        return self.tune if sound in TUNE_SOUNDS else self.transpose
+
+    def _write(self, param, semitones) -> None:
+        semitones = int(round(float(semitones)))
+        if param is self.transpose:
+            param.value = float(semitones)
+        else:
+            t = (semitones + PITCH_RANGE) / float(2 * PITCH_RANGE)
+            param.value = param.min + t * (param.max - param.min)
+
+    @property
+    def is_enabled(self):
+        return self._used_by(self.sound.value).is_enabled
+
+    @property
+    def value(self):
+        param = self._used_by(self.sound.value)
+        if param is self.transpose:
+            return param.value
+        t = (param.value - param.min) / (param.max - param.min)
+        return t * 2 * PITCH_RANGE - PITCH_RANGE
+
+    @value.setter
+    def value(self, semitones):
+        used = self._used_by(self.sound.value)
+        self._write(used, semitones)
+        other = self.transpose if used is self.tune else self.tune
+        if other.is_enabled:
+            self._write(other, semitones)
+
+    def carry_to(self, sound) -> None:
+        """Hand the pad's pitch to the parameter ``sound`` uses, before the
+        pad changes to it: what stands there is a leftover (Ableton's own
+        kits keep a −6 st under their hi-hats)."""
+        param = self._used_by(sound)
+        if param is not self._used_by(self.sound.value) and param.is_enabled:
+            self._write(param, self.value)
+
+
 class DrumSynthSoundParam:
     """A Drum Synth's ``Sound Type`` and its nine model choosers dressed as
     one quantized ``DeviceParameter`` (ADR-575), so a pad's ``sound`` is
@@ -175,9 +238,10 @@ class DrumSynthSoundParam:
 
     A write sets the new type's model before the type, so the pad goes
     from the old sound straight to the new one, and leaves alone a chooser
-    that already reads right."""
+    that already reads right. The pad keeps its pitch across it
+    (:class:`DrumSynthPitchParam`)."""
 
-    __slots__ = ("type_param", "model_params")
+    __slots__ = ("type_param", "model_params", "pitch")
     min = 0.0
     max = float(SOUND_MAX)
     is_quantized = True
@@ -188,6 +252,9 @@ class DrumSynthSoundParam:
         self.model_params = {
             chooser: by_name[chooser] for _label, chooser, _models in SOUND_TYPES if chooser in by_name
         }
+        transpose, tune = by_name.get("Transpose"), by_name.get("Tune")
+        #: The pad's pitch, or ``None`` on a Drum Synth that lists neither.
+        self.pitch = None if transpose is None or tune is None else DrumSynthPitchParam(self, transpose, tune)
 
     @property
     def is_enabled(self):
@@ -205,6 +272,8 @@ class DrumSynthSoundParam:
         model_param = self.model_params.get(SOUND_TYPES[sound_type][1])
         if model_param is None:
             raise RuntimeError("no %r on this Drum Synth" % SOUND_TYPES[sound_type][1])
+        if self.pitch is not None:
+            self.pitch.carry_to(int(v))
         if model_param.value != model:
             model_param.value = model
         if self.type_param.value != sound_type:
@@ -481,9 +550,11 @@ def build_members(device, device_path: str, warn: Callable[[str, str], None]) ->
                 by_name = index_params(inst)
             type_param = by_name.get(SOUND_TYPE_PARAM)
             if type_param is not None:
-                members["sound"].append(make_member(
-                    DrumSynthSoundParam(type_param, by_name), note, cls, DrumSynthSoundParam.name,
-                ))
+                sound = DrumSynthSoundParam(type_param, by_name)
+                members["sound"].append(make_member(sound, note, cls, sound.name))
+                if sound.pitch is not None:
+                    members["pitch"].append(make_member(sound.pitch, note, cls, sound.pitch.name))
+                    counted = True
         if counted:
             member_pads += 1
     return PadWalk(

@@ -14,8 +14,9 @@
    * its timbre) · Sound. Every one of Drum Synth's 25 sounds has the first
    * six, so nothing moves or goes dead when a sound changes. A Drum Synth
    * has no filter, so the view's Filter pad is not drawn. The knobs a sound
-   * has to itself (a kick's Click, a hat's Noise) are Live's, and so is Tune:
-   * Trnsp is the one pitch control, as on every kit.
+   * has to itself (a kick's Click, a hat's Noise) are Live's. Trnsp is the
+   * pitch of any of them: Live gives some sounds a Transpose and the rest a
+   * Tune, and the surface moves the one the pad's sound has.
    *
    * Sound is two buttons, and ONE pad's: the held pad's, else the pad
    * selected in Live, which the header names. A tap on Type steps to the
@@ -90,7 +91,7 @@
     {#snippet head()}<PanelEyebrow title="Kit" color={color.primary} />{/snippet}
     <div class="kit-split face-span-all">
       <div class="ds-col">
-        <!-- Trnsp, on Drum Synth's own ±24 (the samplers' is ±48). -->
+        <!-- Trnsp, Transpose or Tune by the pad's sound, on ±24 (the samplers' is ±48). -->
         <VmSlot state={pitchState} class="flex-1 flex flex-col" fn="pitch" badge={badges.pitch}>
           <DeviceSlider
             value={t('pitch', 0)}

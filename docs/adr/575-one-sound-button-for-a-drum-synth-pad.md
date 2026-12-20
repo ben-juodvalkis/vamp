@@ -59,13 +59,30 @@ sub-types."
 - With several pads held, all of them take the sound the last one pressed
   steps to.
 
-## Addendum: no Tune knob (2026-12-19)
+## Addendum: one pitch slider, Transpose and Tune together (2026-12-19)
 ADR-574 drew Drum Synth's `Tune` (a continuous -100..100 %) as a knob under
 Gain, beside Trnsp, its `Transpose` in semitones. Ben asked why both, and
-chose "just use slider for consistency": Trnsp is the one pitch control, in
-the same place on every kit. The knob and its `vm.tune` row are gone, Gain
-stands in the middle of its column as on a Simpler kit, and a pad's `Tune`
-keeps whatever Live has.
+chose "just use slider for consistency"; the knob and its `vm.tune` row went,
+and Gain stands in the middle of its column as on a Simpler kit. He then saw
+that a model shows one of the two and never both, and asked to combine them.
+
+**Which model uses which** was read off Push's own Drum Synth bank (Live
+13.0b32): `Tune` on Snare TR and Acoustic, Rim TR, Zapp, the three hi-hats,
+Clap TR, both cymbals and Cow TR; `Transpose` on the other fourteen. The LOM
+says nothing: all 57 parameters read as enabled on every sound. That the
+other one is ignored is not measured by ear; it is what Live's and Push's
+panels imply, and Ableton's own kits and presets leave it at odd values
+(`Transpose` -6 under every hi-hat of the 80s kit).
+
+- **Trnsp is the pad's pitch, whichever it is.** -24..24 is `Transpose` in
+  semitones, or the whole of `Tune`, so on those eleven a step is about 4 %
+  and an octave (the ±12 buttons, Permute's pitch lane) is half of `Tune`'s
+  travel. What that is in semitones is not measured.
+- **Both are written, the one in use is read.** A sound changed from the
+  interface carries the pad's pitch over first, so Trnsp stays put as Decay
+  and Color do, and a Permute step held across a change of sound is let go
+  wherever the pad went.
+- Not done: the number on the slider is its own -24..24, not Live's percent.
 
 ## Tags
 `drum-rack`, `drum-synth`, `virtual-macros`, `central-view`, `surface`

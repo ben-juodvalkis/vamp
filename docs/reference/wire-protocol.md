@@ -266,7 +266,10 @@ Key rules:
   written as pad rows (`vm.pad.<note>.chainVolume`); a mute made in Live
   re-emits that pad's watched `chainMute` row;
   **Drum Synth (`DrumSynth` pads, ADR-574, 2026-12-19):** `vm.pitch`
-  binds its `Transpose` (−24..24, so a kit of them clamps there),
+  is −24..24 (a kit of them clamps there) and is the pad's `Transpose` or,
+  on the eleven sounds pitched by it, its `Tune` (−100..100 % across the
+  same −24..24): it reads the one the pad's sound uses and writes both, and
+  a `sound` write keeps it (ADR-575 addendum, 2026-12-19),
   `vm.decay` its `Decay` and `vm.gain` its `Volume`; three functions are
   its own, each `float` 0..1 through the parameter of the same name —
   `vm.color` (`Color`), `vm.volMod` (`Vol Mod Amt`) and `vm.timbreMod` (`Timbre Mod Amt`,
@@ -279,7 +282,7 @@ Key rules:
   choosers, the model first. It reads `nil` on a pad that is not a Drum
   Synth and for a sound the list does not hold; the kit row `vm.sound`
   reads `nil`, a `set` to it is rejected (`per pad`), and the census does
-  not list it. A sound chosen in Live re-emits the pad's watched row. The
+  not list it. A sound chosen in Live re-emits the pad's watched `sound` and `pitch` rows. The
   list is `surface/components/drum_synth_models.py`
   (`drumVirtualMacros/drumSynthModels.ts` in the interface);
   a section's switch is the function's first member and turns on above

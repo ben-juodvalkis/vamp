@@ -49,6 +49,20 @@ SOUNDS: Tuple[Tuple[int, int], ...] = tuple(
 
 SOUND_MAX = len(SOUNDS) - 1
 
+#: ``Transpose``'s travel either way, in semitones.
+PITCH_RANGE = 24
+
+#: The models pitched by ``Tune`` (a percentage); the rest are pitched by
+#: ``Transpose`` (semitones). Live and Push show one or the other, never
+#: both: read off Push's own Drum Synth bank in Live 13.0b32, 2026-12-19.
+TUNE_MODELS = frozenset((
+    "Snare TR", "Snare Acoustic", "Rim TR", "Zapp", "HiHat TR", "HiHat Digi", "Spark",
+    "Clap TR", "Cymbal TR", "Cymbal RH", "Cow TR",
+))
+
+#: The same, as places in :data:`SOUNDS`.
+TUNE_SOUNDS = frozenset(i for i, (t, m) in enumerate(SOUNDS) if SOUND_TYPES[t][2][m] in TUNE_MODELS)
+
 _SOUND_INDEX: Dict[Tuple[int, int], int] = {pair: i for i, pair in enumerate(SOUNDS)}
 
 
