@@ -29,9 +29,12 @@
 		scopeLabel: string;
 		/** A Drum Rack's clip: Even works each pitch toward its own average. */
 		perPitch?: boolean;
+		/** How many times the finger travel a change takes: above 1, a drag
+		 *  moves the notes slower (the clip view's half-height boxes). */
+		dragScale?: number;
 	}
 
-	let { notes, clipPath, scopeLabel, perPitch = false }: Props = $props();
+	let { notes, clipPath, scopeLabel, perPitch = false, dragScale = 1 }: Props = $props();
 
 	const beginGesture = createGestures();
 
@@ -74,7 +77,7 @@
 	function move(event: PointerEvent) {
 		const a = active;
 		if (a === null || event.pointerId !== a.pointerId) return;
-		const dy = a.y - event.clientY; // up is positive
+		const dy = (a.y - event.clientY) / dragScale; // up is positive
 		if (a.kind === 'even') {
 			a.amount = Math.max(-1, Math.min(1, dy / EVEN_DRAG_PX));
 			a.pos = a.amount;

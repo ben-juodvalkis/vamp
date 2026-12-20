@@ -28,6 +28,7 @@ import { logger } from '$lib/utils/logger';
 	import { rgbToHex } from '$lib/utils/formatters/trackFormatters';
 	import { selectedTrackInk, selectedTrackScheme } from '$lib/utils/selectedTrackInk';
 	import ClipEditorView from './ClipEditorView.svelte';
+	import ClipVelocityColumn from './clipEditor/ClipVelocityColumn.svelte';
 	import { useClipEnvelope } from '$lib/components/v6/central/useClipEnvelope.svelte';
 	import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
 	import {
@@ -357,7 +358,7 @@ import { logger } from '$lib/utils/logger';
 	The mini session view that led this rail while the full clip grid was
 	hidden moved to the right sidebar's first row on 2026-10-24.
 -->
-<div class="outer h-full w-full p-(--central-inset)" class:audio={trackType === 'audio'} class:one-row={expanded}>
+<div class="outer h-full w-full p-(--central-inset)" class:audio={trackType === 'audio'} class:one-row={expanded} class:has-vel={trackType === 'midi' && !expanded}>
 	{#if browser}
 
 
@@ -639,6 +640,15 @@ import { logger } from '$lib/utils/logger';
 			</div>
 		</div>
 
+		<!-- MIDI in the stack: the note editor's Even over Level, one column at
+		     the right edge, as they sit beside the roll at full screen (where
+		     the editor draws them, so this column does not). -->
+		{#if trackType === 'midi' && !expanded}
+			<div class="col col-vel transition-opacity duration-200 {!hasClip ? 'opacity-30' : 'opacity-100'}" data-clip-velocity>
+				<ClipVelocityColumn />
+			</div>
+		{/if}
+
 		<!-- Col 9: REC top + Group bottom (Dup Trk top until 2026-11-06). Dup Trk had the column to
 		     itself from 2026-09-13, when Replace left for the swap pill in the
 		     instrument and clip views (ADR-442); Group joined it because they
@@ -746,6 +756,9 @@ import { logger } from '$lib/utils/logger';
 	/* Audio's Pitch, Gain and warp modes have a full-height column each
 	   (2026-11-06). */
 	.col-env { grid-column: 6; }
+	/* MIDI's velocity column, in the stack only: a seventh at the right. */
+	.outer.has-vel { grid-template-columns: repeat(7, 1fr); }
+	.col-vel { grid-column: 7; }
 	.col-5 { grid-row: 1; }
 	.outer.audio .col-4 { grid-row: 2; }
 	/* Audio: REC/Group · Del/Dup Trk · Rev/to Simpler · loop halves/∓12 ·
