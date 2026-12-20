@@ -17,7 +17,8 @@
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
   import PaletteChip from './PaletteChip.svelte';
-  import { addEffectToChain, type ChainEffect } from '$lib/services/chainEffects.svelte';
+  import { addEffectToChain, isMidiChainEffect, type ChainEffect } from '$lib/services/chainEffects.svelte';
+  import { stripDrop } from '../stripDrop.svelte';
   import { drag as dragGesture } from '$lib/actions/drag';
   import { press } from '$lib/actions/press';
   import { chipFamily, familyInkHex, fitBlocks, PALETTE_ROWS, paletteBlocks, paletteColumns, paletteLabel, paletteTail, type PaletteKind } from '$lib/services/effectPalette';
@@ -83,6 +84,8 @@
     chevron = null;
     const target = reason === 'up' ? hotChip : null;
     hotChip = null;
+    carried = null;
+    stripDrop.setHover(null);
     if (target) {
       loadChip(target);
       paletteOpen = wasOpen && !corner;
@@ -147,18 +150,59 @@
     const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-chip-id]');
     return el?.dataset.chipId ?? null;
   }
-  function loadChip(id: string | null) {
+  /** `at`: Live's index on the chain, for a chip let go over the chain strip (ADR-574). */
+  function loadChip(id: string | null, at?: number | null) {
     const fx = id ? chipById.get(id) : undefined;
-    if (fx) void addEffectToChain(fx);
+    if (fx) void addEffectToChain(fx, { at });
+  }
+  /*
+   * A chip carried up onto the chain strip (ADR-574): the chip the finger
+   * went down on rides along (a drag up crosses other chips, which must not
+   * swap it), the strip marks where it would go, and let go there it loads
+   * at that place. Off the chips and off the strip, a release still loads
+   * nothing.
+   */
+  let carried: string | null = null;
+  /** Where the finger last was: a release can report none. */
+  let lastPoint: { x: number; y: number } | null = null;
+  function stripAt(x: number, y: number): Element | null {
+    return document.elementFromPoint(x, y)?.closest('[data-debug="chain-strip"]') ?? null;
+  }
+  const overStrip = (x: number, y: number) => stripAt(x, y) !== null;
+  function carriedIsMidi(): boolean {
+    const fx = carried ? chipById.get(carried) : undefined;
+    return !!fx && isMidiChainEffect(fx);
+  }
+  /** The finger over the chips or the strip: what is hot, and the strip's mark. */
+  function track(x: number, y: number) {
+    lastPoint = { x, y };
+    if (!chevron && carried && overStrip(x, y)) {
+      hotChip = carried;
+      stripDrop.setHover({ x, midi: carriedIsMidi() });
+      return;
+    }
+    stripDrop.setHover(null);
+    hotChip = chipAt(x, y);
+  }
+  /** Let go over the strip: Live's index there (null, where Live puts it); else undefined. */
+  function stripTarget(at?: { x: number; y: number }): number | null | undefined {
+    const strip = carried && at ? stripAt(at.x, at.y) : null;
+    if (!strip || !at) return undefined;
+    return stripDrop.target(strip, at.x, carriedIsMidi())?.liveIndex ?? null;
   }
   function endChipGesture(load: boolean) {
+    const over = stripTarget(lastPoint ?? undefined);
+    if (over !== undefined) hotChip = carried;
     if (chipGesture && load && hotChip) {
-      loadChip(hotChip);
+      loadChip(hotChip, over);
       if (corner) closePalette();
     }
     chipGesture = false;
     palettePeek = false;
     hotChip = null;
+    carried = null;
+    lastPoint = null;
+    stripDrop.setHover(null);
   }
   /** The blocks that fit, each placed: its first column, after the seams before it. */
   const placed = $derived.by(() => {
@@ -212,10 +256,12 @@
       if (onChevron(event)) {
         startChevron();
         hotChip = null;
+        carried = null;
         chipGesture = false;
         return;
       }
       hotChip = chipAt(downX, downY);
+      carried = hotChip;
       chipGesture = hotChip !== null;
     },
     onHold: () => {
@@ -223,11 +269,11 @@
       else if (chipGesture) palettePeek = true;
     },
     onStart: ({ x, y }) => {
-      if (chevron) hotChip = chipAt(x, y);
+      if (chevron) track(x, y);
       else if (chipGesture) palettePeek = true;
     },
     onMove: ({ x, y }) => {
-      if (chevron || chipGesture) hotChip = chipAt(x, y);
+      if (chevron || chipGesture) track(x, y);
     },
     onTap: () => {
       if (chevron) endChevron('up', false);
@@ -462,6 +508,10 @@
     inset: 0;
     width: auto;
     height: auto;
+  }
+  /* Spread, open: under the chain strip, which stays in view (ADR-574). */
+  .palette.corner.spread.open {
+    top: calc(var(--corner-h, 0px) + var(--corner-gap, 0px));
   }
   .palette.corner:not(.open) .tail-head {
     grid-template-columns: minmax(0, 1fr);

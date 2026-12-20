@@ -15,6 +15,10 @@
  * at the end of the MIDI effects, anything else at the end of the chain — so
  * it is the matching device at index `before`.
  *
+ * A load dropped at a place on the chain strip (ADR-574) carries `moveTo`,
+ * Live's index there: Live puts it where it puts any load, and it is moved
+ * there the moment it lands.
+ *
  * A load Live refuses (`fail`, from `/looping/v3/error`) or never answers
  * (`LANDING_TIMEOUT_MS`) drops its record and the values it held.
  */
@@ -29,6 +33,7 @@ import { parsePadPath } from '$lib/utils/padPaths';
 import { vmPadChainProperty } from '$lib/services/drumVirtualMacros';
 import { v3Store, type DeviceRecord } from '$lib/stores/v3/normalized.svelte';
 import { selectedTrackStore } from './selectedTrackStore.svelte';
+import { moveDevice } from '$lib/services/deviceMoveService';
 
 export const LANDING_TIMEOUT_MS = 10_000;
 
@@ -48,6 +53,8 @@ export interface Landing {
 	pending: ReadonlyMap<number, number>;
 	/** Where the blue hand was when it was asked for: it goes back there if the load never lands. */
 	handBefore: string | null;
+	/** Live's index to move it to once it lands (a drop on the chain strip), or null to leave it where Live puts it. */
+	moveTo: number | null;
 }
 
 const RACK_CHAIN = /\/chains\/\d+$/;
@@ -103,6 +110,8 @@ function land(l: Landing, device: DeviceRecord): void {
 		void selectedTrackStore.setParamValue(selectedTrackStore.paramPath(device, index), value);
 	}
 	finish(l.id);
+	const at = Number(/\/devices\/(\d+)$/.exec(device.devicePath)?.[1] ?? NaN);
+	if (l.moveTo !== null && at !== l.moveTo) void moveDevice(device.devicePath, l.moveTo).catch(() => {});
 }
 
 $effect.root(() => {
@@ -116,7 +125,7 @@ $effect.root(() => {
 
 export const landingEffects = {
 	/** A load is on its way: returns its id. */
-	start(opts: { trackPath: string; target: string; type: DeviceTypeKey; loadKey: string }): string {
+	start(opts: { trackPath: string; target: string; type: DeviceTypeKey; loadKey: string; moveTo?: number | null }): string {
 		const id = `l${++seq}`;
 		const onTheWay = [...landings.values()].filter((l) => sameSpot(l, opts)).length;
 		landings.set(id, {
@@ -124,6 +133,7 @@ export const landingEffects = {
 			...opts,
 			before: matching(opts).length + onTheWay,
 			startedAt: Date.now(),
+			moveTo: opts.moveTo ?? null,
 			pending: new Map(),
 			handBefore: fxChainStore.appointed
 		});

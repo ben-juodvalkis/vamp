@@ -212,6 +212,7 @@ const openPermute = (index) => ({ click: `[data-track-index="${index}"] [data-se
 const openInstrument = (index) => ({ click: `[data-track-index="${index}"] [data-section="device"]` });
 // A device's view opens from its cell in the FX chain (the FX grid went with
 // ADR-485): the cell whose head names the device.
+const PALETTE_CHORUS = '[data-debug="chain-palette"] [data-chip-id]:has-text("Chorus")';
 const STRIP_ECHO = '[data-debug="chain-strip"] [aria-label="Open Echo"]';
 const openCell = (name) => ({ click: `.chain-cell:has(.cell-head .name:text-is("${name}"))` });
 
@@ -780,6 +781,18 @@ export const TOURS = {
 				description: "A tap in the strip's empty space: the palette's four rows over the section",
 				scenePatch: chainDemo,
 				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: '[data-debug="chain-add"]' }, { wait: 300 }]
+			},
+			{
+				name: 'strip-carry',
+				description: 'Chorus carried from the open palette up onto the strip: a bar where it would go, before Echo',
+				scenePatch: chainDemo,
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: '[data-debug="chain-add"]' }, { wait: 200 }, { drag: PALETTE_CHORUS, to: STRIP_ECHO, keep: true }]
+			},
+			{
+				name: 'strip-carried',
+				description: 'Chorus let go before Echo: it loads, lands at the end, and is moved to where it was dropped',
+				scenePatch: chainDemo,
+				steps: [openInstrument(CHAIN_DEMO_TRACK), { click: '[data-debug="chain-add"]' }, { wait: 200 }, { drag: PALETTE_CHORUS, to: STRIP_ECHO }, { wait: 1200 }]
 			},
 			{
 				name: 'strip-many',

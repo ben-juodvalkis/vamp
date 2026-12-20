@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { stripChips, stripDropIndex } from '$lib/components/v6/device-panel/chainStrip';
 import { effectTypeOf } from '$lib/services/effectView.svelte';
 import { DEVICE_PRESETS } from '$lib/config/devicePresets';
+import { dropSlot } from '$lib/components/v6/device-panel/stripDrop.svelte';
 
 const chain = (...devices: { name: string; className: string }[]) => devices.map((d, i) => ({ ...d, devicePath: `tracks/0/devices/${i}` }));
 const of = (type: string) => ({ name: DEVICE_PRESETS[type].defaultName, className: DEVICE_PRESETS[type].expectedClassName });
@@ -42,5 +43,20 @@ describe('where a dragged chip lands', () => {
 
 	it('does not move the instrument', () => {
 		expect(stripDropIndex(centres, 1, 400, 1)).toBeNull();
+	});
+});
+
+describe('where a palette chip carried onto the strip goes', () => {
+	const centres = [50, 150, 250, 350];
+
+	it('goes before the first chip past the finger, or at the end', () => {
+		expect(dropSlot(centres, 120, null, false)).toBe(1);
+		expect(dropSlot(centres, 400, null, false)).toBe(4);
+	});
+
+	it('keeps to its side of the instrument', () => {
+		// The instrument at slot 1: an audio effect after it, a MIDI effect before.
+		expect(dropSlot(centres, 0, 1, false)).toBe(2);
+		expect(dropSlot(centres, 400, 1, true)).toBe(1);
 	});
 });

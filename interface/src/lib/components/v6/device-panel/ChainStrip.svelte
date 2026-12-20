@@ -7,6 +7,8 @@
 	 * drop moves it in Live through the chain overview's queue
 	 * (`ChainReorder`). The instrument stays put, and nothing crosses it.
 	 * An effect on its way into Live is dashed and inert until it lands.
+	 * A palette chip carried up onto the strip (`stripDrop`) is marked by a
+	 * bar where it would go.
 	 *
 	 * The finger never touches reactive state: the chip's own transform is
 	 * written per frame, and only the landing place (`drag.to`) is state.
@@ -21,6 +23,8 @@
 	import { flip } from 'svelte/animate';
 	import EffectGlyph from './chain/EffectGlyph.svelte';
 	import { effectGlyph } from './chain/effectGlyphs';
+	import { stripDrop, dropSlot } from './stripDrop.svelte';
+	import { deviceIndexOf } from './chain/chainCells';
 
 	type Chip = StripChip<DeviceRecord> & { landing?: boolean };
 
@@ -68,10 +72,10 @@
 		};
 	}
 
-	/** The order drawn: Live's, or the drag's preview; landing chips after. */
+	/** The order drawn: as given (landing chips where they will stand), or the drag's preview with them after. */
 	const shown = $derived.by(() => {
-		const order = (lift && arrange(live, moved(lift.base, lift.from, lift.to))) || live;
-		return [...order, ...landing];
+		const preview = lift && arrange(live, moved(lift.base, lift.from, lift.to));
+		return preview ? [...preview, ...landing] : chips;
 	});
 
 	function start(chip: Chip) {
@@ -137,6 +141,29 @@
 		return flip(node, fromTo, { duration: 140 });
 	}
 
+	/** A carried palette chip's place: the slot among the live chips, and Live's index there. */
+	function dropTarget(x: number, midi: boolean) {
+		const rects = live.map((c) => els.get(c.key)?.getBoundingClientRect());
+		if (rects.some((r) => !r)) return null;
+		const centres = (rects as DOMRect[]).map((r) => r.left + r.width / 2);
+		const instrument = live.findIndex((c) => c.instrument);
+		const slot = dropSlot(centres, x, instrument < 0 ? null : instrument, midi);
+		return { slot, liveIndex: slot < live.length ? deviceIndexOf(live[slot].path) : null, rects: rects as DOMRect[] };
+	}
+	$effect(() => {
+		if (stripEl) return stripDrop.register(stripEl, (x, midi) => dropTarget(x, midi));
+	});
+	/** The bar's x within the strip while a palette chip is carried over it. */
+	const markerX = $derived.by(() => {
+		const h = stripDrop.hover;
+		if (!h || !stripEl) return null;
+		const t = dropTarget(h.x, h.midi);
+		if (!t) return null;
+		const origin = stripEl.getBoundingClientRect().left;
+		if (!t.rects.length) return 0;
+		return t.slot < t.rects.length ? t.rects[t.slot].left - origin - 4 : t.rects[t.rects.length - 1].right - origin + 4;
+	});
+
 	let stripEl = $state<HTMLElement | null>(null);
 	let chipsEl = $state<HTMLElement | null>(null);
 	$effect(() => {
@@ -147,10 +174,18 @@
 			chipsEnd = row.childElementCount ? row.offsetLeft + row.offsetWidth + 8 : 0;
 		};
 		measure();
-		const observer = new ResizeObserver(measure);
+		// A frame later: the + this sizes is laid out beside the strip.
+		let frame = 0;
+		const observer = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		});
 		observer.observe(row);
 		observer.observe(strip);
-		return () => observer.disconnect();
+		return () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+		};
 	});
 </script>
 
@@ -189,13 +224,27 @@
 			</button>
 		{/each}
 	</div>
+	{#if markerX !== null}<div class="drop-bar" style:left="{markerX}px" aria-hidden="true"></div>{/if}
 </div>
 
 <style>
 	.chain-strip {
+		position: relative;
 		min-width: 0;
 		min-height: 0;
 		display: flex;
+	}
+	/* Where a carried palette chip would go. */
+	.drop-bar {
+		position: absolute;
+		top: -2px;
+		bottom: -2px;
+		width: 3px;
+		margin-left: -1.5px;
+		border-radius: 2px;
+		background: var(--on-bg);
+		pointer-events: none;
+		z-index: 3;
 	}
 	.chips {
 		flex: 0 1 auto;

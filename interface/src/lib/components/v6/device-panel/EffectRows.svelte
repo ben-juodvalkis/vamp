@@ -124,10 +124,11 @@
 		return { devices, instrument: glance.kind === 'instrument' ? glance.headPath : null };
 	});
 	const liveChips = $derived(stripChips(chainDevices.devices, chainDevices.instrument, effectTypeOf));
-	type Chip = StripChip<DeviceRecord> & { landing?: boolean };
+	type Chip = StripChip<DeviceRecord> & { landing?: boolean; moveTo?: number | null };
+	const landingList = $derived(landingEffects.inChain(chainPath));
 	const landingChips = $derived<Chip[]>(
 		stripChips(
-			landingEffects.inChain(chainPath).map(
+			landingList.map(
 				(l) =>
 					({
 						devicePath: landingEffects.ghostPath(chainPath, l.id),
@@ -139,7 +140,7 @@
 			),
 			null,
 			effectTypeOf
-		).map((c) => ({ ...c, key: `landing|${c.path}`, landing: true }))
+		).map((c, i) => ({ ...c, key: `landing|${c.path}`, landing: true, moveTo: landingList[i].moveTo }))
 	);
 
 	// Drops Live has not shown yet: the order held on screen, one move on the wire.
@@ -155,10 +156,16 @@
 	});
 	const chips = $derived.by<Chip[]>(() => {
 		const settled = (reorder.state.desired && arrange(liveChips, reorder.state.desired)) || liveChips;
-		// A MIDI effect lands before the first device that is not one; any other at the end.
+		// Dropped at a place on the strip, it shows there; else a MIDI effect
+		// lands before the first device that is not one, any other at the end.
 		const out: Chip[] = [...settled];
 		for (const chip of landingChips) {
-			const at = isMidiEffectClass(chip.device.className) ? out.findIndex((c) => !isMidiEffectClass(c.device.className)) : -1;
+			const at =
+				chip.moveTo != null
+					? out.findIndex((c) => !c.landing && deviceIndexOf(c.path) === chip.moveTo)
+					: isMidiEffectClass(chip.device.className)
+						? out.findIndex((c) => !isMidiEffectClass(c.device.className))
+						: -1;
 			out.splice(at < 0 ? out.length : at, 0, chip);
 		}
 		return out;
@@ -270,6 +277,7 @@
 		grid-template-columns: repeat(var(--row-units), minmax(0, 1fr));
 		/* The chain strip a slim first row (ADR-574), the rows under it. */
 		--corner-h: 32px;
+		--corner-gap: var(--spacing-xs);
 		grid-template-rows: var(--corner-h) minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--spacing-xs) 8px;
 		height: 100%;

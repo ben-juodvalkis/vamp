@@ -49,6 +49,11 @@ export function nativeClassOf(effect: Pick<ChainEffect, 'source'>): string | nul
  * Whether an effect can go on the track the chain shows (a held strip's, else
  * the selected one): a MIDI effect only on a MIDI track.
  */
+/** A MIDI effect: it goes before the instrument. */
+export function isMidiChainEffect(effect: Pick<ChainEffect, 'kind'>): boolean {
+	return MIDI_EFFECT_KINDS.has(effect.kind ?? 'unknown');
+}
+
 export function fitsSelectedTrack(effect: Pick<ChainEffect, 'kind'>): boolean {
 	if (!MIDI_EFFECT_KINDS.has(effect.kind ?? 'unknown')) return true;
 	const held = trackHoldScope.primary;
@@ -57,9 +62,10 @@ export function fitsSelectedTrack(effect: Pick<ChainEffect, 'kind'>): boolean {
 
 /**
  * Add an effect to the selected track's chain or the scoped pad's; its
- * view opens once Live reports the device.
+ * view opens once Live reports the device. `at`, Live's index on that
+ * chain, moves it there once it lands (a drop on the chain strip).
  */
-export async function addEffectToChain(effect: ChainEffect): Promise<void> {
+export async function addEffectToChain(effect: ChainEffect, opts: { at?: number | null } = {}): Promise<void> {
 	// A held strip's chain is the one on screen, so the effect goes there.
 	const trackPath = trackHoldScope.primary ?? selectedTrackStore.selectedTrackPath;
 	const pad = trackHoldScope.active ? null : activeDrumRackScope();
@@ -82,7 +88,11 @@ export async function addEffectToChain(effect: ChainEffect): Promise<void> {
 		// A type is a ghost cell in the chain at once, taking edits that land
 		// with it (ADR-540); one record per load, so a second Reverb is its own.
 		if (effect.preset && effect.preset !== 'sequencer' && config) {
-			landing = landingEffects.start({ trackPath, target, type: effect.preset as DeviceTypeKey, loadKey: file || source });
+			// Dropped at a place on the chain strip (ADR-574): moved there once it
+			// lands. Never a Max device: undoing a move of one just loaded aborted
+			// Live (wire-protocol, device/load), so it stays where Live puts it.
+			const moveTo = config.expectedClassName?.startsWith('Mx') ? null : (opts.at ?? null);
+			landing = landingEffects.start({ trackPath, target, type: effect.preset as DeviceTypeKey, loadKey: file || source, moveTo });
 			// The highlight moves to the ghost at once, as the hand will once
 			// Live has it (a second on the rig): drawn only, nothing is sent.
 			if (!trackHoldScope.active) fxChainStore.observeAppointed(landingEffects.ghostPath(target || trackPath, landing));

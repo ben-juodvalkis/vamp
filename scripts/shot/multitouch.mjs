@@ -676,6 +676,44 @@ const SCENARIOS = [
 		}
 	},
 	{
+		name: 'chain-strip-palette-drop-places',
+		view: 'default',
+		description: 'a palette chip carried onto the chain strip and let go before the first effect: one load, its ghost standing at that place (ADR-574)',
+		async run({ page, fingers, sent, reset }) {
+			const plus = await centreOf(page, '[data-debug="chain-add"]');
+			await fingers.tap(plus.x, plus.y);
+			await wait(300);
+			const target = await page.$eval('[data-debug="chain-strip"] .chip:not(.instrument)', (el) => {
+				const r = el.getBoundingClientRect();
+				return { x: r.left + 4, y: r.top + r.height / 2, index: Number(/\/devices\/(\d+)$/.exec(el.dataset.devicePath)[1]) };
+			});
+			const chip = await page.$$eval('[data-debug="chain-palette"] [data-chip-id]', (els) => {
+				const el = els.find((e) => e.textContent?.trim() === 'Chorus');
+				const r = el.getBoundingClientRect();
+				return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+			});
+			reset();
+			const id = await fingers.down(chip.x, chip.y);
+			const steps = 10;
+			for (let i = 1; i <= steps; i++) {
+				await fingers.move(id, chip.x + ((target.x - chip.x) * i) / steps, chip.y + ((target.y - chip.y) * i) / steps);
+				await wait(25);
+			}
+			expect(await page.locator('[data-debug="chain-strip"] .drop-bar').count() === 1, 'the strip must mark where it would go');
+			await fingers.up(id);
+			await wait(1500);
+			const loads = sent().filter((m) => m.address === '/looping/v3/device/load');
+			expect(loads.length === 1, `one load must go to Live (${loads.length})`);
+			// The harness's mock does not answer a track-level load, so the device
+			// never lands here: the ghost must stand where it was dropped (the
+			// load carries the place; the move on landing is a unit test's).
+			const order = await page.$$eval('[data-debug="chain-strip"] .chip', (els) => els.map((e) => e.dataset.devicePath));
+			const ghost = order.findIndex((p) => p.includes('/landing/'));
+			const before = order.findIndex((p) => p.endsWith(`/devices/${target.index}`));
+			expect(ghost >= 0 && ghost === before - 1, `the ghost must stand where it was dropped (${JSON.stringify(order)})`);
+		}
+	},
+	{
 		name: 'chain-strip-drive-in-view',
 		view: 'default',
 		description: "an extra's view carries its main control (ADR-571): a drag on the Saturator's Drive writes the device and stays in the view",

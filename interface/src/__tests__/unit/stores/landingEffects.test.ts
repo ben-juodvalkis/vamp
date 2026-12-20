@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('$lib/api/simpleClient', () => ({ send: vi.fn() }));
+vi.mock('$lib/services/deviceMoveService', () => ({ moveDevice: vi.fn(() => Promise.resolve()) }));
 vi.mock('$lib/utils/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import { SvelteMap } from 'svelte/reactivity';
@@ -13,6 +14,7 @@ import { flushSync } from 'svelte';
 import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
 import { landingEffects, LANDING_TIMEOUT_MS } from '$lib/stores/v6/landingEffects.svelte';
 import { fxChainStore } from '$lib/stores/v6/fxChainStore.svelte';
+import { moveDevice } from '$lib/services/deviceMoveService';
 import { _resetForTests, replaceTree, type DeviceRecord, type ParamRecord, type TrackRecord } from '$lib/stores/v3/normalized.svelte';
 import type { OSCArg } from '$lib/types/osc';
 
@@ -55,6 +57,23 @@ afterEach(() => {
 });
 
 describe('a load on its way', () => {
+	it('moves a load dropped at a place on the chain strip there once it lands (ADR-574)', () => {
+		vi.mocked(moveDevice).mockClear();
+		landingEffects.start({ ...reverbLoad, moveTo: 0 });
+		replaceTree(4, [track(REVERB, COMP, REVERB)]);
+		flushSync();
+		expect(moveDevice).toHaveBeenCalledWith(`${TRACK}/devices/2`, 0);
+	});
+
+	it('moves nothing for a load with no place, or one already there', () => {
+		vi.mocked(moveDevice).mockClear();
+		landingEffects.start(reverbLoad);
+		landingEffects.start({ ...reverbLoad, moveTo: 3 });
+		replaceTree(4, [track(REVERB, COMP, REVERB, REVERB)]);
+		flushSync();
+		expect(moveDevice).not.toHaveBeenCalled();
+	});
+
 	it('writes a second Reverb\'s held values to the new Reverb, never the first', () => {
 		const id = landingEffects.start(reverbLoad);
 		expect(landingEffects.get(id)?.before).toBe(1); // one Reverb already there
