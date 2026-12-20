@@ -8,7 +8,9 @@
    *
    * On the effect rows (ADR-569) it is `corner`: at rest a + alone in the
    * host's top-right corner, open the same four rows over the whole host,
-   * and a pick closes it.
+   * and a pick closes it. Given `cornerLeft` (ADR-574), the + at rest is
+   * no corner: it covers the host's top band from there to the right edge,
+   * the empty space after the chain strip's chips, its mark at the left.
    */
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -31,9 +33,11 @@
     corner?: boolean;
     /** The open bar's width, from the host: a corner's own box is the +'s until it opens. */
     width?: number;
+    /** A corner's + at rest spans the top band from here (px from the host's left) to its right edge (ADR-574). */
+    cornerLeft?: number;
   }
 
-  let { kind, barOpen = $bindable(false), corner = false, width }: Props = $props();
+  let { kind, barOpen = $bindable(false), corner = false, width, cornerLeft }: Props = $props();
 
   /*
    * The palette bar (the user, 2026-11-11; `services/effectPalette`): ghost
@@ -191,6 +195,8 @@
   class="palette"
   class:open={isOpen}
   class:corner
+  class:spread={corner && cornerLeft !== undefined}
+  style:--corner-left={cornerLeft !== undefined ? `${cornerLeft}px` : undefined}
   bind:this={paletteEl}
   bind:clientWidth={paletteWidth}
   style:grid-template-columns={corner && !isOpen ? 'minmax(0, 1fr)' : placed.template}
@@ -439,6 +445,18 @@
     /* The host's strip of extras is shorter (ADR-570). */
     height: var(--corner-h, 40px);
     z-index: 5;
+  }
+  /* Spread (ADR-574): the strip's empty space, the + at its left. */
+  .palette.corner.spread:not(.open) {
+    left: var(--corner-left);
+    width: auto;
+  }
+  .palette.corner.spread:not(.open) .chain-add {
+    align-items: flex-start;
+    padding-left: 10px;
+  }
+  .palette.corner.spread:not(.open) .chain-add-plus {
+    justify-content: flex-start;
   }
   .palette.corner.open {
     inset: 0;
