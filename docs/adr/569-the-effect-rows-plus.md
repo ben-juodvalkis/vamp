@@ -3,7 +3,7 @@
 ## Status
 **Accepted** (2026-12-18). Amends ADR-563: the rows have a way to the
 effects with no place on them. Interface only; no Live restart.
-Amended by ADR-574: the + is the chain strip's empty space, not the corner.
+Amended by ADR-576: the + is the chain strip's empty space, not the corner.
 
 ## Context
 The fixed rows (ADR-563) are what Ben wants to play, but they hold 20 or so

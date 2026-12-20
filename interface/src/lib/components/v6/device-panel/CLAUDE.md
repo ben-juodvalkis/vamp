@@ -68,7 +68,7 @@ never in a central view; a control's
 
 **On the iPad the FX section is `EffectRows`**: two rows of effects in fixed
 places (`effectRowsLayout.ts`), under the chain strip (`ChainStrip`,
-`chainStrip.ts`, ADR-574): a chip per device on the chain, a tap opening its
+`chainStrip.ts`, ADR-576): a chip per device on the chain, a tap opening its
 view, a drag moving it. The strip's empty space is the + that opens the
 palette's four rows of chips over the rows until one is picked
 (`ChainPalette`'s `corner` mode with `cornerLeft`). `ChainOverview`, described below, is the

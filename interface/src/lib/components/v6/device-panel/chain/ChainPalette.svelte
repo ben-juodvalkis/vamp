@@ -8,7 +8,7 @@
    *
    * On the effect rows (ADR-569) it is `corner`: at rest a + alone in the
    * host's top-right corner, open the same four rows over the whole host,
-   * and a pick closes it. Given `cornerLeft` (ADR-574), the + at rest is
+   * and a pick closes it. Given `cornerLeft` (ADR-576), the + at rest is
    * no corner: it covers the host's top band from there to the right edge,
    * the empty space after the chain strip's chips, its mark at the left.
    */
@@ -33,7 +33,7 @@
     corner?: boolean;
     /** The open bar's width, from the host: a corner's own box is the +'s until it opens. */
     width?: number;
-    /** A corner's + at rest spans the top band from here (px from the host's left) to its right edge (ADR-574). */
+    /** A corner's + at rest spans the top band from here (px from the host's left) to its right edge (ADR-576). */
     cornerLeft?: number;
   }
 
@@ -446,7 +446,7 @@
     height: var(--corner-h, 40px);
     z-index: 5;
   }
-  /* Spread (ADR-574): the strip's empty space, the + at its left. */
+  /* Spread (ADR-576): the strip's empty space, the + at its left. */
   .palette.corner.spread:not(.open) {
     left: var(--corner-left);
     width: auto;

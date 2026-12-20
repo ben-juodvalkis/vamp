@@ -6,7 +6,7 @@
 	 * (ADR-438), drawn with the chain's cells' faces (ADR-485): a quiet
 	 * effect is a ghost the first drag on its control loads (ADR-167), a
 	 * loaded one is live. One of each type per track. Over the rows stands
-	 * the chain strip (ADR-574): every device on the chain a chip, a tap
+	 * the chain strip (ADR-576): every device on the chain a chip, a tap
 	 * opening its view and a drag moving it. The empty space after the chips
 	 * is the +, which opens the palette's four rows of chips over the rows
 	 * (ADR-569).
@@ -109,7 +109,7 @@
 	);
 	let rowsWidth = $state(0);
 
-	// The chain strip (ADR-574): the same chain's devices, the instrument
+	// The chain strip (ADR-576): the same chain's devices, the instrument
 	// among them, with those on their way into it where Live will put them.
 	const chainPath = $derived(padScope?.padPath ?? loadPath);
 	const glance = $derived(trackDeviceGlance(loadPath));
@@ -274,7 +274,7 @@
 		--ghost-line-strong: color-mix(in oklab, var(--fg-tertiary) 70%, transparent);
 		display: grid;
 		grid-template-columns: repeat(var(--row-units), minmax(0, 1fr));
-		/* The chain strip a slim first row (ADR-574), the rows under it. */
+		/* The chain strip a slim first row (ADR-576), the rows under it. */
 		--corner-h: 32px;
 		grid-template-rows: var(--corner-h) minmax(0, 1fr) minmax(0, 1fr);
 		gap: var(--spacing-xs) 8px;

@@ -622,7 +622,7 @@ const SCENARIOS = [
 	{
 		name: 'chain-strip-reopens-a-view',
 		view: 'default',
-		description: "every device on the chain is a chip over the rows (ADR-574): a tap opens its view, and again after another view",
+		description: "every device on the chain is a chip over the rows (ADR-576): a tap opens its view, and again after another view",
 		async run({ page, fingers, sent, reset }) {
 			const COMP = '[data-debug="chain-strip"] [aria-label="Open Compressor"]';
 			const lit = () => page.evaluate((s) => document.querySelector(s)?.classList.contains('shown') ?? false, COMP);
@@ -647,7 +647,7 @@ const SCENARIOS = [
 	{
 		name: 'chain-strip-drag-moves',
 		view: 'default',
-		description: 'a chip dragged left over the one before it moves the device there in Live, and the strip holds the new order (ADR-574)',
+		description: 'a chip dragged left over the one before it moves the device there in Live, and the strip holds the new order (ADR-576)',
 		async run({ page, fingers, sent, reset }) {
 			const chips = await page.$$eval('[data-debug="chain-strip"] .chip:not(.instrument):not(.landing)', (els) =>
 				els.map((el) => {
@@ -678,7 +678,7 @@ const SCENARIOS = [
 	{
 		name: 'chain-strip-two-fingers',
 		view: 'default',
-		description: 'a second finger dragging another chip moves nothing, and neither chip is left out of place (ADR-574)',
+		description: 'a second finger dragging another chip moves nothing, and neither chip is left out of place (ADR-576)',
 		needs: 'multitouch',
 		async run({ page, fingers, sent, reset }) {
 			const CHIPS = '[data-debug="chain-strip"] .chip:not(.instrument):not(.landing)';

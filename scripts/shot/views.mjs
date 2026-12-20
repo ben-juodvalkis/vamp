@@ -754,7 +754,7 @@ export const TOURS = {
 	},
 
 	'effect-rows': {
-		description: 'The effect rows and the chain strip over them (ADR-563, ADR-574).',
+		description: 'The effect rows and the chain strip over them (ADR-563, ADR-576).',
 		crop: '[data-debug="devices-panel"]',
 		states: [
 			{

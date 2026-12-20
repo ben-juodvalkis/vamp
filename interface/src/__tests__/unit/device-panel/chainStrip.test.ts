@@ -7,7 +7,7 @@ const chain = (...devices: { name: string; className: string }[]) => devices.map
 const of = (type: string) => ({ name: DEVICE_PRESETS[type].defaultName, className: DEVICE_PRESETS[type].expectedClassName });
 const synth = { name: 'Drift', className: 'Drift' };
 
-describe('the chain strip (ADR-574)', () => {
+describe('the chain strip (ADR-576)', () => {
 	it('lists every device, the instrument included, in chain order', () => {
 		const chips = stripChips(chain(synth, of('filter'), of('echo')), 'tracks/0/devices/0', effectTypeOf);
 		expect(chips.map((c) => c.instrument)).toEqual([true, false, false]);

@@ -1,7 +1,7 @@
 # ADR-570: A slim strip of extras over the effect rows
 
 ## Status
-**Superseded** by ADR-574 (2026-12-20), the chain strip. Was Accepted (2026-12-18). Amends ADR-563 and ADR-569. Interface only; no
+**Superseded** by ADR-576 (2026-12-20), the chain strip. Was Accepted (2026-12-18). Amends ADR-563 and ADR-569. Interface only; no
 Live restart.
 
 ## Context

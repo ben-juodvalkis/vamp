@@ -1,4 +1,4 @@
-# ADR-574: The chain strip over the effect rows
+# ADR-576: The chain strip over the effect rows
 
 ## Status
 **Accepted** (2026-12-20). Supersedes ADR-570 (the strip of extras) and

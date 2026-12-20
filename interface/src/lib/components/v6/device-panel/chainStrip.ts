@@ -1,5 +1,5 @@
 /**
- * The chain strip over the effect rows (ADR-574): every device on the
+ * The chain strip over the effect rows (ADR-576): every device on the
  * chain, in Live's order, a chip each. A tap opens a device's view; a
  * drag along the strip moves it, as a drag in the chain overview does.
  */
