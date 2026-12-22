@@ -1,7 +1,9 @@
 # ADR-578: Guitar, Bass and Mic in the sidebar
 
 ## Status
-**Accepted** (2026-12-22). The input menus need one Live restart; the buttons
+**Accepted** (2026-12-22). Amended by [ADR-579](579-the-sidebar-is-a-list-the-player-sets-up.md):
+an audio button is one the player adds, edits and removes; these three are only
+what a Mac set up before it starts with. The input menus need one Live restart; the buttons
 themselves work without it.
 
 ## Context

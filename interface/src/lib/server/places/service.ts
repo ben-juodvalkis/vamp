@@ -6,10 +6,9 @@
  * What it holds, for the whole server process:
  * - **Live's library** (`liveLibrary.ts`): every sidebar Place, the User
  *   Library and the installed Packs, re-read when `Library.cfg` changes.
- * - **The ticks** (`ticks.ts`): which of those are cataloged, saved in
- *   `logs/places.json`. Nothing saved is a first run, seeded from
- *   `paths.sidebarRoot` so the rig starts with its seven.
- * - **One catalog per ticked Place**, in the shape the browser has read since
+ * - **The sidebar's buttons** (`sidebar.ts`, ADR-579), saved in
+ *   `logs/sidebar.json`: a folder one of them shows is cataloged, and no other.
+ * - **One catalog per folder in the sidebar**, in the shape the browser has read since
  *   the browser-places cutover (`index.json`, `<id>.json`,
  *   `<id>-samples.json`), built from Live's index (`indexScan.ts`) when
  *   `catalog.source` is `index` and the index can be read, else from the disk
@@ -19,9 +18,9 @@
  *   pushed over `/api/places/events` (server-sent events).
  *
  * **Freshness.** A 2 s poll of three mtimes — `Library.cfg`, the index's
- * `-wal` (what Live's indexer writes while it runs) and the ticks file —
- * decides when to rebuild. Ticked Places are rebuilt, the others never read.
- * A watch on each ticked Place's folder (`folderWatch.ts`) rebuilds too, so a
+ * `-wal` (what Live's indexer writes while it runs) and the sidebar's file —
+ * decides when to rebuild. The sidebar's folders are rebuilt, the others never
+ * read. A watch on each one's folder (`folderWatch.ts`) rebuilds too, so a
  * disk build follows a move anywhere inside it without waiting on Live.
  * Until a new catalog is ready the last one keeps being served.
  *
@@ -42,7 +41,9 @@ import { configPath, configSection, dataDir, devicesDir, runtimeConstants } from
 import { childScript } from '../childScript';
 import { DEFAULT_PREFS_DIR, librarySources, readLiveLibrary, type LibrarySource, type LiveLibrary } from './liveLibrary';
 import { newestLibraryCfg } from '../libraryCfg';
-import { readTicks, seedTicks, writeTicks, type Ticks } from './ticks';
+import { readSidebar, seedSidebar, sidebarMtime, starterPatch, writeSidebar } from './sidebar';
+import { applySidebarChange } from '$lib/utils/sidebarButtons';
+import type { SidebarButton, SidebarChange } from '$lib/types/sidebar';
 import {
 	SAMPLES_FOLDER,
 	aliasMapFrom,
@@ -89,7 +90,7 @@ const CATALOG_FORMAT = 8;
 
 export type CatalogSource = 'index' | 'disk';
 
-/** One ticked Place's catalog, as the browser reads it. */
+/** One folder's catalog, as the browser reads it. */
 export interface BuiltCatalog {
 	key: string;
 	id: string;
@@ -144,7 +145,15 @@ export interface PlacesListing {
 	/** The source in use for new builds, and why the index is not, if it is not. */
 	source: CatalogSource;
 	indexState: { ok: boolean; note: string; file: string | null };
-	sources: Array<LibrarySource & { ticked: boolean; id: string | null; totalItems: number | null }>;
+	sources: Array<
+		LibrarySource & {
+			/** Whether a sidebar button shows it. */
+			inSidebar: boolean;
+			id: string | null;
+			role: string | null;
+			totalItems: number | null;
+		}
+	>;
 	libraryCfg: string | null;
 	/** The effects folder's sidebar name, '' for Live's Audio Effects (ADR-498). */
 	effectsPlace: string;
@@ -154,6 +163,8 @@ export interface PlacesIndexJson {
 	metadata: { generatedAt: string; sidebarRoot: string; source: string; totalItems: number; version: number };
 	places: Array<{
 		id: string;
+		/** `LibrarySource.key`, which the sidebar's buttons name their folder by. */
+		key: string;
 		name: string;
 		path: string;
 		icon: string;
@@ -166,7 +177,7 @@ export interface PlacesIndexJson {
 		kinds: KindCounts;
 		/** The effects Place (`catalog.effectsPlace`): where + Effect opens the browser. */
 		effects?: boolean;
-		/** Cataloged as the effects Place but not ticked: off the rail. */
+		/** Cataloged as the effects Place alone: no sidebar button shows it. */
 		hidden?: boolean;
 		/**
 		 * The effects Place's files by name (without the extension), each the
@@ -180,13 +191,16 @@ export interface PlacesIndexJson {
 
 const POLL_MS = 2000;
 
+/** What a client should read again: the catalogs (`version`), or the sidebar's buttons. */
+export type PlacesEvent = 'version' | 'sidebar';
+
 
 /** Where the service reads and writes; the defaults are the checkout's, tests pass their own. */
 export interface PlacesServiceOptions {
 	/** Live's preferences folder (`Library.cfg` under it). */
 	prefsDir?: string;
-	/** The ticks file. */
-	ticksFile?: string;
+	/** The sidebar's buttons (`sidebar.ts`). The effects folder's choice is kept beside it. */
+	sidebarFile?: string;
 	/** The effects folder chosen in Settings (`effectsChoice.ts`). */
 	effectsFile?: string;
 	/** The cache folder (`places/`, the kind and peaks caches). */
@@ -200,7 +214,7 @@ export interface PlacesServiceOptions {
 	/**
 	 * Build Live's categories on this thread instead of in a child process
 	 * (`scripts/scan-categories.ts`). Tests and tools, which want the catalog
-	 * when `setTicks` returns; the server never does.
+	 * when `changeSidebar` returns; the server never does.
 	 */
 	categoriesInline?: boolean;
 }
@@ -230,6 +244,15 @@ function tuningFor(name: string): CatalogTuning {
 		keepNestingFolders: t.keepNestingFolders ?? [],
 		role: t.role
 	};
+}
+
+/** A folder's track role: its tuning's, else what its name says. */
+function roleOf(s: Pick<LibrarySource, 'kind' | 'name' | 'path'>): string | null {
+	const { role } = tuningFor(s.name);
+	if (role !== undefined) return role;
+	if (s.kind === 'category') return CATEGORY_ROLES[s.name as LiveCategory] ?? null;
+	if (s.kind === 'collection') return null;
+	return categoryForFolderName(s.name) ?? categoryForFolderName(basename(s.path));
 }
 
 /** The card palette: `vendors.brands` by brand, and `vendors.devices` as `device:<Live's name>`. */
@@ -265,6 +288,8 @@ function totalOf(kinds: KindCounts): number {
 
 export class PlacesService {
 	private readonly prefsDir: string;
+	private readonly sidebarFile: string;
+	/** The Places ticked in Settings before the sidebar was a list of buttons; only read. */
 	private readonly ticksFile: string;
 	private readonly effectsFile: string;
 	private effectsChoice: EffectsChoice | null = null;
@@ -273,11 +298,16 @@ export class PlacesService {
 	private readonly polls: boolean;
 	private lib: LiveLibrary;
 	private sources: LibrarySource[] = [];
-	private ticks: Ticks = { ticked: new Set(), firstRun: true, mtimeMs: 0 };
+	private buttons: readonly SidebarButton[] = [];
+	/** The folders the buttons show, by source key. */
+	private used = new Set<string>();
+	/** Nobody has set the sidebar up on this Mac. */
+	private firstRun = true;
+	private sidebarMtimeMs = 0;
 	private catalogs = new Map<string, BuiltCatalog>();
 	private ids = new Map<string, string>();
 	private version = 1;
-	private listeners = new Set<(version: number) => void>();
+	private listeners = new Set<(event: PlacesEvent) => void>();
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private started = false;
 	private indexState: { ok: boolean; note: string; file: string | null } = { ok: false, note: 'not read yet', file: null };
@@ -285,7 +315,7 @@ export class PlacesService {
 	private readonly auDirs: string[] | undefined;
 	private kindCache: KindCache | null = null;
 	private lastDbStamp = '';
-	/** Watches the ticked Places' folders while the service polls (`folderWatch.ts`). */
+	/** Watches the sidebar's folders while the service polls (`folderWatch.ts`). */
 	private folderWatch: FolderWatch | null = null;
 	/** Each watched folder's `folderTreeStamp`, kept until the watch says it changed. */
 	private treeStamps = new Map<string, string>();
@@ -302,9 +332,10 @@ export class PlacesService {
 
 	constructor(opts: PlacesServiceOptions = {}) {
 		this.prefsDir = opts.prefsDir ?? DEFAULT_PREFS_DIR;
-		this.ticksFile = opts.ticksFile ?? join(dataDir('logs'), 'places.json');
-		// Beside the ticks file, so a test's own ticks folder holds its own choice.
-		this.effectsFile = opts.effectsFile ?? join(dirname(this.ticksFile), 'effects.json');
+		this.sidebarFile = opts.sidebarFile ?? join(dataDir('logs'), 'sidebar.json');
+		// Beside it, so a test's own folder holds its own.
+		this.ticksFile = join(dirname(this.sidebarFile), 'places.json');
+		this.effectsFile = opts.effectsFile ?? join(dirname(this.sidebarFile), 'effects.json');
 		this.effectsChoice = readEffectsChoice(this.effectsFile);
 		this.cacheDir = opts.cacheDir ?? dataDir('cache');
 		this.auDirs = opts.auDirs;
@@ -315,8 +346,8 @@ export class PlacesService {
 			auDirs: this.auDirs,
 			inline: opts.categoriesInline ?? false,
 			colors: brandColors,
-			packsWanted: () => this.sources.some((x) => x.kind === 'category' && x.name === PACKS_SOURCE && this.ticks.ticked.has(x.key)),
-			onLanded: (why) => this.rebuildTicked(why)
+			packsWanted: () => this.sources.some((x) => x.kind === 'category' && x.name === PACKS_SOURCE && this.used.has(x.key)),
+			onLanded: (why) => this.rebuildUsed(why)
 		});
 		this.lib = readLiveLibrary(this.prefsDir);
 	}
@@ -332,7 +363,7 @@ export class PlacesService {
 		if (this.polls) {
 			this.folderWatch = new FolderWatch((roots) => {
 				for (const r of roots) this.treeStamps.delete(r);
-				this.rebuildTicked('folder changed');
+				this.rebuildUsed('folder changed');
 			});
 		}
 		this.reload('start');
@@ -353,7 +384,7 @@ export class PlacesService {
 		this.started = false;
 	}
 
-	subscribe(listener: (version: number) => void): () => void {
+	subscribe(listener: (event: PlacesEvent) => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);
 	}
@@ -361,9 +392,13 @@ export class PlacesService {
 	private bump(why: string): void {
 		this.version += 1;
 		logger.debug('places: version bump', { component: 'places', version: this.version, why });
+		this.tell('version');
+	}
+
+	private tell(event: PlacesEvent): void {
 		for (const l of this.listeners) {
 			try {
-				l(this.version);
+				l(event);
 			} catch {
 				// A listener that throws is a closed stream whose cancel has
 				// not run yet; it goes when it does (`events/+server.ts`).
@@ -375,7 +410,7 @@ export class PlacesService {
 		return this.version;
 	}
 
-	// --- the library and the ticks ------------------------------------------
+	// --- the library and the sidebar ----------------------------------------
 
 	private readSources(): void {
 		this.sources = librarySources(this.lib);
@@ -396,19 +431,29 @@ export class PlacesService {
 		}
 	}
 
-	private readTicksFile(): void {
-		const t = readTicks(this.ticksFile);
-		if (t.firstRun) {
-			t.ticked = seedTicks(this.sources, configPath('sidebarRoot'));
-		}
-		this.ticks = t;
+	private readSidebarFile(): void {
+		this.sidebarMtimeMs = sidebarMtime(this.sidebarFile);
+		const saved = readSidebar(this.sidebarFile);
+		const { buttons, firstRun } = saved
+			? { buttons: saved, firstRun: false }
+			: seedSidebar({
+					sources: this.sources,
+					ids: this.ids,
+					roleOf,
+					ticksFile: this.ticksFile,
+					sidebarFile: this.sidebarFile,
+					sidebarRoot: configPath('sidebarRoot')
+				});
+		this.buttons = buttons;
+		this.firstRun = firstRun;
+		this.used = new Set(buttons.flatMap((b) => (b.kind === 'folder' ? [b.place] : [])));
 	}
 
 	private reload(why: string): void {
 		this.lib = readLiveLibrary(this.prefsDir);
 		this.readSources();
-		this.readTicksFile();
-		this.rebuildTicked(why);
+		this.readSidebarFile();
+		this.rebuildUsed(why);
 	}
 
 	/** Whether `Library.cfg` moved since it was read: a stat, not a parse. */
@@ -425,21 +470,22 @@ export class PlacesService {
 
 	private poll(): void {
 		try {
-			const ticksChanged = readTicks(this.ticksFile).mtimeMs !== this.ticks.mtimeMs;
+			const sidebarChanged = sidebarMtime(this.sidebarFile) !== this.sidebarMtimeMs;
 			const dbChanged = this.dbStamp() !== this.lastDbStamp;
 			if (this.cfgChanged()) {
 				this.reload('Library.cfg changed');
 				return;
 			}
-			if (ticksChanged) {
-				this.readTicksFile();
-				this.rebuildTicked('ticks changed');
+			if (sidebarChanged) {
+				this.readSidebarFile();
+				this.rebuildUsed('sidebar changed');
+				this.tell('sidebar');
 				return;
 			}
 			// Live's indexer writes whenever a file lands in a folder it watches,
-			// the ticked Places included, so an index write is the signal for a
+			// the sidebar's included, so an index write is the signal for a
 			// disk rebuild too: the disk stamp carries it (`buildOne`).
-			if (dbChanged) this.rebuildTicked('index written');
+			if (dbChanged) this.rebuildUsed('index written');
 		} catch (err) {
 			logger.warn('places: poll failed', { component: 'places', err: String(err) });
 		}
@@ -497,7 +543,7 @@ export class PlacesService {
 	 * Whether a source is the effects Place, the one + Effect opens and the
 	 * app's own effects are found in: the Place `effectsPlaceName` names (by
 	 * its sidebar name), else Live's Audio Effects category (Ben,
-	 * 2026-10-31). It is cataloged ticked or not.
+	 * 2026-10-31). It is cataloged in the sidebar or not.
 	 */
 	private isEffectsPlace(s: Pick<LibrarySource, 'name' | 'kind'>): boolean {
 		const name = this.effectsPlaceName();
@@ -505,10 +551,10 @@ export class PlacesService {
 		return s.kind === 'category' && s.name === EFFECTS_CATEGORY;
 	}
 
-	/** Rebuild every ticked Place (and the effects Place) whose stamp changed, drop the rest, bump once. Returns whether anything changed. */
-	private rebuildTicked(why: string): boolean {
+	/** Rebuild every folder in the sidebar (and the effects Place) whose stamp changed, drop the rest, bump once. Returns whether anything changed. */
+	private rebuildUsed(why: string): boolean {
 		const t0 = Date.now();
-		const wanted = this.sources.filter((s) => s.present && (this.ticks.ticked.has(s.key) || this.isEffectsPlace(s)));
+		const wanted = this.sources.filter((s) => s.present && (this.used.has(s.key) || this.isEffectsPlace(s)));
 		let changed = false;
 		for (const key of [...this.catalogs.keys()]) {
 			if (!wanted.some((s) => s.key === key)) {
@@ -547,7 +593,7 @@ export class PlacesService {
 		logger.info('places: catalogs ready', {
 			component: 'places',
 			why,
-			ticked: wanted.length,
+			wanted: wanted.length,
 			source,
 			indexOk: this.indexState.ok,
 			ms: Date.now() - t0
@@ -567,7 +613,7 @@ export class PlacesService {
 
 	private buildOne(s: LibrarySource, id: string, index: IndexHandle | null, ctx: { au: Map<string, AuComponent>; colors: Record<string, string | undefined> }): BuiltCatalog | null {
 		const tuning = tuningFor(s.name);
-		const role = tuning.role !== undefined ? tuning.role : (categoryForFolderName(s.name) ?? categoryForFolderName(basename(s.path)));
+		const role = roleOf(s);
 		// The stamp: what the build read. An index build carries the index's
 		// write stamp, so any index write rebuilds it (0.1 s for the rig's
 		// seven). A disk build carries `diskStamp`, the newest folder mtime
@@ -637,7 +683,7 @@ export class PlacesService {
 		if (packs && configSection<{ places?: Record<string, PlaceTuning> }>('catalog').places?.[s.name]?.maxFolderDepth === undefined) {
 			tuning.maxFolderDepth = Math.max(tuning.maxFolderDepth, PACKS_DEPTH);
 		}
-		const role = tuning.role !== undefined ? tuning.role : (CATEGORY_ROLES[s.name as LiveCategory] ?? null);
+		const role = roleOf(s);
 		const indexStamp = this.categoryScans.stamp(index);
 		const stamp = `category:${indexStamp}:${CATALOG_FORMAT}:${s.name}:${id}:${JSON.stringify(tuning)}`;
 		const have = this.catalogs.get(s.key);
@@ -675,7 +721,7 @@ export class PlacesService {
 	private buildCollection(s: LibrarySource, id: string, index: IndexHandle | null, ctx: { au: Map<string, AuComponent>; colors: Record<string, string | undefined> }): BuiltCatalog | null {
 		if (!index) return null;
 		const tuning = tuningFor(s.name);
-		const role = tuning.role !== undefined ? tuning.role : null;
+		const role = roleOf(s);
 		const stamp = `collection:2:${this.categoryScans.stamp(index)}:${collectionStamp(index)}:${CATALOG_FORMAT}:${s.name}:${id}:${JSON.stringify(tuning)}`;
 		const have = this.catalogs.get(s.key);
 		if (have && have.stamp === stamp) return null;
@@ -747,7 +793,7 @@ export class PlacesService {
 			content: createHash('sha1').update(JSON.stringify([source, role, s.name, s.icon, id, tree, samples, parts ?? null])).digest('hex')
 		};
 		// Live writes its index for anything it indexes, a file on the Desktop
-		// included, and every write rebuilds the ticked Places. One that comes
+		// included, and every write rebuilds the sidebar's folders. One that comes
 		// out the same keeps the catalog clients hold: its ETag, its
 		// thumbnails, and no version bump (so no page re-reads 80 MB).
 		if (have && have.content === built.content) {
@@ -809,7 +855,7 @@ export class PlacesService {
 		} catch {
 			/* nothing cached */
 		}
-		this.rebuildTicked('forced');
+		this.rebuildUsed('forced');
 	}
 
 	// --- thumbnails, in the background ----------------------------------------
@@ -995,7 +1041,7 @@ export class PlacesService {
 
 	listing(): PlacesListing {
 		return {
-			firstRun: this.ticks.firstRun,
+			firstRun: this.firstRun,
 			version: this.version,
 			m4lDevices: this.m4lDevices(),
 			source: preferredSource(),
@@ -1006,24 +1052,43 @@ export class PlacesService {
 				const c = this.catalogs.get(s.key);
 				return {
 					...s,
-					ticked: this.ticks.ticked.has(s.key),
+					inSidebar: this.used.has(s.key),
 					id: this.ids.get(s.key) ?? null,
+					role: roleOf(s),
 					totalItems: c ? c.totalItems : null
 				};
 			})
 		};
 	}
 
-	/** Save the ticks (the first save ends the first run) and rebuild. */
-	setTicks(keys: Iterable<string>): PlacesListing {
-		const known = new Set(this.sources.map((s) => s.key));
-		const ticked = [...keys].filter((k) => known.has(k));
-		writeTicks(this.ticksFile, ticked);
-		this.readTicksFile();
-		// The listing changed even when no catalog did (a tick on a folder
-		// that is not on this Mac), so a rebuild that bumped nothing still bumps.
-		if (!this.rebuildTicked('ticks saved')) this.bump('ticks saved');
-		return this.listing();
+	/**
+	 * The sidebar's buttons (ADR-579), as a client draws them: a patch whose
+	 * file is gone is marked, and a new user's first button has the patch
+	 * picked for it as soon as its folder has been read.
+	 */
+	sidebar(): SidebarButton[] {
+		return this.buttons.map((b) => {
+			if (b.kind !== 'folder') return b;
+			if (b.patch) return b.patch.fullPath.startsWith('/') && !existsSync(b.patch.fullPath) ? { ...b, patch: { ...b.patch, missing: true } } : b;
+			const c = b.starter && this.catalogs.get(b.place);
+			return c ? { ...b, patch: starterPatch(Object.values(c.parts ?? c.tree.folders)) } : b;
+		});
+	}
+
+	/** Change the sidebar, save it (the first save ends the first run) and catalog what it now shows. */
+	changeSidebar(change: SidebarChange): SidebarButton[] {
+		const next = applySidebarChange(this.buttons, change);
+		// A button another device has already removed: nothing to save.
+		if (next === this.buttons && change.op !== 'keep') return this.sidebar();
+		const before = JSON.stringify([this.firstRun, [...this.used].sort()]);
+		writeSidebar(this.sidebarFile, next);
+		this.readSidebarFile();
+		const listed = JSON.stringify([this.firstRun, [...this.used].sort()]) !== before;
+		// The listing changed even when no catalog did (a folder that is not on
+		// this Mac), so a rebuild that bumped nothing still bumps.
+		if (listed && !this.rebuildUsed('sidebar saved')) this.bump('sidebar saved');
+		this.tell('sidebar');
+		return this.sidebar();
 	}
 
 	/**
@@ -1035,7 +1100,7 @@ export class PlacesService {
 		if (name && !place) return null;
 		writeEffectsChoice(this.effectsFile, name, place?.path);
 		this.effectsChoice = place ? { place: name, path: place.path } : { place: name };
-		if (!this.rebuildTicked('effects folder saved')) this.bump('effects folder saved');
+		if (!this.rebuildUsed('effects folder saved')) this.bump('effects folder saved');
 		return this.listing();
 	}
 
@@ -1044,7 +1109,7 @@ export class PlacesService {
 		return [...new Set(this.sources.filter((s) => this.catalogs.has(s.key)).flatMap((s) => this.catalogs.get(s.key)!.roots ?? [s.path]))];
 	}
 
-	/** Today's `index.json`: the ticked Places in sidebar order. */
+	/** Today's `index.json`: every cataloged folder, in Live's sidebar order. */
 	indexJson(): PlacesIndexJson {
 		const places = this.sources
 			.filter((s) => this.catalogs.has(s.key))
@@ -1052,6 +1117,7 @@ export class PlacesService {
 				const c = this.catalogs.get(s.key)!;
 				return {
 					id: c.id,
+					key: s.key,
 					name: c.name,
 					path: c.path,
 					icon: c.icon,
@@ -1062,7 +1128,7 @@ export class PlacesService {
 					totalItems: c.totalItems,
 					kinds: c.kinds,
 					...(this.isEffectsPlace(s)
-						? { effects: true, hidden: !this.ticks.ticked.has(s.key), ...(s.kind === 'category' ? {} : { devices: devicesByName(c.tree, c.path) }) }
+						? { effects: true, hidden: !this.used.has(s.key), ...(s.kind === 'category' ? {} : { devices: devicesByName(c.tree, c.path) }) }
 						: {})
 				};
 			});

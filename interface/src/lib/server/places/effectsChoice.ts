@@ -1,7 +1,7 @@
 /**
  * The effects folder chosen in Settings (ADR-498): the sidebar Place + Effect
  * opens and the app's own effects are found in, saved on the Mac in
- * `<repo>/logs/effects.json` as the ticks are in `logs/places.json`. `''` is
+ * `<repo>/logs/effects.json` beside the sidebar's `logs/sidebar.json`. `''` is
  * Live's Audio Effects category. Nothing saved: `catalog.effectsPlace` decides.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';

@@ -11,7 +11,7 @@
  * macOS (FSEvents, through `fs.watch` with `recursive`) to say when to
  * recompute it, so nothing walks the folders while they are still.
  *
- * Walking the rig's seven ticked Places (7,151 folders) took 0.2 s.
+ * Walking the rig's seven Places (7,151 folders) took 0.2 s.
  */
 import { readdirSync, statSync, watch, type FSWatcher } from 'node:fs';
 import { basename, join } from 'node:path';

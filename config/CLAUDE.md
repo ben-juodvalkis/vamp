@@ -17,7 +17,7 @@ The single source of truth for the entire project, the same on every clone. Used
 - Instrument transpose settings
 - Audio defaults and device configuration
 - UI theme colors and patterns
-- The browser's catalog switches (`catalog`: `source` disk or index, the depth cap). Which Places are cataloged is not config: it is `logs/places.json`, ticked in Settings, and the Places themselves come from Live's own `Library.cfg`, as do the User Library and the Packs when a Mac sets no path. The surface finds Permute and MidiWheels in the checkout it runs from (`Vamp Devices`)
+- The browser's catalog switches (`catalog`: `source` disk or index, the depth cap). Which folders are cataloged is not config: it is the browser's sidebar, `logs/sidebar.json` (ADR-579), and the folders themselves come from Live's own `Library.cfg`, as do the User Library and the Packs when a Mac sets no path. The surface finds Permute and MidiWheels in the checkout it runs from (`Vamp Devices`)
 
 ### `constants.local.json` (gitignored): one Mac's differences
 

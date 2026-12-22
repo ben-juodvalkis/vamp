@@ -14,6 +14,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createSidebar, FIRST_SIDEBAR } from './sidebar.mjs';
 import { exists } from './stack.mjs';
 
 const FIXTURE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -91,26 +92,16 @@ function emptyPlaceBody(name) {
  * Resolves to the fixture files on disk (what a forced capture serves).
  */
 export async function installCatalogFixtures(context, { force = false, firstRun = false } = {}) {
-	// Settings' Places card and the freshness stream: under `force` the card
-	// shows the fixtures' Places as a ticked list, and the stream is refused
-	// (a 204 ends an EventSource without a retry), so a capture never waits
-	// on this machine's Live library.
+	// The folders the sidebar's setup offers, and the freshness stream: under
+	// `force` the folders are the fixture's, and the stream is refused (a 204
+	// ends an EventSource without a retry), so a capture never waits on this
+	// machine's Live library.
 	await context.route('**/api/places/list', async (route) => {
 		if (!force) return route.continue();
 		// The rig's own listing (Live's categories with the Packs as one, 21
-		// Places, 7 of them ticked, and the User Library), so Settings is
-		// photographed at the length it really has; the catalog index is the
-		// fallback, every Place in it ticked.
-		const listed = join(FIXTURE_DIR, 'places-list.json');
-		const index = join(FIXTURE_DATA_DIR, 'places', 'index.json');
-		const places = (await exists(listed))
-			? JSON.parse(await readFile(listed, 'utf8')).sources
-			: (await exists(index))
-				? JSON.parse(await readFile(index, 'utf8')).places.map((p) => ({
-						key: `place:${p.path}`, kind: 'place', name: p.name, path: p.path, icon: p.icon, present: true,
-						ticked: true, id: p.id, totalItems: p.totalItems
-					}))
-				: [];
+		// Places, 7 of them in its sidebar, and the User Library), so the setup
+		// is photographed at the length it really has.
+		const { sources } = JSON.parse(await readFile(join(FIXTURE_DIR, 'places-list.json'), 'utf8'));
 		return route.fulfill({
 			status: 200,
 			contentType: 'application/json',
@@ -122,11 +113,7 @@ export async function installCatalogFixtures(context, { force = false, firstRun 
 				source: 'index',
 				indexState: { ok: true, note: '', file: null },
 				libraryCfg: null,
-				sources: places.map((p) => ({
-					...p,
-					ticked: firstRun ? false : p.ticked,
-					totalItems: firstRun ? null : p.totalItems
-				}))
+				sources: sources.map((s) => (firstRun ? { ...s, inSidebar: s.key === 'category:Sounds', totalItems: null } : s))
 			})
 		});
 	});
@@ -148,19 +135,12 @@ export async function installCatalogFixtures(context, { force = false, firstRun 
 			: route.continue()
 	);
 	await context.route('**/api/places/events', (route) => (force ? route.fulfill({ status: 204 }) : route.continue()));
-	// The sidebar's settings (ADR-577, ADR-578), kept for the capture alone: it
-	// starts with none set and never writes this machine's.
-	const sidebar = { defaults: {}, inputs: {} };
-	await context.route('**/api/sidebar', (route, request) => {
-		if (!force) return route.continue();
-		if (request.method() === 'PUT') {
-			const { place, patch, button, input } = request.postDataJSON();
-			if (button) sidebar.inputs[button] = input ?? undefined;
-			else if (patch) sidebar.defaults[place] = patch;
-			else delete sidebar.defaults[place];
-		}
-		return route.fulfill({ json: sidebar });
-	});
+	// The sidebar's buttons (ADR-579), kept for the capture alone: a change
+	// made in one never reaches this machine's.
+	const sidebar = createSidebar(firstRun ? FIRST_SIDEBAR : undefined);
+	await context.route('**/api/sidebar', (route, request) =>
+		force ? route.fulfill({ json: sidebar.answer(request.postDataJSON()) }) : route.continue()
+	);
 	await context.route('**/api/places/*.json', async (route, request) => {
 		const name = new URL(request.url()).pathname.split('/').pop();
 		const fixture = join(FIXTURE_DATA_DIR, 'places', name);

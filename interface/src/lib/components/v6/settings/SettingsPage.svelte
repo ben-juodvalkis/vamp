@@ -10,7 +10,7 @@
 	 *   Setup         the first-run checklist, only while this visit began as one
 	 *   Play          Recording (what REC records, Auto Rec, Auto-Arm),
 	 *                 Controllers (the foot switch, Move's knobs)
-	 *   Browse        Library (the Places, with the effects folder), Grooves
+	 *   Browse        Grooves
 	 *   System        Connection (Live, the iPad, paired devices),
 	 *                 Integrations (the features and why any is unavailable)
 	 *
@@ -24,8 +24,8 @@
 	 * scroll or an open group survives the switch. Every address and echo is
 	 * exactly what the System view sent: the cards moved, the wire did not.
 	 * Everything applies as it is changed, so there is nothing to save: Close
-	 * only closes. A first run ends with Finish setup, which saves the ticks
-	 * as they stand (the Mac's record that setup happened).
+	 * only closes. A first run ends with Finish setup, which saves the sidebar
+	 * as it stands (the Mac's record that setup happened).
 	 */
 	import './settings.css';
 	import { onMount } from 'svelte';
@@ -35,7 +35,6 @@
 	import { theme, resolvedTheme, themeActions, type Theme } from '$lib/stores/theme';
 	import Disc from '@lucide/svelte/icons/disc';
 	import Footprints from '@lucide/svelte/icons/footprints';
-	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import Cable from '@lucide/svelte/icons/cable';
 	import Puzzle from '@lucide/svelte/icons/puzzle';
@@ -48,10 +47,9 @@
 	import X from '@lucide/svelte/icons/x';
 	import RecordingSection from './RecordingSection.svelte';
 	import ControllersSection from './ControllersSection.svelte';
-	import PlacesCard from './PlacesCard.svelte';
-	import SidebarButtonsCard from './SidebarButtonsCard.svelte';
 	import GroovesSection from './GroovesSection.svelte';
 	import { groovesStore } from '$lib/stores/v6/groovesStore.svelte';
+	import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 	import ConnectionSection from './ConnectionSection.svelte';
 	import IntegrationsSection from './IntegrationsSection.svelte';
 	import FirstRunCard from './FirstRunCard.svelte';
@@ -76,10 +74,10 @@
 	const addresses = $derived(typeof window === 'undefined' ? [] : ipadAddresses(window.location, mac));
 
 	// A visit that began as a first run stays one until the page closes. The
-	// Mac's own flag flips the moment the first Place is ticked (the ticks
-	// file now exists), and the checklist used to vanish with it, halfway
-	// through. A listing that lands after the page opened can still turn it on.
-	const openedAsSetup = settingsStore.firstRun;
+	// Mac's own flag flips at the first change to the sidebar, and the checklist
+	// must not vanish with it, halfway through. A listing that lands after the
+	// page opened can still turn it on.
+	const openedAsSetup = settingsStore.firstRun || settingsStore.checklist;
 	let setup = $state(openedAsSetup);
 	if (openedAsSetup) settingsStore.section = 'setup';
 	else if (settingsStore.section === 'setup') settingsStore.section = 'recording';
@@ -98,7 +96,7 @@
 		firstRunSteps({
 			surfaceProtocol: handshakeState.phase === 'accepted' ? handshakeState.negotiatedVersion : null,
 			m4l: places.listing?.m4lDevices ?? null,
-			tickedCount: places.tickedCount,
+			buttonCount: sidebarStore.buttons.length,
 			footLearned: bridgeStatus.pedals.loop.pedals.length > 0
 		})
 	);
@@ -123,7 +121,6 @@
 		...(setup ? [{ id: 'setup' as const, label: 'Setup', icon: ListChecks, group: '' }] : []),
 		{ id: 'recording', label: 'Recording', icon: Disc, group: 'Play' },
 		{ id: 'controllers', label: 'Controllers', icon: Footprints, group: 'Play' },
-		{ id: 'places', label: 'Library', icon: FolderOpen, group: 'Browse' },
 		{ id: 'grooves', label: 'Grooves', icon: AudioLines, group: 'Browse' },
 		{ id: 'connection', label: 'Connection', icon: Cable, group: 'System' },
 		{ id: 'integrations', label: 'Integrations', icon: Puzzle, group: 'System' }
@@ -155,8 +152,8 @@
 		settingsStore.closeSettings();
 	}
 
-	// Finish setup: save the ticks as they stand, which is the Mac's record
-	// that setup happened — unless a tick already saved them — then close.
+	// Finish setup: save the sidebar as it stands, which is the Mac's record
+	// that setup happened — unless a change already saved it — then close.
 	let finishError = $state('');
 	async function finishSetup() {
 		if (settingsStore.firstRun) {
@@ -257,8 +254,6 @@
 					<span class="set-tab-label">{tab.label}</span>
 					{#if tab.id === 'setup'}
 						<span class="set-tab-badge" aria-label="{progress.done} of {progress.total} steps done">{progress.done}/{progress.total}</span>
-					{:else if tab.id === 'places' && places.listing}
-						<span class="set-tab-badge" aria-label="{places.tickedCount} in the sidebar">{places.tickedCount}</span>
 					{:else if tab.id === 'grooves' && groovesStore.listing}
 						<span class="set-tab-badge" aria-label="{groovesStore.ticked.length} in the Groove view">{groovesStore.ticked.length}</span>
 					{:else if tab.id === 'connection'}
@@ -305,10 +300,6 @@
 	</div>
 	<div class="set-panel" role="tabpanel" id="set-panel-controllers" aria-labelledby="set-tab-controllers" hidden={current !== 'controllers'} data-debug="settings-controllers">
 		<ControllersSection />
-	</div>
-	<div class="set-panel set-panel-wide" role="tabpanel" id="set-panel-places" aria-labelledby="set-tab-places" hidden={current !== 'places'} data-debug="settings-places">
-		<SidebarButtonsCard />
-		<PlacesCard {places} />
 	</div>
 	<div class="set-panel set-panel-wide" role="tabpanel" id="set-panel-grooves" aria-labelledby="set-tab-grooves" hidden={current !== 'grooves'} data-debug="settings-grooves">
 		<GroovesSection />

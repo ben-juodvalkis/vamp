@@ -7,9 +7,10 @@
  * the master track's central view, or on the Mac by Vamp for Mac's
  * "Settings…" (⌘,), which sets `#settings` on its window (ADR-520). Its
  * sections run down a sidebar in three groups (ADR-534): Play (Recording,
- * Controllers), Browse (Library, whose id is `places`; Grooves) and System (Connection,
- * Integrations), and on a first run the Setup checklist ahead of them. A
- * narrow window shows the list or one section, with a way back.
+ * Controllers), Browse (Grooves) and System (Connection, Integrations), and
+ * on a first run the Setup checklist ahead of them. The browser's sidebar is
+ * set up in the browser, beside itself (ADR-579), not here.
+ * A narrow window shows the list or one section, with a way back.
  *
  * `firstRun` is the Mac's verdict, not the browser's: the server says whether
  * anything has ever been saved on this machine, and while it says no the
@@ -19,11 +20,14 @@
  * where you left it.
  */
 
-export type SettingsSection = 'setup' | 'recording' | 'controllers' | 'places' | 'grooves' | 'connection' | 'integrations';
+import { browserModeStore } from './browserModeStore.svelte';
+
+export type SettingsSection = 'setup' | 'recording' | 'controllers' | 'grooves' | 'connection' | 'integrations';
 
 function createSettingsStore() {
 	let open = $state(false);
 	let firstRun = $state(false);
+	let checklist = $state(false);
 	let section = $state<SettingsSection>('recording');
 
 	return {
@@ -40,6 +44,16 @@ function createSettingsStore() {
 		},
 		closeSettings() {
 			open = false;
+			checklist = false;
+		},
+		/** Back on the first-run checklist, which sent the player to set up the sidebar: a change made there has ended the first run. */
+		backToChecklist() {
+			checklist = true;
+			section = 'setup';
+			open = true;
+		},
+		get checklist(): boolean {
+			return checklist;
 		},
 		toggle() {
 			open = !open;
@@ -63,10 +77,13 @@ function createSettingsStore() {
 
 export const settingsStore = createSettingsStore();
 
-const SECTIONS: readonly SettingsSection[] = ['setup', 'recording', 'controllers', 'places', 'grooves', 'connection', 'integrations'];
+const SECTIONS: readonly SettingsSection[] = ['setup', 'recording', 'controllers', 'grooves', 'connection', 'integrations'];
 
 /** Names an address may still carry from before ADR-534 split General up. */
-const FORMER: Readonly<Record<string, SettingsSection>> = { general: 'recording', capture: 'recording', features: 'integrations', library: 'places' };
+const FORMER: Readonly<Record<string, SettingsSection>> = { general: 'recording', capture: 'recording', features: 'integrations' };
+
+/** What was Settings → Library is the sidebar's own setup now (ADR-579). */
+const SIDEBAR_NAMES = ['places', 'library'];
 
 /**
  * Open Settings from an address: `#settings`, or `#settings/<section>`.
@@ -78,6 +95,11 @@ export function openSettingsFromHash(hash: string): boolean {
 	const match = /^#settings(?:\/([a-z]+))?$/.exec(hash);
 	if (!match) return false;
 	const name = match[1];
+	if (SIDEBAR_NAMES.includes(name)) {
+		settingsStore.closeSettings();
+		browserModeStore.openSidebarSetup();
+		return true;
+	}
 	const at = name && (SECTIONS.includes(name as SettingsSection) ? (name as SettingsSection) : FORMER[name]);
 	settingsStore.openSettings(at || undefined);
 	return true;

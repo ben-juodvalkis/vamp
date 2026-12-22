@@ -1,9 +1,8 @@
 /**
  * Tests for the browser's per-button drill-down path memory.
  *
- * Tapping a rail button from a CLOSED browser resumes that button's last
- * location; tapping while the browser is open still restarts at the Place's
- * root. The store side of that is this memory map — keyed per rail *button* and
+ * Tapping a sidebar button from a CLOSED browser resumes that button's last
+ * location; tapping while it is open restarts where the button opens. The store side of that is this memory map — keyed per rail *button* and
  * per half of the switch, because a Place's presets and its samples are two
  * trees under one vendorId, and a preset path means nothing among the samples.
  */
@@ -42,8 +41,8 @@ describe('browserNavigationStore path memory', () => {
 		browserNavigationStore.clearVendorNavigationState();
 	});
 
-	it('returns an empty path for a button never navigated', () => {
-		expect(browserNavigationStore.getRememberedPath(drumMidi)).toEqual([]);
+	it('has none for a button never navigated, which is not the same as its top', () => {
+		expect(browserNavigationStore.getRememberedPath(drumMidi)).toBeNull();
 	});
 
 	it('round-trips a remembered path', () => {
@@ -72,7 +71,7 @@ describe('browserNavigationStore path memory', () => {
 		browserNavigationStore.rememberPath(drumMidi, ['Kits']);
 		// This is exactly what the browser does: the restored array becomes a
 		// vendor state's `currentPath`, which navigation then mutates.
-		const restored = browserNavigationStore.getRememberedPath(drumMidi);
+		const restored = browserNavigationStore.getRememberedPath(drumMidi)!;
 		restored.push('808');
 		expect(browserNavigationStore.getRememberedPath(drumMidi)).toEqual(['Kits']);
 	});
@@ -95,7 +94,19 @@ describe('browserNavigationStore path memory', () => {
 		// moved under it).
 		browserNavigationStore.forgetPath(drumMidi);
 
-		expect(browserNavigationStore.getRememberedPath(drumMidi)).toEqual([]);
+		expect(browserNavigationStore.getRememberedPath(drumMidi)).toBeNull();
+		expect(browserNavigationStore.getRememberedPath(bassMidi)).toEqual(['Sub']);
+	});
+
+	it('forgets both halves of a button that now opens somewhere else', () => {
+		browserNavigationStore.rememberPath(drumMidi, ['Kits']);
+		browserNavigationStore.rememberPath(drumAudio, ['Loops']);
+		browserNavigationStore.rememberPath(bassMidi, ['Sub']);
+
+		browserNavigationStore.forgetButton('drum');
+
+		expect(browserNavigationStore.getRememberedPath(drumMidi)).toBeNull();
+		expect(browserNavigationStore.getRememberedPath(drumAudio)).toBeNull();
 		expect(browserNavigationStore.getRememberedPath(bassMidi)).toEqual(['Sub']);
 	});
 
@@ -105,8 +116,8 @@ describe('browserNavigationStore path memory', () => {
 
 		browserNavigationStore.clearVendorNavigationState();
 
-		expect(browserNavigationStore.getRememberedPath(drumMidi)).toEqual([]);
-		expect(browserNavigationStore.getRememberedPath(drumAudio)).toEqual([]);
+		expect(browserNavigationStore.getRememberedPath(drumMidi)).toBeNull();
+		expect(browserNavigationStore.getRememberedPath(drumAudio)).toBeNull();
 	});
 
 	it('clears every memory when all vendor states are reset', () => {
@@ -114,6 +125,6 @@ describe('browserNavigationStore path memory', () => {
 
 		browserNavigationStore.resetAllVendorStates();
 
-		expect(browserNavigationStore.getRememberedPath(drumMidi)).toEqual([]);
+		expect(browserNavigationStore.getRememberedPath(drumMidi)).toBeNull();
 	});
 });

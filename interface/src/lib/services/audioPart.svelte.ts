@@ -1,7 +1,7 @@
 /**
- * The sidebar's Guitar, Bass and Mic (ADR-578): one tap makes an audio track
- * ready to record, named for the button, on the button's own input, with the
- * amp rack of the same name (none for Mic).
+ * The sidebar's audio buttons (ADR-578, ADR-579): one tap makes an audio
+ * track ready to record, named for the button, on the button's input, with
+ * its effect.
  *
  * Every tap is a new track, except that a second tap on a button before its
  * track has a clip stays on that track: it sets the input again and adds
@@ -19,49 +19,48 @@ import { addTypeToTrack } from './chainEffects.svelte';
 import { setTrackInput, setTrackName } from './trackCommands';
 import { NEW_TRACK_TARGET, prepareForPreset } from './trackPreparation';
 
-export const AUDIO_BUTTON_LABELS: Record<AudioButton, string> = { guitar: 'Guitar', bass: 'Bass', mic: 'Mic' };
-
 /** The store follows a new track by a moment: until then a second tap is known from here. */
 const SETTLE_MS = 2000;
 
 class AudioPart {
-	/** The button whose track is on its way. */
-	pending = $state.raw<AudioButton | null>(null);
-	private last: { button: AudioButton; at: number } | null = null;
+	/** The id of the button whose track is on its way. */
+	pending = $state.raw<string | null>(null);
+	private last: { id: string; at: number } | null = null;
 
 	async tap(button: AudioButton): Promise<void> {
 		if (this.pending) return;
-		if (this.last?.button === button && Date.now() - this.last.at < SETTLE_MS) return;
-		const label = AUDIO_BUTTON_LABELS[button];
-		const ready = this.readyTrack(label);
+		if (this.last?.id === button.id && Date.now() - this.last.at < SETTLE_MS) return;
+		const ready = this.readyTrack(button);
 		if (ready) return this.route(ready, button);
 
-		this.pending = button;
+		this.pending = button.id;
 		try {
 			const { trackPath } = await prepareForPreset('audio', '', NEW_TRACK_TARGET);
-			this.last = { button, at: Date.now() };
-			setTrackName(trackPath, label);
+			this.last = { id: button.id, at: Date.now() };
+			setTrackName(trackPath, button.name);
 			this.route(trackPath, button);
-			if (button !== 'mic') await addTypeToTrack(trackPath, button);
+			if (button.effect) await addTypeToTrack(trackPath, button.effect);
 		} catch (err) {
-			logger.error('Audio part failed', { component: 'audioPart', button, err: String(err) });
-			v3ErrorBannerStore.show('preset-load-failed', label, err instanceof Error ? err.message : String(err));
+			logger.error('Audio part failed', { component: 'audioPart', button: button.name, err: String(err) });
+			v3ErrorBannerStore.show('preset-load-failed', button.name, err instanceof Error ? err.message : String(err));
 		} finally {
 			this.pending = null;
 		}
 	}
 
 	/** The selected track when it is this button's own and nothing is recorded on it. */
-	private readyTrack(label: string): string | null {
+	private readyTrack(button: AudioButton): string | null {
 		const path = selectedTrackStore.selectedTrackPath;
 		const index = regularTrackIndexOf(path);
 		if (index === null || !clipStateStore.emptyAudioTracks.includes(index)) return null;
-		return v3Store.tracks.get(path)?.name === label ? path : null;
+		if (v3Store.tracks.get(path)?.name !== button.name) return null;
+		// Two buttons of one name make tracks of one name: whose this is, only the last tap can say.
+		const namesakes = sidebarStore.buttons.filter((b) => b.kind === 'audio' && b.name === button.name).length;
+		return namesakes > 1 && this.last?.id !== button.id ? null : path;
 	}
 
 	private route(trackPath: string, button: AudioButton): void {
-		const input = sidebarStore.inputOf(button);
-		if (input) setTrackInput(trackPath, input);
+		if (button.input) setTrackInput(trackPath, button.input);
 	}
 
 	_resetForTests(): void {

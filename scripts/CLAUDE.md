@@ -65,7 +65,7 @@ Automation, run from the repo root through `npm run`.
 ## The Places catalog
 
 Since 2026-09-26 the interface server builds the browser's catalog at runtime,
-for the Places ticked in Settings, and serves it over `/api/places/*`
+for the folders in its sidebar (ADR-579), and serves it over `/api/places/*`
 (`interface/src/lib/server/places/`: `service.ts`, the disk scan
 `diskScan.ts`, Live's index `indexScan.ts`, Live's own categories
 `categoryScan.ts` (ADR-493), `catalogShape.ts`, the thumbnail
@@ -75,7 +75,7 @@ baker `audioThumbnailCache.ts`, and `placesManifest.ts`, the alias map).
 - `generate-places-catalog.ts` (`npm run generate-places`): warms the
   server's cache (`scripts/.cache/places/`) and reports what it would build;
   `FORCE=1` rebuilds.
-- `places-diff.ts` (`npm run places:diff`): every ticked Place built from
+- `places-diff.ts` (`npm run places:diff`): every Place in the sidebar built from
   Live's index and from the disk, and every item the two disagree on
   (onboarding.plan.md §10). `-- --all`, `-- --name <Place>`.
 - `scan-categories.ts`: not run by hand. The service spawns it at low

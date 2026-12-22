@@ -36,8 +36,8 @@ npm run dev
 
 Then in Live: **Settings → Link, Tempo & MIDI → Control Surface →
 Vamp**, and add this checkout's `Vamp Devices` folder (the app's utilities) as a Place.
-Vamp's own effects are found by name in the effects folder chosen in
-Settings → Library (ADR-498). Output stays **None**; Input
+Vamp's own effects are found by name in the effects folder (ADR-498,
+ADR-550). Output stays **None**; Input
 too, unless a pedal is on USB (§5, USB pedal).
 
 If validation passes and Live's log shows
@@ -68,8 +68,8 @@ holds only what differs:
 ```
 
 Nothing has to be set. Live is found from its own preferences, the User
-Library and the Packs from Live's `Library.cfg`, and the Places are ticked in
-Settings. Restart `npm run dev`, and Live for the surface, after an edit.
+Library and the Packs from Live's `Library.cfg`, and the browser's
+sidebar is set up with its **+**. Restart `npm run dev`, and Live for the surface, after an edit.
 
 ## 5. Install the Python Control Surface
 
@@ -323,19 +323,20 @@ Live caches Remote Script bytecode. After changing
 
 ### 9.6 `Preset browser is empty`
 
-The rail shows one button per Place ticked in **Settings → Library**; the Places themselves are
-Live's own (its sidebar, the User Library, the Packs, read from `Library.cfg`). An empty rail
-(Recent alone) means nothing is ticked, or no catalog was built.
+The sidebar holds the buttons you add with its **+** (ADR-579); the folders it offers are
+Live's own (its Places, the User Library, the Packs, read from `Library.cfg`). A dimmed button is
+a folder that is not on this Mac, or one the Mac has not read yet; a sidebar with no buttons had
+them removed, or the Mac did not answer `/api/sidebar`.
 
 ```bash
-# What the server builds for each ticked Place, and whether Live's index and the disk agree
+# What the server builds for each folder in the sidebar, and whether Live's index and the disk agree
 npm run places:diff
 
 # The Places the server lists, in Live's order
 curl -s http://localhost:3000/api/places/index.json | head -c 600
 ```
 
-A Place added in Live appears in Settings unticked within seconds.
+A Place added in Live appears among the folders the **+** offers within seconds.
 
 ### 9.7 Port already in use
 

@@ -1,85 +1,105 @@
 /**
- * What the player has set for the sidebar's buttons: each Place's default
- * patch (ADR-577) and each audio button's input (ADR-578). The Mac's
- * (`/api/sidebar`), held here so a tap never waits on the network.
+ * The sidebar's buttons (ADR-579): the Mac's list (`/api/sidebar`), held here
+ * so a tap never waits on the network. A change shows at once and is sent in
+ * order, one at a time; one the Mac refuses is taken back and said on the
+ * error banner.
  */
-import type { Preset } from '$lib/services/adapters/browserAdapter';
-import type { AudioButton, DefaultPatch, SidebarSettings } from '$lib/types/sidebar';
+import type { DefaultPatch, SidebarAnswer, SidebarButton, SidebarChange } from '$lib/types/sidebar';
+import { applySidebarChange } from '$lib/utils/sidebarButtons';
 import { logger } from '$lib/utils/logger';
+import { v3ErrorBannerStore } from './v3ErrorBannerStore.svelte';
 
 export const SIDEBAR_URL = '/api/sidebar';
 
 class SidebarStore {
-	private settings = $state.raw<SidebarSettings>({ defaults: {}, inputs: {} });
-	/** The newest request: an older one's answer is from before it. */
-	private newest = 0;
+	/** Whether the Mac has answered: before it has, an empty list says nothing. */
+	loaded = $state(false);
+	private confirmed = $state.raw<readonly SidebarButton[]>([]);
+	/** Changes shown and not yet answered, oldest first. */
+	private pending = $state.raw<readonly SidebarChange[]>([]);
+	readonly buttons = $derived(this.pending.reduce(applySidebarChange, this.confirmed));
 
-	/** A Place's default patch by its rail id, or null. */
-	defaultOf(place: string): DefaultPatch | null {
-		return this.settings.defaults[place] ?? null;
+	private sending = false;
+	/** Moves whenever the list may have changed on the Mac: a read begun before is stale. */
+	private epoch = 0;
+
+	byId(id: string | null | undefined): SidebarButton | undefined {
+		return id ? this.buttons.find((b) => b.id === id) : undefined;
 	}
 
-	/** The input an audio button's tracks record; '' leaves Live's own default. */
-	inputOf(button: AudioButton): string {
-		return this.settings.inputs[button] ?? '';
+	/** What a tap on this button loads: null for nothing, or a patch whose file is not there. */
+	patchOf(id: string | null | undefined): DefaultPatch | null {
+		const button = this.byId(id);
+		return button?.kind === 'folder' && button.patch && !button.patch.missing ? button.patch : null;
 	}
 
-	async refresh(fetchFn: typeof fetch = fetch): Promise<void> {
+	/** How many buttons show this folder of Live's (`LibrarySource.key`). */
+	usesOf(place: string): number {
+		return this.buttons.filter((b) => b.kind === 'folder' && b.place === place).length;
+	}
+
+	async refresh(): Promise<void> {
+		const epoch = ++this.epoch;
 		try {
-			await this.request(fetchFn);
+			const buttons = await this.request();
+			if (epoch !== this.epoch) return;
+			this.confirmed = buttons;
+			this.loaded = true;
 		} catch (err) {
-			logger.warn('Sidebar settings: no answer from the Mac', { component: 'sidebarStore', err: String(err) });
+			logger.warn('Sidebar: no answer from the Mac', { component: 'sidebarStore', err: String(err) });
 		}
 	}
 
-	/** Set a Place's default to `preset`, picked in `folder`; null takes it off. */
-	setDefault(place: string, preset: Preset | null, folder: string[] = [], fetchFn: typeof fetch = fetch): Promise<void> {
-		const defaults = { ...this.settings.defaults };
-		delete defaults[place];
-		let patch: DefaultPatch | null = null;
-		if (preset) {
-			const { name, path, fullPath, type, kind, plugin, vendorColor, role, source, placePath } = preset;
-			patch = { name, path, fullPath, type, kind, plugin, vendorColor, role, source, placePath, folder };
-			defaults[place] = patch;
+	change(change: SidebarChange): void {
+		const last = this.pending.at(-1);
+		const unsent = this.pending.length > (this.sending ? 1 : 0);
+		// Typing a name is a change a letter: those still waiting go as one.
+		if (unsent && change.op === 'edit' && last?.op === 'edit' && last.id === change.id) {
+			this.pending = [...this.pending.slice(0, -1), { ...last, set: { ...last.set, ...change.set } }];
+		} else {
+			this.pending = [...this.pending, change];
 		}
-		return this.change({ ...this.settings, defaults }, { place, patch }, fetchFn);
+		void this.send();
 	}
 
-	/** Set an audio button's input; '' goes back to Live's own default. */
-	setInput(button: AudioButton, input: string, fetchFn: typeof fetch = fetch): Promise<void> {
-		const inputs = { ...this.settings.inputs };
-		delete inputs[button];
-		if (input) inputs[button] = input;
-		return this.change({ ...this.settings, inputs }, { button, input: input || null }, fetchFn);
+	/** Save the list as it stands, which ends the Mac's first run. Throws when the Mac did not. */
+	async keep(): Promise<void> {
+		await this.put({ op: 'keep' });
 	}
 
-	/** Shown at once; rejects, put back as it was, when the Mac did not save it. */
-	private async change(next: SidebarSettings, body: object, fetchFn: typeof fetch): Promise<void> {
-		const before = this.settings;
-		this.settings = next;
-		try {
-			await this.request(fetchFn, {
-				method: 'PUT',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
-			});
-		} catch (err) {
-			if (this.settings === next) this.settings = before;
-			throw err;
+	private put(change: SidebarChange): Promise<SidebarButton[]> {
+		return this.request({ method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) });
+	}
+
+	private async send(): Promise<void> {
+		if (this.sending) return;
+		this.sending = true;
+		while (this.pending.length) {
+			this.epoch++;
+			try {
+				this.confirmed = await this.put(this.pending[0]);
+				this.loaded = true;
+			} catch (err) {
+				logger.warn('Sidebar change not saved', { component: 'sidebarStore', err: String(err) });
+				v3ErrorBannerStore.show('sidebar-not-saved', '', 'The Mac did not save that change to the sidebar.');
+			}
+			this.epoch++;
+			this.pending = this.pending.slice(1);
 		}
+		this.sending = false;
 	}
 
-	private async request(fetchFn: typeof fetch, init: RequestInit = {}): Promise<void> {
-		const mine = ++this.newest;
-		const res = await fetchFn(SIDEBAR_URL, { cache: 'no-store', ...init });
+	private async request(init: RequestInit = {}): Promise<SidebarButton[]> {
+		const res = await fetch(SIDEBAR_URL, { cache: 'no-store', ...init });
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		const settings = (await res.json()) as SidebarSettings;
-		if (mine === this.newest) this.settings = settings;
+		return ((await res.json()) as SidebarAnswer).buttons;
 	}
 
-	_resetForTests(settings: Partial<SidebarSettings> = {}): void {
-		this.settings = { defaults: {}, inputs: {}, ...settings };
-		this.newest++;
+	_resetForTests(buttons: SidebarButton[] = []): void {
+		this.confirmed = buttons;
+		this.pending = [];
+		this.loaded = buttons.length > 0;
+		this.epoch++;
 	}
 }
 

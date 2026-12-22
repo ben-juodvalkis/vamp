@@ -2,10 +2,10 @@
 /**
  * Warm the Places catalog by hand.
  *
- *   npm run generate-places            (FORCE=1 to build every ticked Place again)
+ *   npm run generate-places            (FORCE=1 to build every one again)
  *
  * Since 2026-09-26 the catalog is built by the Places service inside the
- * interface server, at runtime, for the Places ticked in Settings, and served
+ * interface server, at runtime, for the folders in the sidebar, and served
  * over `/api/places/*` (`interface/src/lib/server/places/service.ts`). Nothing
  * needs this script any more: `npm run dev` and `npm run ipad` no longer run
  * it, and the iPad build has no catalog in it. It remains for two uses:
@@ -24,9 +24,9 @@ async function main(): Promise<void> {
 	const service = placesService();
 	if (process.env.FORCE === '1') service.rebuild();
 	const listing = service.listing();
-	const ticked = listing.sources.filter((s) => s.ticked);
+	const shown = listing.sources.filter((s) => s.inSidebar);
 	console.log(
-		`📍 ${listing.sources.length} folders in Live's library (${listing.libraryCfg ?? 'no Library.cfg'}); ${ticked.length} ticked${listing.firstRun ? ' (first run: nothing saved, seeded from paths.sidebarRoot)' : ''}`
+		`📍 ${listing.sources.length} folders in Live's library (${listing.libraryCfg ?? 'no Library.cfg'}); ${shown.length} in the sidebar${listing.firstRun ? ' (nothing saved yet)' : ''}`
 	);
 	console.log(`   source: ${listing.source}${listing.source === 'index' ? (listing.indexState.ok ? ` (${listing.indexState.file})` : ` — index unavailable: ${listing.indexState.note}; the disk scan answered`) : ''}`);
 	for (const [, c] of service.built) {

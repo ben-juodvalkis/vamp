@@ -111,7 +111,7 @@ function createBrowserNavigationStore() {
 		 * The Mac says the catalog changed (`placesLive`): keep every known
 		 * button's folder position, add the new buttons, drop the gone ones,
 		 * and forget every adapter so the next read refetches. A rebuilt
-		 * catalog after a tick or a thumbnail bake must not throw the
+		 * catalog after a new folder or a thumbnail bake must not throw the
 		 * performer out of the folder they are browsing.
 		 */
 		refreshVendorStates(vendors: Array<{ vendorId: string }>) {
@@ -156,14 +156,21 @@ function createBrowserNavigationStore() {
 		},
 
 		// Always a fresh array — callers assign it straight into a vendor
-		// state's `currentPath`, which then gets mutated by navigation.
-		getRememberedPath(key: string): string[] {
-			return [...(rememberedPaths[key] ?? [])];
+		// state's `currentPath`, which then gets mutated by navigation. Null
+		// when nothing is remembered: the button's own folder is where to go.
+		getRememberedPath(key: string): string[] | null {
+			const path = rememberedPaths[key];
+			return path ? [...path] : null;
 		},
 
 		// Drop a memory that no longer resolves (catalog regenerated under it).
 		forgetPath(key: string) {
 			delete rememberedPaths[key];
+		},
+
+		/** Drop everything remembered of a rail button, whose folder is no longer the one it was walked in. */
+		forgetButton(buttonId: string) {
+			for (const key of Object.keys(rememberedPaths)) if (key.startsWith(`${buttonId}:`)) delete rememberedPaths[key];
 		},
 
 		// Reset vendor state

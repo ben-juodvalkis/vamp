@@ -45,6 +45,8 @@ export function isPlaceVendorId(vendorId: string | null | undefined): boolean {
 
 export interface PlaceInfo {
 	id: string;
+	/** The Live library source it is (`LibrarySource.key`), which the sidebar's buttons name their folder by. */
+	key: string;
 	name: string;
 	path: string;
 	icon: string;
@@ -57,7 +59,7 @@ export interface PlaceInfo {
 	kinds: KindCounts;
 	/** The effects Place (`catalog.effectsPlace`): where the chain overview's + Effect opens the browser. */
 	effects?: boolean;
-	/** The effects Place, cataloged though not ticked: kept off the rail. */
+	/** The effects Place, cataloged though no sidebar button shows it. */
 	hidden?: boolean;
 	/** The effects Place's files by name, each the path inside it: where the app's own effects are found (ADR-498). */
 	devices?: Record<string, string>;
@@ -307,6 +309,11 @@ export class PlacesAdapter implements BrowserAdapter {
 		return Object.entries(node.folders)
 			.filter(([, f]) => kindsMatch(f.kinds, this.groups))
 			.map(([name]) => name);
+	}
+
+	/** Every folder at `path`, whatever the header's switch would show. */
+	async allFolders(path: string[]): Promise<string[]> {
+		return Object.keys((await this.nodeAt(path))?.folders ?? {});
 	}
 
 	async getGroupedFolders(): Promise<GroupedFolders | null> {

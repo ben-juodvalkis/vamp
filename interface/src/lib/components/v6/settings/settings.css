@@ -595,7 +595,7 @@
 }
 
 /* ======================================================================
-   Long lists (Places, Grooves): a sticky toolbar with the count and a
+   Long lists (Grooves): a sticky toolbar with the count and a
    filter, groups that fold, and cards with a drawn tick, as many columns
    as fit.
    ====================================================================== */
@@ -819,14 +819,6 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-.set-tick-count {
-	flex-shrink: 0;
-	align-self: flex-start;
-	padding-top: 0.125rem;
-	font-size: 0.75rem;
-	color: var(--fg-tertiary);
-	font-variant-numeric: tabular-nums;
 }
 @media (hover: hover) {
 	.set-tick-card:not(.absent):hover {

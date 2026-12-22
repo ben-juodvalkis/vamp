@@ -1,13 +1,11 @@
 /**
  * Settings' sections (plan.md §11, ADR-534): a sidebar of Recording,
- * Controllers, Places, Grooves, Connection and Integrations, with Setup ahead
- * of them on a first run. Each section is a tab panel that stays mounted
- * while hidden; the page remembers where it was left, and a narrow window
- * shows the list or one section. Places groups its folders and Live's categories (every Pack one of
- * them), filters, and saves each
- * tick as it is made. A first run ends with Finish setup (which saves) or
- * Set up later (which does not), and the checklist no longer vanishes when
- * the first tick saves the Mac's ticks file.
+ * Controllers, Grooves, Connection and Integrations, with Setup ahead of them
+ * on a first run. Each section is a tab panel that stays mounted while
+ * hidden; the page remembers where it was left, and a narrow window shows the
+ * list or one section. A first run ends with Finish setup (which saves) or
+ * Set up later (which does not), and the checklist is still there after a
+ * change to the browser's sidebar has saved something on the Mac (ADR-579).
  */
 
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
@@ -21,22 +19,12 @@ vi.mock('$lib/utils/logger', () => ({
 import { render, cleanup, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SettingsPage from '$lib/components/v6/settings/SettingsPage.svelte';
 import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
-import type { PlacesListing, PlacesSource } from '$lib/services/placesLive';
+import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
+import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
+import type { PlacesListing } from '$lib/services/placesLive';
+import { newFolderButton } from '$lib/utils/sidebarButtons';
 
-const LIB = '/Users/me/Music/User Library';
-const source = (kind: PlacesSource['kind'], name: string, ticked: boolean): PlacesSource => ({
-	key: `${kind}:${LIB}/${name}`,
-	kind,
-	name,
-	path: `${LIB}/${name}`,
-	icon: '',
-	present: true,
-	ticked,
-	id: name.toLowerCase(),
-	totalItems: ticked ? 100 : null
-});
-
-function listingWith(sources: PlacesSource[], firstRun = false): PlacesListing {
+const listing = (firstRun = false): PlacesListing => {
 	return {
 		firstRun,
 		version: 1,
@@ -44,75 +32,69 @@ function listingWith(sources: PlacesSource[], firstRun = false): PlacesListing {
 		source: 'index',
 		indexState: { ok: true, note: '', file: null },
 		libraryCfg: null,
-		sources
+		sources: []
 	};
-}
+};
+const SOUNDS = newFolderButton('s', { key: 'category:Sounds', name: 'Sounds', role: null });
 
-const SOURCES = [
-	source('place', 'Desktop', false),
-	source('place', 'Drum', true),
-	source('user-library', 'User Library', false),
-	...Array.from({ length: 6 }, (_, i) => source('place', `Place ${i + 1}`, false)),
-	...['Sounds', 'Drums', 'Clips', 'Packs'].map((name) => ({ ...source('category', name, false), key: `category:${name}`, path: '' }))
-];
-
-/** A Mac answering /api/places/* and /api/network. `ticks` records every save. */
-function fakeMac(initial: PlacesListing) {
-	let listing = initial;
-	const ticks: string[][] = [];
+/** A Mac answering what Settings asks of it. `saves` records every change to the sidebar. */
+function fakeMac(answer = listing()) {
+	const saves: object[] = [];
 	const fetchFn = vi.fn(async (url: string, init?: RequestInit) => {
-		if (url.endsWith('/api/places/list')) return Response.json(listing);
-		if (url.endsWith('/api/places/ticks')) {
-			const ticked = (JSON.parse(String(init?.body)) as { ticked: string[] }).ticked;
-			ticks.push(ticked);
-			listing = { ...listing, firstRun: false, sources: listing.sources.map((s) => ({ ...s, ticked: ticked.includes(s.key) })) };
-			return Response.json(listing);
+		if (url.endsWith('/api/places/list')) return Response.json(answer);
+		if (url.endsWith('/api/sidebar')) {
+			if (init?.method === 'PUT') {
+				saves.push(JSON.parse(String(init.body)));
+				answer = { ...answer, firstRun: false };
+			}
+			return Response.json({ buttons: [SOUNDS] });
 		}
 		if (url.endsWith('/api/network'))
 			return Response.json({ hostname: 'studio.local', addresses: [{ ip: '192.168.100.1', kind: 'usb-c', iface: 'en7' }] });
 		return new Response('', { status: 404 });
 	});
 	vi.stubGlobal('fetch', fetchFn);
-	return { ticks };
+	return { saves };
 }
 
 const panel = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`#set-panel-${id}`)!;
 
 beforeEach(() => {
 	settingsStore.section = 'recording';
+	sidebarStore._resetForTests([SOUNDS]);
 });
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
 	settingsStore.closeSettings();
 	settingsStore.firstRun = false;
+	browserModeStore.closeSidebarSetup();
 	settingsStore.section = 'recording';
 });
 
 describe('Settings sections', () => {
 	it('opens on Recording, and a tab shows its own section alone, named in the head', async () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		const { getByRole, container } = render(SettingsPage);
 		expect(getByRole('tab', { name: /Recording/ }).getAttribute('aria-selected')).toBe('true');
 		expect(panel(container, 'recording').hidden).toBe(false);
-		expect(panel(container, 'places').hidden).toBe(true);
+		expect(panel(container, 'grooves').hidden).toBe(true);
 		expect(getByRole('heading', { level: 2 }).textContent).toContain('Recording');
 
-		await fireEvent.click(getByRole('tab', { name: /Library/ }));
-		expect(getByRole('tab', { name: /Library/ }).getAttribute('aria-selected')).toBe('true');
-		expect(panel(container, 'places').hidden).toBe(false);
+		await fireEvent.click(getByRole('tab', { name: /Grooves/ }));
+		expect(getByRole('tab', { name: /Grooves/ }).getAttribute('aria-selected')).toBe('true');
+		expect(panel(container, 'grooves').hidden).toBe(false);
 		expect(panel(container, 'recording').hidden).toBe(true);
-		expect(settingsStore.section).toBe('places');
-		expect(getByRole('heading', { level: 2 }).textContent).toContain('Library');
+		expect(settingsStore.section).toBe('grooves');
+		expect(getByRole('heading', { level: 2 }).textContent).toContain('Grooves');
 	});
 
 	it('groups the tabs as Play, Browse and System, in that order', () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		const { getAllByRole, container } = render(SettingsPage);
 		expect(getAllByRole('tab').map((t) => t.dataset.tab)).toEqual([
 			'recording',
 			'controllers',
-			'places',
 			'grooves',
 			'connection',
 			'integrations'
@@ -121,7 +103,7 @@ describe('Settings sections', () => {
 	});
 
 	it('moves between tabs with the arrow keys', async () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		const { getByRole } = render(SettingsPage);
 		const list = getByRole('tablist');
 		await fireEvent.keyDown(list, { key: 'ArrowDown' });
@@ -133,7 +115,7 @@ describe('Settings sections', () => {
 	});
 
 	it('on a narrow window, the back button shows the list and a tab shows its section', async () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		const { getByRole, container } = render(SettingsPage);
 		const page = container.querySelector<HTMLElement>('[data-debug="settings-page"]')!;
 		expect(page.dataset.narrow).toBe('panel');
@@ -145,7 +127,7 @@ describe('Settings sections', () => {
 	});
 
 	it('the theme is chosen at the sidebar’s foot', () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		const { getByRole } = render(SettingsPage);
 		const themes = within(getByRole('group', { name: 'Theme' })).getAllByRole('button');
 		expect(themes.map((b) => b.textContent?.trim())).toEqual(['Light', 'Dark', 'Auto']);
@@ -153,77 +135,29 @@ describe('Settings sections', () => {
 	});
 
 	it('reopens where it was left', async () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		settingsStore.section = 'connection';
 		const { getByRole } = render(SettingsPage);
 		expect(getByRole('tab', { name: /Connection/ }).getAttribute('aria-selected')).toBe('true');
 	});
 
 	it('shows no Setup tab once the Mac has saved something', () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		const { queryByRole } = render(SettingsPage);
 		expect(queryByRole('tab', { name: /Setup/ })).toBeNull();
 	});
 
 	it('names the Mac’s address for the iPad, never the page’s localhost', async () => {
-		fakeMac(listingWith(SOURCES));
+		fakeMac();
 		const { container } = render(SettingsPage);
 		await waitFor(() => expect(panel(container, 'connection').textContent).toContain('http://192.168.100.1'));
 		expect(panel(container, 'connection').textContent).not.toContain('localhost');
 	});
 });
 
-describe('Settings → Library (the Places)', () => {
-	it("lists the ticked first, then Live's categories with every Pack as one tick", async () => {
-		fakeMac(listingWith(SOURCES));
-		const { container, getByRole } = render(SettingsPage);
-		await fireEvent.click(getByRole('tab', { name: /Library/ }));
-		await waitFor(() => expect(container.querySelector('[data-group="shown"]')).toBeTruthy());
-
-		const groups = [...container.querySelectorAll<HTMLElement>('[data-group]')].map((g) => g.dataset.group);
-		expect(groups).toEqual(['shown', 'categories', 'places', 'user-library']);
-		const shown = container.querySelector<HTMLElement>('[data-group="shown"]')!;
-		expect(within(shown).getByRole('checkbox', { name: 'Show Drum in the sidebar' })).toBeTruthy();
-
-		const categories = container.querySelector<HTMLElement>('[data-group="categories"]')!;
-		expect(within(categories).getAllByRole('checkbox')).toHaveLength(4);
-		expect(within(categories).getByRole('checkbox', { name: 'Show every installed Pack in the sidebar' })).toBeTruthy();
-		expect(within(categories).getByRole('checkbox', { name: 'Show the category Sounds in the sidebar' })).toBeTruthy();
-	});
-
-	it('filters by name', async () => {
-		fakeMac(listingWith(SOURCES));
-		const { container, getByRole, getByLabelText } = render(SettingsPage);
-		await fireEvent.click(getByRole('tab', { name: /Library/ }));
-		await waitFor(() => expect(getByLabelText('Filter by name or path')).toBeTruthy());
-
-		await fireEvent.input(getByLabelText('Filter by name or path'), { target: { value: 'pack' } });
-		const boxes = within(panel(container, 'places')).getAllByRole('checkbox');
-		expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Show every installed Pack in the sidebar']);
-
-		await fireEvent.input(getByLabelText('Filter by name or path'), { target: { value: 'zzz' } });
-		expect(panel(container, 'places').textContent).toContain('Nothing matches “zzz”');
-	});
-
-	it('saves a tick as it is made, and the row stays in its group', async () => {
-		const mac = fakeMac(listingWith(SOURCES));
-		const { container, getByRole } = render(SettingsPage);
-		await fireEvent.click(getByRole('tab', { name: /Library/ }));
-		await waitFor(() => expect(getByRole('checkbox', { name: 'Show Desktop in the sidebar' })).toBeTruthy());
-
-		await fireEvent.click(getByRole('checkbox', { name: 'Show Desktop in the sidebar' }));
-		await waitFor(() => expect(mac.ticks).toHaveLength(1));
-		expect(mac.ticks[0].sort()).toEqual([`place:${LIB}/Desktop`, `place:${LIB}/Drum`].sort());
-
-		const places = container.querySelector<HTMLElement>('[data-group="places"]')!;
-		await waitFor(() => expect(within(places).getByRole('checkbox', { name: 'Show Desktop in the sidebar' })).toBeChecked());
-		expect(getByRole('tab', { name: /Library/ }).textContent).toContain('2');
-	});
-});
-
 describe('Settings on a first run', () => {
-	it('opens on Setup, and Finish setup saves the ticks and closes', async () => {
-		const mac = fakeMac(listingWith(SOURCES.map((s) => ({ ...s, ticked: false })), true));
+	it('opens on Setup, and Finish setup saves the sidebar as it is and closes', async () => {
+		const mac = fakeMac(listing(true));
 		settingsStore.firstRun = true;
 		settingsStore.openSettings();
 		const { getByRole } = render(SettingsPage);
@@ -233,37 +167,39 @@ describe('Settings on a first run', () => {
 		await waitFor(() => expect(finish).not.toBeDisabled());
 		await fireEvent.click(finish);
 		await waitFor(() => expect(settingsStore.open).toBe(false));
-		expect(mac.ticks).toEqual([[]]);
+		expect(mac.saves).toEqual([{ op: 'keep' }]);
 		expect(settingsStore.firstRun).toBe(false);
 	});
 
 	it('Set up later closes and saves nothing, so the checklist comes back', async () => {
-		const mac = fakeMac(listingWith(SOURCES.map((s) => ({ ...s, ticked: false })), true));
+		const mac = fakeMac(listing(true));
 		settingsStore.firstRun = true;
 		settingsStore.openSettings();
 		const { getByRole } = render(SettingsPage);
 		await fireEvent.click(getByRole('button', { name: 'Set up later' }));
 		expect(settingsStore.open).toBe(false);
-		expect(mac.ticks).toEqual([]);
+		expect(mac.saves).toEqual([]);
 		expect(settingsStore.firstRun).toBe(true);
 	});
 
-	it('keeps the checklist after the first tick saves, with Finish the only way on', async () => {
-		fakeMac(listingWith(SOURCES.map((s) => ({ ...s, ticked: false })), true));
+	it('sends the player to the sidebar to set it up, and has the checklist on the way back', async () => {
+		fakeMac(listing(true));
 		settingsStore.firstRun = true;
 		settingsStore.openSettings();
-		const { getByRole, queryByRole, getByText } = render(SettingsPage);
+		const first = render(SettingsPage);
+		await fireEvent.click(first.getByRole('button', { name: 'Open the sidebar' }));
+		expect(settingsStore.open).toBe(false);
+		expect(browserModeStore.sidebarSetup).toEqual({ at: null, picking: false, fromSettings: true });
+		first.unmount();
 
-		await fireEvent.click(getByRole('button', { name: 'Open Library' }));
-		expect(settingsStore.section).toBe('places');
-		await waitFor(() => expect(getByRole('checkbox', { name: 'Show Drum in the sidebar' })).toBeTruthy());
-		await fireEvent.click(getByRole('checkbox', { name: 'Show Drum in the sidebar' }));
-		await waitFor(() => expect(settingsStore.firstRun).toBe(false));
-
-		expect(getByRole('tab', { name: /Setup/ })).toBeTruthy();
+		// A change made there ends the Mac's first run; the browser's X comes back here.
+		settingsStore.firstRun = false;
+		settingsStore.backToChecklist();
+		const { getByRole, queryByRole } = render(SettingsPage);
+		expect(getByRole('tab', { name: /Setup/ }).getAttribute('aria-selected')).toBe('true');
 		expect(getByRole('heading', { level: 1, name: 'Welcome to Vamp' })).toBeTruthy();
 		expect(queryByRole('button', { name: 'Set up later' })).toBeNull();
-		expect(getByRole('button', { name: 'Finish setup' })).not.toBeDisabled();
+		await waitFor(() => expect(getByRole('button', { name: 'Finish setup' })).not.toBeDisabled());
 		expect(getByRole('tab', { name: /Setup/ }).textContent).toContain('1/2');
 	});
 });

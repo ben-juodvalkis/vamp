@@ -28,6 +28,16 @@ export type AudioLoadTarget = 'clip' | 'simpler';
  */
 export type BrowseMode = 'midi' | 'simpler' | 'audio' | 'effects';
 
+/** The browser standing open on the sidebar's own setup (ADR-579) instead of on sounds. */
+export interface SidebarSetup {
+	/** The button whose page shows; null for the page that adds one. */
+	at: string | null;
+	/** The patch that button's tap loads is being chosen: the browser shows its folder, and the next instrument tile tapped is it. */
+	picking: boolean;
+	/** Settings' first-run list opened it, and gets the screen back. */
+	fromSettings: boolean;
+}
+
 function readStringFromStorage(key: string): string | null {
 	if (typeof localStorage === 'undefined') return null;
 	try {
@@ -69,10 +79,7 @@ function createBrowserModeStore() {
 	let replaceInstrumentTargetPath = $state<string | null>(null);
 	let replaceInstrumentPresetPath = $state<string | null>(null);
 	let audioClipReplaceTarget = $state<{ trackIndex: number; clipIndex: number } | null>(null);
-	// Settings opened the browser to choose a Place's default patch (ADR-577):
-	// the next instrument tile tapped is it, and nothing loads.
-	let pickingDefault = $state(false);
-	let defaultPickRequest = $state.raw<{ place: string } | null>(null);
+	let sidebarSetup = $state.raw<SidebarSetup | null>(null);
 	let isLocked = $state(readLockedFromStorage());
 	// Source axis + audio load target — persisted so the performer's last
 	// choice survives reloads (the rail Audio toggle + the top load-as switch).
@@ -81,6 +88,12 @@ function createBrowserModeStore() {
 	let browseEffects = $state(readStringFromStorage(BROWSE_EFFECTS_STORAGE_KEY) === '1');
 	// Bumped by `openInstrumentBrowser`; the browser resumes where it was, on Instrument.
 	let instrumentOpenRequest = $state(0);
+	const dropReplace = () => {
+		isReplacingInstrument = false;
+		replaceInstrumentTargetPath = null;
+		replaceInstrumentPresetPath = null;
+		audioClipReplaceTarget = null;
+	};
 	const setBrowseEffects = (value: boolean) => {
 		browseEffects = value;
 		writeStringToStorage(BROWSE_EFFECTS_STORAGE_KEY, value ? '1' : '0');
@@ -131,7 +144,7 @@ function createBrowserModeStore() {
 		// ended (ADR-441). Optional — a track with no record just opens where it
 		// always did.
 		openForReplace(targetTrackPath?: string | null, targetPresetPath?: string | null) {
-			pickingDefault = false;
+			sidebarSetup = null;
 			isReplacingInstrument = true;
 			replaceInstrumentTargetPath = targetTrackPath ?? null;
 			replaceInstrumentPresetPath = targetPresetPath || null;
@@ -173,7 +186,7 @@ function createBrowserModeStore() {
 		// "open audio" just arms audio mode and opens; the performer taps a
 		// type (Drum/Bass/…) to browse that family's samples.
 		openAudioBrowser() {
-			pickingDefault = false;
+			sidebarSetup = null;
 			sourceMode = 'audio';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			isInstrumentPersistent = true;
@@ -183,7 +196,7 @@ function createBrowserModeStore() {
 		// strips' + MIDI (user, 2026-10-26). The track it creates is selected
 		// and empty, so the pick lands on it.
 		openInstrumentBrowser() {
-			pickingDefault = false;
+			sidebarSetup = null;
 			sourceMode = 'instruments';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);
@@ -194,38 +207,37 @@ function createBrowserModeStore() {
 			return instrumentOpenRequest;
 		},
 
-		/** Open the browser on a Place (its rail id) to pick its default patch. */
-		openToPickDefault(place: string) {
+		/** Open the sidebar's setup: on a button's page, or on the page that adds one. */
+		openSidebarSetup(at: string | null = null, { fromSettings = sidebarSetup?.fromSettings ?? false }: { fromSettings?: boolean } = {}) {
+			dropReplace();
+			isScalePersistent = false;
+			sidebarSetup = { at, picking: false, fromSettings };
+			isInstrumentPersistent = true;
+		},
+		/** From a button's page, choose the patch its tap loads out of its folder. */
+		pickButtonPatch() {
+			if (!sidebarSetup?.at) return;
 			sourceMode = 'instruments';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);
-			isReplacingInstrument = false;
-			replaceInstrumentTargetPath = null;
-			replaceInstrumentPresetPath = null;
-			audioClipReplaceTarget = null;
-			pickingDefault = true;
-			isInstrumentPersistent = true;
-			defaultPickRequest = { place };
+			sidebarSetup = { ...sidebarSetup, picking: true };
 		},
-		get defaultPickRequest(): { place: string } | null {
-			return defaultPickRequest;
+		closeSidebarSetup() {
+			sidebarSetup = null;
 		},
-		get pickingDefault(): boolean {
-			return pickingDefault;
-		},
-		set pickingDefault(value: boolean) {
-			pickingDefault = value;
+		get sidebarSetup(): SidebarSetup | null {
+			return sidebarSetup;
 		},
 
 		// Open scale browser from external trigger (SystemCentralView Key button)
 		openScaleBrowser() {
-			pickingDefault = false;
+			sidebarSetup = null;
 			isScalePersistent = true;
 		},
 
 		// Open the browser in audio mode to replace an existing audio clip.
 		openAudioBrowserForReplace(trackIndex: number, clipIndex: number) {
-			pickingDefault = false;
+			sidebarSetup = null;
 			sourceMode = 'audio';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);

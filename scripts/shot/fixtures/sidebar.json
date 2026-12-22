@@ -1,0 +1,89 @@
+[
+	{
+		"id": "drum",
+		"kind": "folder",
+		"name": "Drum",
+		"color": "pink",
+		"place": "place:/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Drum",
+		"folder": [],
+		"patch": null
+	},
+	{
+		"id": "perc",
+		"kind": "folder",
+		"name": "Perc",
+		"color": "orange",
+		"place": "place:/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Perc",
+		"folder": [],
+		"patch": null
+	},
+	{
+		"id": "bass",
+		"kind": "folder",
+		"name": "Bass",
+		"color": "blue",
+		"place": "place:/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Bass",
+		"folder": [],
+		"patch": null
+	},
+	{
+		"id": "fx",
+		"kind": "folder",
+		"name": "FX",
+		"color": "magenta",
+		"place": "place:/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/FX",
+		"folder": [],
+		"patch": null
+	},
+	{
+		"id": "inst",
+		"kind": "folder",
+		"name": "Inst",
+		"color": "teal",
+		"place": "place:/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Inst",
+		"folder": [],
+		"patch": null
+	},
+	{
+		"id": "key",
+		"kind": "folder",
+		"name": "Key",
+		"color": "yellow",
+		"place": "place:/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Key",
+		"folder": [],
+		"patch": null
+	},
+	{
+		"id": "synth",
+		"kind": "folder",
+		"name": "Synth",
+		"color": "violet",
+		"place": "place:/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Synth",
+		"folder": [],
+		"patch": null
+	},
+	{
+		"id": "guitar",
+		"kind": "audio",
+		"name": "Guitar",
+		"color": "grey",
+		"input": "",
+		"effect": "guitar"
+	},
+	{
+		"id": "audio-bass",
+		"kind": "audio",
+		"name": "Bass",
+		"color": "grey",
+		"input": "",
+		"effect": "bass"
+	},
+	{
+		"id": "mic",
+		"kind": "audio",
+		"name": "Mic",
+		"color": "grey",
+		"input": "",
+		"effect": ""
+	}
+]

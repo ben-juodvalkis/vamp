@@ -1,8 +1,8 @@
 /**
  * Live's own record of its library (onboarding.plan.md §4): the Places in its
  * sidebar, its User Library and its installed Packs, read from the newest
- * `Library.cfg` (`../libraryCfg.ts` parses it). Every one is a candidate for a
- * tick in Settings; a ticked one is cataloged and becomes a rail button.
+ * `Library.cfg` (`../libraryCfg.ts` parses it). Every one can be
+ * put in Vamp's own sidebar (`sidebar.ts`); one that is there is cataloged.
  *
  * Measured on this Mac on 2026-09-26 (Live 12.4.15b1, Live running): adding a
  * Place in Live's browser rewrote `Library.cfg` at once (09:49, Live still
@@ -18,7 +18,7 @@ export type SourceKind = 'place' | 'user-library' | 'pack' | 'category' | 'colle
 
 /** One folder the browser can catalog: a sidebar Place, the User Library, or a Pack. */
 export interface LibrarySource {
-	/** Stable key: the kind and the absolute folder. Ticks are saved against it. */
+	/** Stable key: the kind and the absolute folder. The sidebar's buttons name their folder by it. */
 	key: string;
 	kind: SourceKind;
 	/** The name Live shows. */
@@ -132,14 +132,14 @@ export function readLiveLibrary(prefsDir = DEFAULT_PREFS_DIR): LiveLibrary {
 }
 
 /**
- * Everything a user can tick, in the order the browser's rail shows them:
+ * Everything a sidebar button can show, in the order the + page lists them:
  * Live's categories in its sidebar order and then every installed Pack as
  * one source (`categoryScan.ts`; ADR-493: above the Places, Ben 2026-10-31),
  * then Live's Collections (`collectionScan.ts`), then the sidebar Places in Live's order, then the User Library. A category
  * or a Collection is no folder: its `path` is empty, and it is built only
  * from Live's index. A Collection is keyed by its number, so renaming it in
- * Live keeps its tick.
- * The Packs are no longer ticked one by one.
+ * Live keeps its button.
+ * The Packs are one source, not one each.
  */
 export function librarySources(lib: LiveLibrary, exists: (p: string) => boolean = existsSync): LibrarySource[] {
 	const out: LibrarySource[] = [];

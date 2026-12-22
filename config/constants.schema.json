@@ -74,7 +74,7 @@
         },
         "sidebarRoot": {
           "type": "string",
-          "description": "The browser's library: one folder per rail button, each a Place in Live's sidebar (Looping's documentation/browser-places.plan.md). scripts/generate-places-catalog.ts reads it; without it the browser has no Places."
+          "description": "The browser's library: one folder per button, each a Place in Live's sidebar (Looping's documentation/browser-places.plan.md). A Mac with no sidebar saved starts with these; without it, with Live's Sounds."
         },
         "abletonPacksBase": {
           "type": "string",
@@ -450,7 +450,7 @@
       "properties": {
         "effectsPlace": {
           "type": "string",
-          "description": "The Place + Effect opens, by its name in Live's sidebar; cataloged even when unticked, off the rail unless ticked. Empty for none."
+          "description": "The Place + Effect opens, by its name in Live's sidebar; cataloged whether or not the browser's sidebar has a button for it. Empty for none."
         },
         "effectsHidden": {
           "type": "array",

@@ -1,7 +1,7 @@
 /**
  * The Places browser (browser-places plan): the adapter over the Places
  * catalog, the swap pill's and Recent's reading of old paths through the alias
- * map, the role a load from a Place records, and the rail's bands.
+ * map, and the role a load from a Place records.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,7 @@ import { PlacesAdapter, _resetPlaceReadsForTests, clearPlacesIndexCache, kindsMa
 import { recentThroughAliases } from '$lib/services/adapters/recentInstrumentsAdapter';
 import { presetSiblings, _resetPresetSwapCatalogForTests } from '$lib/services/presetSwapCatalog';
 import { resolveAutoRole } from '$lib/services/trackColoring';
-import { keepRecent, railBands } from '$lib/components/v6/browser/utils/drillDownModel';
+import { keepRecent } from '$lib/components/v6/browser/utils/drillDownModel';
 import type { FolderNode, Preset } from '$lib/services/adapters/browserAdapter';
 
 const SB = '/L/Instruments/Sidebar';
@@ -277,27 +277,6 @@ describe('reading a Place: draw first, check after', () => {
 		} finally {
 			window.removeEventListener('places-changed', changed);
 		}
-	});
-});
-
-describe('railBands (plan §2)', () => {
-	const bands = (n: number) => railBands(Array.from({ length: n }, (_, i) => i)).map((b) => b.length);
-	it('splits the buttons over three bands, later bands taking the extra', () => {
-		expect(bands(5)).toEqual([1, 2, 2]);
-		expect(bands(6)).toEqual([2, 2, 2]);
-		expect(bands(7)).toEqual([2, 2, 3]);
-		expect(bands(8)).toEqual([2, 3, 3]); // today's rail: Recent + seven
-		expect(bands(9)).toEqual([3, 3, 3]);
-		expect(bands(10)).toEqual([3, 3, 4]);
-		expect(bands(0)).toEqual([0, 0, 0]);
-	});
-
-	it('keeps the order', () => {
-		expect(railBands(['recent', 'drum', 'perc', 'bass', 'fx', 'inst', 'key', 'synth'])).toEqual([
-			['recent', 'drum'],
-			['perc', 'bass', 'fx'],
-			['inst', 'key', 'synth']
-		]);
 	});
 });
 

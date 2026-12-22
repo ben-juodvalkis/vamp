@@ -1,4 +1,4 @@
-/** A Place's default patch, loaded by the tap that opens it (ADR-577): when, and onto which track. */
+/** A folder button's patch, loaded by the tap that opens the button (ADR-577): when, and onto which track. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const live = vi.hoisted(() => ({
@@ -24,9 +24,21 @@ import { loadPresetWithVariant } from '$lib/components/v6/browser/utils/presetLo
 import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 import type { DefaultPatch } from '$lib/types/sidebar';
+import { newFolderButton } from '$lib/utils/sidebarButtons';
 
 const patch = (name: string): DefaultPatch => ({ name, path: name, fullPath: `/lib/${name}.adg`, type: '.adg', folder: ['Warm'] });
 const load = vi.mocked(loadPresetWithVariant);
+/** A button per folder given, or several on one: `sub: ['Bass', 'Sub']` is a button `sub` that shows Bass and loads Sub. */
+const buttons = (of: Record<string, [string, string?]>) =>
+	sidebarStore._resetForTests(
+		Object.entries(of).map(([id, [name, loads]]) => ({
+			...newFolderButton(id, { key: `place:/lib/${name}`, name, role: null }),
+			patch: loads ? patch(loads) : null
+		}))
+	);
+const BASS = { id: 'bass', vendorId: 'place:bass' };
+const DRUM = { id: 'drum', vendorId: 'place:drum' };
+const KEY = { id: 'key', vendorId: 'place:key' };
 /** What each load asked for: the patch and its target. */
 const loads = () => load.mock.calls.map(([preset, , , target]) => [preset.name, target]);
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -55,68 +67,80 @@ beforeEach(() => {
 	recentInstrumentsStore.clear();
 	load.mockReset().mockImplementation(async (_p, _v, _i, target) => (target === 'new' ? 'tracks/3' : target));
 	failed.mockReset();
-	sidebarStore._resetForTests({ defaults: { 'place:bass': patch('Sub'), 'place:drum': patch('Kit') } });
+	buttons({ bass: ['Bass', 'Sub'], drum: ['Drum', 'Kit'], key: ['Key'] });
 	defaults = new PlaceDefault(failed);
 });
 afterEach(() => vi.useRealTimers());
 
 describe('where a default lands', () => {
 	it('is a new track when the selected one holds a clip', async () => {
-		expect(defaults.tap('place:bass')).toMatchObject({ name: 'Sub', folder: ['Warm'] });
+		expect(defaults.tap(BASS)).toMatchObject({ name: 'Sub', folder: ['Warm'] });
 		await settle();
 		expect(loads()).toEqual([['Sub', 'new']]);
 	});
 
-	it('is the selected track while that has no clip: another Place replaces the sound just loaded', async () => {
-		defaults.tap('place:bass');
+	it('is the selected track while that has no clip: another button replaces the sound just loaded', async () => {
+		defaults.tap(BASS);
 		await settle();
 		await catchUp('tracks/3', 'Sub');
-		defaults.tap('place:drum');
+		defaults.tap(DRUM);
 		await settle();
 		expect(loads()).toEqual([['Sub', 'new'], ['Kit', 'tracks/3']]);
 	});
 
 	it('is the track it just made, before the store has it', async () => {
-		defaults.tap('place:bass');
+		defaults.tap(BASS);
 		await settle();
-		defaults.tap('place:drum');
+		defaults.tap(DRUM);
 		await settle();
 		expect(loads()).toEqual([['Sub', 'new'], ['Kit', 'tracks/3']]);
 	});
 
 	it('is never an empty track that is not selected, nor one whose take is waiting for its bar', async () => {
 		live.empty = [5];
-		defaults.tap('place:drum');
+		defaults.tap(DRUM);
 		await settle();
 		await vi.advanceTimersByTimeAsync(5000);
 		live.empty = [2];
 		live.triggered.add('tracks/2/slots/0');
-		defaults.tap('place:bass');
+		defaults.tap(BASS);
 		await settle();
 		expect(loads()).toEqual([['Kit', 'new'], ['Sub', 'new']]);
 	});
 });
 
 describe('when nothing loads', () => {
-	it('a Place without a default', () => {
-		expect(defaults.tap('place:key')).toBeNull();
+	it('a button without a patch, or whose file is gone', () => {
+		expect(defaults.tap(KEY)).toBeNull();
+		sidebarStore._resetForTests([{ ...newFolderButton('key', { key: 'k', name: 'Key', role: null }), patch: { ...patch('Rhodes'), missing: true } }]);
+		expect(defaults.tap(KEY)).toBeNull();
 		expect(load).not.toHaveBeenCalled();
 	});
 
-	it('the default is already on the track', async () => {
-		defaults.tap('place:bass');
+	it('its patch is already on the track', async () => {
+		defaults.tap(BASS);
 		await settle();
 		await catchUp('tracks/3', 'Sub');
-		expect(defaults.tap('place:bass')).toBeNull();
+		expect(defaults.tap(BASS)).toBeNull();
 		expect(loads()).toHaveLength(1);
 	});
 
-	it('the track holds another patch picked from the Place', async () => {
+	it('the track holds another patch picked from the folder before the page was opened', async () => {
 		recentInstrumentsStore.addInstrument({ ...patch('Moog') }, 'place:bass');
 		await catchUp('tracks/3', 'Moog');
-		expect(defaults.tap('place:bass')).toBeNull();
+		expect(defaults.tap(BASS)).toBeNull();
 		expect(load).not.toHaveBeenCalled();
-		expect(defaults.tap('place:drum')).not.toBeNull();
+		expect(defaults.tap(DRUM)).not.toBeNull();
+	});
+
+	it('the track holds a patch picked through this button, which another on the same folder replaces', async () => {
+		buttons({ sub: ['Bass', 'Sub'], growl: ['Bass', 'Growl'] });
+		defaults.picked('/lib/Moog.adg', 'sub');
+		await catchUp('tracks/3', 'Moog');
+		expect(defaults.tap({ id: 'sub', vendorId: 'place:bass' })).toBeNull();
+		expect(defaults.tap({ id: 'growl', vendorId: 'place:bass' })).toMatchObject({ name: 'Growl' });
+		await settle();
+		expect(loads()).toEqual([['Growl', 'tracks/3']]);
 	});
 });
 
@@ -126,9 +150,9 @@ describe('taps while one loads', () => {
 		load.mockImplementationOnce(() => new Promise((resolve) => (land = resolve)));
 	});
 
-	it('load only the last Place tapped, on the same track', async () => {
-		sidebarStore._resetForTests({ defaults: { 'place:bass': patch('Sub'), 'place:drum': patch('Kit'), 'place:key': patch('Rhodes') } });
-		for (const place of ['place:bass', 'place:drum', 'place:key']) defaults.tap(place);
+	it('load only the last button tapped, on the same track', async () => {
+		buttons({ bass: ['Bass', 'Sub'], drum: ['Drum', 'Kit'], key: ['Key', 'Rhodes'] });
+		for (const button of [BASS, DRUM, KEY]) defaults.tap(button);
 		expect(load).toHaveBeenCalledTimes(1);
 		land('tracks/3');
 		await settle();
@@ -136,9 +160,9 @@ describe('taps while one loads', () => {
 	});
 
 	it('load nothing more once a patch has been picked', async () => {
-		defaults.tap('place:bass');
-		defaults.tap('place:drum');
-		defaults.dropQueued();
+		defaults.tap(BASS);
+		defaults.tap(DRUM);
+		defaults.picked('/lib/Moog.adg', 'drum');
 		land('tracks/3');
 		await settle();
 		expect(loads()).toEqual([['Sub', 'new']]);
@@ -147,10 +171,10 @@ describe('taps while one loads', () => {
 
 it('says when a load failed, and the next tap tries again', async () => {
 	load.mockRejectedValueOnce(new Error('load-failed'));
-	defaults.tap('place:bass');
+	defaults.tap(BASS);
 	await settle();
 	expect(failed).toHaveBeenCalledWith('Sub', expect.any(Error));
-	defaults.tap('place:bass');
+	defaults.tap(BASS);
 	await settle();
 	expect(loads()).toHaveLength(2);
 });

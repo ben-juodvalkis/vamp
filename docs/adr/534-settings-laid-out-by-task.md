@@ -1,7 +1,8 @@
 # ADR-534: Settings Laid Out by Task
 
 ## Status
-**Accepted** (2026-11-13), on the `settings-glow-up` branch. The page only:
+**Accepted** (2026-11-13), on the `settings-glow-up` branch. Its Library section
+is superseded by [ADR-579](579-the-sidebar-is-a-list-the-player-sets-up.md). The page only:
 nothing on the wire, the bridge or the surface changed, so it takes effect
 on the next page load with no Live restart.
 

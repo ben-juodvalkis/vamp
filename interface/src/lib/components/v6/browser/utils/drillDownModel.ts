@@ -1063,28 +1063,6 @@ export function replaceLanding(input: {
 }
 
 /**
- * The Places rail's bands (browser-places plan §2): Recent, the Places and
- * the audio buttons, in order, split across the rail's three bands as evenly
- * as they go, the LATER bands taking any extra — 5 → 1/2/2, 7 → 2/2/3, 11 →
- * 3/4/4 (seven Places and three audio buttons: with Record leading the first
- * band, four to each). The bands stay three whatever the count, so their gaps
- * stay level with the main view's three rows; the buttons in a band share its
- * height.
- */
-export function railBands<T>(items: readonly T[], bands = 3): T[][] {
-	const base = Math.floor(items.length / bands);
-	const extra = items.length % bands;
-	const out: T[][] = [];
-	let at = 0;
-	for (let b = 0; b < bands; b++) {
-		const size = base + (b >= bands - extra ? 1 : 0);
-		out.push(items.slice(at, at + size));
-		at += size;
-	}
-	return out;
-}
-
-/**
  * The Places whose catalogs the browser keeps in memory, most recent first:
  * `id` moves to the front and whatever falls past `keep` is evicted, for the
  * caller to drop. A return to a kept Place draws with no fetch and no parse;

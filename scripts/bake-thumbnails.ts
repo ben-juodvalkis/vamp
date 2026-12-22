@@ -2,7 +2,7 @@
 /**
  * Decode the browser's sample thumbnails in a process of its own, for the
  * Places service (interface/src/lib/server/places/service.ts). A cold bake
- * decodes every sample of every ticked Place: tens of thousands of files and
+ * decodes every sample of every folder in the sidebar: tens of thousands of files and
  * about 16 minutes on the rig. Inside the server that starved everything else
  * on its one thread, and a fresh start could not render the page for over a
  * minute. Here it runs at low priority and writes the shared peaks cache; the

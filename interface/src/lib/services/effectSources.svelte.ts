@@ -1,6 +1,6 @@
 /**
- * Where Vamp's own effects load from (ADR-498): the effects folder chosen in
- * Settings → Places, by file name. Vamp ships only its utilities (Permute,
+ * Where Vamp's own effects load from (ADR-498): the effects folder (Live's
+ * Audio Effects, or the one a Mac names), by file name. Vamp ships only its utilities (Permute,
  * random start, the recorder); an amp rack or a Max effect is the user's own,
  * found in their effects folder under its name (`defaultName`, or one of its
  * `aliases`: the shelf's "Tone Shaper.amxd" is the Tone Shaper). Not there:

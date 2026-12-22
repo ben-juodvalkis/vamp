@@ -2,7 +2,8 @@
 
 ## Status
 **Accepted**. Amended by ADR-577: a tap on a Place's rail button also loads
-its default patch, and a take on the selected track closes the browser.
+its default patch, and a take on the selected track closes the browser; and by
+ADR-579: the buttons are a list the player sets up.
 
 ## Context
 

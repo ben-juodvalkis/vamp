@@ -6,36 +6,39 @@ Touch-first (iPad Safari).
 
 ## Interaction model
 
-- **Persistent left rail** (faithful to the old `VendorButtonGrid` look): the
-  Record button (whole slot — the CLIPS/VIEW/FX section switches passed through here and now live in SystemCentralView's Sections card),
-  then **Recent and one button per Place** in Live's sidebar order, matte slabs
-  with coloured outline + ink label (see *The Places* below). `railBands` splits
-  them over three bands — as evenly as they go, the later bands taking the
-  extra — so the bands keep dividing the column into equal thirds, each level
-  with a main content row; with today's seven Places that is Record · Recent ·
-  Drum · Perc / Bass · FX · Inst · Key / Synth · Guitar · Bass · Mic.
-  Record is a rounded **rectangle** here (`shape="rect"`), not the shared
-  component's default circle: in a band slot the circle rule sizes off the short
-  axis and throws away most of the 120px width. While open, the Record slot swaps to a red **X** that closes and the
-  **Lock** beside it, two equal fields level with the top bar's controls.
-- **A tap on a Place loads its default patch and opens on the patch's folder**
-  (ADR-577). `tapRailCategory` asks `placeDefault.tap(place)`
+- **The sidebar** (`SidebarRail.svelte`, ADR-579): Record, Recent, then the
+  player's own buttons in the player's order, then **+**. A button is a folder
+  or an audio track (`types/sidebar.ts`); the list is the Mac's
+  (`sidebarStore`, `/api/sidebar`), and every button is known by its `id`.
+  Playing, a button answers at touch-down (on release only where the sidebar is
+  too long for the screen and scrolls). While open, the Record slot swaps to a
+  red **X** that closes and the **Lock** beside it, two equal fields level with
+  the top bar's controls.
+- **The + sets the sidebar up beside itself** (`browserModeStore.sidebarSetup`):
+  `SidebarSetup.svelte` draws the page that adds a button (`at` null) or one
+  button's own page, the sidebar's buttons are what is being set up (a tap
+  shows its page, `SidebarDrag` moves it, nothing plays), and the X leaves.
+  Both go through `SidebarSetupActions`. "Choose a patch…" is the browser
+  itself with `picking` on: a tap on a tile saves instead of loading, and
+  nothing loads or prepares.
+- **A tap on a folder button loads its patch and opens on the patch's folder**
+  (ADR-577). `tapRailCategory` asks `placeDefault.tap({ id, vendorId })`
   (`placeDefault.ts`: onto the *selected* track while it has no clip, else a new
-  one; null when there is no default or the track already holds a pick from
-  the Place), then `openOnPatch`, which prepares no track of its own
+  one; null when the button has no patch or the track already holds a pick made
+  through it), then `openOnPatch`, which prepares no track of its own
   (`prep: false`): an auto-target prepare could land on some other empty track.
   `tapLoadsDefault()` says when a tap may load at all.
 - **A take starting on the selected track closes the browser** unless it is
   locked (the `take` effect): from the queued slot, not the bar line.
-- **Hold an instrument or kit tile to make it the Place's default**
+- **Hold an instrument or kit tile to make it what the open button loads**
   (`defaultPress`); the star marks it. Those tiles are on `use:press`; the
-  other tiles keep their `onclick`. Settings picks one through
-  `browserModeStore.openToPickDefault(place)`: while `pickingDefault` is on, a
-  tap saves instead of loading and nothing else loads or prepares.
-- **Guitar, Bass and Mic end the rail** (ADR-578): `services/audioPart.svelte.ts`
-  makes the audio track, names and routes it and loads the amp.
+  other tiles keep their `onclick`.
+- **An audio button** (ADR-578): `services/audioPart.svelte.ts` makes the audio
+  track, names and routes it and loads its effect.
 - **Opening a Place resumes its button's last location; tapping the Place that's
-  already open on screen restarts at its root.** The reset gesture is unchanged
+  already open on screen restarts at its top** (`topOf`: the folder the button
+  opens in, ADR-579, else the Place's root; the player can still go up above it).
+  The reset gesture is unchanged
   (it's how you get back to the top from deep inside — and tapping the open Place
   at its root still closes); what's new is that every *other* tap resumes instead
   of re-walking the tree — from a closed browser, from the scale picker, or from
@@ -373,23 +376,19 @@ The browser's library is Live's sidebar Places under `paths.sidebarRoot`
 (2026-09-24), which removed the type catalogs, their rail, the `audio-clips`
 source and the Phase 4 switch that chose between them.
 
-- **The rail** is Recent, then any of Live's categories ticked in Settings
-  (Sounds, Drums, Instruments, Audio / MIDI Effects, Max for Live, Clips, and
-  Packs, every installed Pack as one button whose Packs load as files of
-  their own; ADR-493), whose items each name their own Pack or the User
-  Library as their load source, then one button per Place in
-  `places/index.json` (Live's sidebar order, read from `Library.cfg`),
-  split into the rail's three bands by `drillDownModel.railBands` (plan §2: as
-  evenly as they go, later bands taking the extra; Record always leads the first).
-  **Today's seven Places draw the old type rail exactly: `shot places` vs `shot
-  default` from `origin/main`, 0 of 5,595,136 px, max delta 0 (2026-09-24, before
-  the cutover).** A band scrolls only past the 44px touch floor (`.places-rail`),
-  which twelve buttons never reach on an iPad. A Place's button is colored by its role
-  (`vendors.types[role]`). No Places catalog on the machine → Recent alone.
-- **Place buttons are `place:<id>` vendorIds** (`placeVendorId`), the same id for
-  the rail button and the adapter, so `selectedVendorId` and `currentVendorId`
-  agree for every button. Their path memory keeps one spot among presets and one
-  among samples.
+- **A folder button shows one of the sources Live lists**: a sidebar Place, the
+  User Library, one of Live's categories (Sounds, Drums, Instruments, Audio /
+  MIDI Effects, Max for Live, Clips, and Packs, every installed Pack as one
+  button whose Packs load as files of their own; ADR-493), whose items each name
+  their own Pack or the User Library as their load source, or a Collection. The
+  button holds the source's `key`, which `index.json` maps to the catalog. One
+  the browser has no catalog for (its folder is not on this Mac, or not read
+  yet) stays, dimmed, and says so when tapped. A button's color is the player's
+  and a label only; a track is still colored by its Place's role. A slot is
+  44px to 100px tall; past the 44px floor the sidebar scrolls.
+- **`selectedVendorId` is the button's id, `currentVendorId` the adapter's
+  `place:<id>`** (`placeVendorId`): two buttons can show one Place, each with its
+  own path memory (one spot among presets, one among samples).
 - **Loading goes by what the item is**: a sample or clip follows the switch —
   Simpler onto a fresh Simpler, Audio as a clip — and anything else loads as an
   instrument. **Prep** follows the switch: a MIDI track unless it says Audio. A
@@ -442,9 +441,9 @@ source and the Phase 4 switch that chose between them.
   a section too big for a row splits evenly over rows of its own, its header
   on the first. The solver counts the same rows (`fill`), and bounds the columns by the tiles, not the largest folder (a 6-tile largest folder once capped it at 6 and overflowed the screen). Its folder names are a slim label in the folder's ink over the tiles (`FILL_HEADER_H` 22px, `FILL_SECTION_GAP` 10px), not the 44px header band (user, 2026-10-26). Other Places keep
   `packGroupedSections`: their sections can hold thousands. The server
-  catalogs it whether or not it is ticked and flags it in `index.json`
-  (`effects`, and `hidden` while unticked); the browser shows it only when
-  it is ticked, on the rail (`effectsVendor` is kept for its layout, ADR-550).
+  catalogs it whether or not a button shows it and flags it in `index.json`
+  (`effects`, and `hidden` while none does); the browser shows it only through
+  a button (`effectsVendor` is kept for its layout, ADR-550).
   A rail Place's Effect segment works as before.
 - **Live preset faces** (2026-10-25, ADR-478; one definition since
   2026-10-26, ADR-479): an effect preset tile whose device type has a control
@@ -482,8 +481,13 @@ source and the Phase 4 switch that chose between them.
 
 | File | Role |
 |------|------|
-| `placeDefault.ts` | A Place's default patch loaded by the tap that opens it (ADR-577): onto which track, when not at all, and one load at a time with the last Place tapped next. |
-| `DrillDownBrowser.v6.svelte` | The whole browser. Rail + breadcrumb bar + stage; category/folder/preset/scale rendering; load/random/close handlers (`loadPreset` and `loadRandomFromFolder` share one `commitPresetLoad` tail, so the replace-mode pin applies to both); the adaptive-grid `ResizeObserver`. Renders `controls/RecordButton.svelte` in the rail. **Preset grids are row-windowed (ADR-404):** only the viewport's rows (±3 overscan) are in the DOM — rAF-gated `onscroll` + `computeVisibleWindow`/`computeGroupedVisibleWindow`, padding spacers keep scroll geometry pixel-identical, `overflow-anchor: none` on both scrollers. Leaf listings are fetched **uncapped** (`getPresets(…, Infinity)` — the old default limit silently hid audio files past 200). Folder grids stay unwindowed (counts bounded by catalog structure). |
+| `SidebarRail.svelte` | The sidebar (ADR-579): Record or the X and Lock, Recent, the player's buttons, the +; playing and in setup. |
+| `SidebarSetup.svelte` | Setup, beside the sidebar: the page that adds a button, and one button's page. |
+| `sidebarActions.svelte.ts` | What setup does (add, edit, move, remove, undo) and the line that says what just happened, shared by the two above. |
+| `sidebarDrag.ts` | Dragging a button to another place, by flex `order` and a transform: the touched element never leaves the page, which iOS would drop the touch for. The list changes once, on release. |
+| `sidebarSources.ts` | **Pure.** The folders setup offers, grouped and filtered. |
+| `placeDefault.ts` | A button's patch loaded by the tap that opens it (ADR-577): onto which track, when not at all, and one load at a time with the last button tapped next. |
+| `DrillDownBrowser.v6.svelte` | The browser beside the sidebar. Breadcrumb bar + stage; category/folder/preset/scale rendering; load/random/close handlers (`loadPreset` and `loadRandomFromFolder` share one `commitPresetLoad` tail, so the replace-mode pin applies to both); the adaptive-grid `ResizeObserver`. **Preset grids are row-windowed (ADR-404):** only the viewport's rows (±3 overscan) are in the DOM — rAF-gated `onscroll` + `computeVisibleWindow`/`computeGroupedVisibleWindow`, padding spacers keep scroll geometry pixel-identical, `overflow-anchor: none` on both scrollers. Leaf listings are fetched **uncapped** (`getPresets(…, Infinity)` — the old default limit silently hid audio files past 200). Folder grids stay unwindowed (counts bounded by catalog structure). |
 | `BrowserPresetWaveform.svelte` | **Audio sample tile waveform (ADR-401).** Presentational canvas behind a preset tile's label (`z-index:0`, `pointer-events:none`). Prefers the **baked thumbnail** on the preset (`preset.peaks`, decoded via `$lib/utils/waveformThumbnail`, zero network), else lazily live-fetches full peaks from `clipWaveformService`. Both paths are **IntersectionObserver-gated** so a folder of hundreds of tiles only decodes/fetches the handful on screen — the browser is the one surface rendering *many* waveforms at once. Renders **unipolar** (bottom-anchored, 256 bins, gentler 0.85 curve, pixel-snapped columns — no seams), unlike the bipolar-with-playhead strip/Simpler; decoded-PCM thumbnails carry RMS rather than min/max (ADR-401 Revised). Rendered per-tile in `DrillDownBrowser` only when `ui.browser.audioWaveforms` is on **and** the tile is an audio file type (so instrument tiles never draw). |
 
 ## Utils (`utils/`)
@@ -492,7 +496,7 @@ Pure/stateless helpers, unit-tested under `src/__tests__/unit/utils/`:
 
 | File | Role |
 |------|------|
-| `drillDownModel.ts` | **Pure.** `screenKind` (folders vs presets vs categories), `buildCrumbs` / `pathForCrumb` (breadcrumb math), `replaceLanding` (ADR-441 — what a replace-instrument open does with its catalog answer: `land` on the patch's folder, `reskin` a pane that was among samples back to the Place's presets, or `none`), `railBands` (the rail's three bands over Recent + the Places), `computeGridLayout` — the shared adaptive tile-grid solver (picks column count for comfortable, roughly-square, fully-packed tiles that fill the stage and scroll only when they'd shrink below the min tap size) — plus the ADR-403 pair: `groupPresetsByOrigin` (recovers each flattened preset's origin subfolder from its `path`, right-anchored non-contiguous match of `currentPath`; loose bucket first, named groups alpha) and `computeGroupedGridLayout` (sectioned variant of the grid solver, identical scoring/weights so grouped tiles match plain-grid tiles exactly in the scrolling regime), `packGroupedSections` (ADR-409 — bins sections into `full`/`packed` row-bands so small sections share a row; big sections keep their own), and the ADR-404 windowing set: `computeVisibleWindow` / `computeGroupedVisibleWindow` (row window + spacer pads from the solver's exact geometry; grouped variant also collapses whole off-screen sections and always keeps a partially-visible section's sticky header renderable) with `windowsEqual` / `groupedWindowsEqual` (skip state writes when the window didn't move). Tested — including the invariant that windowed DOM height equals full-render height at every scroll position. |
+| `drillDownModel.ts` | **Pure.** `screenKind` (folders vs presets vs categories), `buildCrumbs` / `pathForCrumb` (breadcrumb math), `replaceLanding` (ADR-441 — what a replace-instrument open does with its catalog answer: `land` on the patch's folder, `reskin` a pane that was among samples back to the Place's presets, or `none`), `computeGridLayout` — the shared adaptive tile-grid solver (picks column count for comfortable, roughly-square, fully-packed tiles that fill the stage and scroll only when they'd shrink below the min tap size) — plus the ADR-403 pair: `groupPresetsByOrigin` (recovers each flattened preset's origin subfolder from its `path`, right-anchored non-contiguous match of `currentPath`; loose bucket first, named groups alpha) and `computeGroupedGridLayout` (sectioned variant of the grid solver, identical scoring/weights so grouped tiles match plain-grid tiles exactly in the scrolling regime), `packGroupedSections` (ADR-409 — bins sections into `full`/`packed` row-bands so small sections share a row; big sections keep their own), and the ADR-404 windowing set: `computeVisibleWindow` / `computeGroupedVisibleWindow` (row window + spacer pads from the solver's exact geometry; grouped variant also collapses whole off-screen sections and always keeps a partially-visible section's sticky header renderable) with `windowsEqual` / `groupedWindowsEqual` (skip state writes when the window didn't move). Tested — including the invariant that windowed DOM height equals full-render height at every scroll position. |
 | `presetLoader.ts` | Preset load orchestration: `TrackPrepManager`, `loadPresetWithVariant`, `loadAudioClipFromPath`, `replaceAudioClip`. A sample or clip picked in a Place is colored audio with no role (`audio: true`); a preset passes its Place's role (`placeRole`); a Recent sample replay is colored from its own path. **Prep on commit (ADR-397):** `selectCategory` marks ready without prepping; `preprepForCurrentMode` preps a landing-pad track for MIDI/Simpler modes (`prepareTrack('instrument')`) on each drill-from-root (`enterFolder`) and each switch tap (`setBrowseMode`) — liberal by design, since Python's create-or-reuse reuses an empty track and only creates a fresh one once the prepped one is dirtied. Audio mode + folder-less roots + Recent still prep at load time. `loadTarget` (the Simpler vs Audio arm of the browse switch) branches a picked sample: `clip` → `loadAudioClipFromPath` (raw → `prepareForPreset('audio','')` + `clip/load_file`; `.alc` → `prepareForPreset('audio', alcPath)`, Browser creates the clip's track, metadata preserved — ADR-394) then adds to Recent; `simpler` → `loadCaptureIntoSimpler` (a Simpler inserted on a fresh MIDI track; auto-adds to Recent). Recent audio entries carry `loadTarget` so re-selection replays them identically. |
 | `vendorModel.ts` | **Pure.** Vendor lookups (`findVendorById` / `findVendorByVendorId`), `BrowserVendor`, `VENDOR_BUTTON_INDEX_OFFSET`, `SPECIAL_BUTTON_TYPES`. Tested. |
 | *(deleted)* `revealController.ts` | Held the reveal-then-close timer. Retired with the optimistic close — there is no delay left to own, and its `scrollPresetIntoView` had already been dead (it queried an attribute nothing emits; see the code-quality audit). `PRESET_REVEAL_MS` moved into the component. |
@@ -500,10 +504,10 @@ Pure/stateless helpers, unit-tested under `src/__tests__/unit/utils/`:
 ## Stores
 
 `stores/v6/browserNavigationStore` (per-vendor nav state, `currentPath`,
-`loadedPresetPath`; `selectedVendorId` = rail *button*, `currentVendorId` = the
-vendorId the adapter keys on — the same id for every button since the Places;
+`loadedPresetPath`; `selectedVendorId` = sidebar *button*, `currentVendorId` = the
+vendorId the adapter keys on;
 plus the per-button path memory `rememberPath` / `getRememberedPath` /
-`forgetPath`, keyed by the exported `rememberedPathKey` and cleared with the nav
+`forgetPath` / `forgetButton`, null where nothing is remembered, keyed by the exported `rememberedPathKey` and cleared with the nav
 state), `browserModeStore` (persistent / replace / scale / lock + `sourceMode`
 and `audioLoadTarget`, both persisted and resumed on each open — ADR-397, no
 MIDI reset; `replaceInstrumentPresetPath` is the pinned track's patch at arm
@@ -513,9 +517,9 @@ projection (`get browseMode` / `setBrowseMode`): `midi`↔instruments,
 `simpler`↔audio+simpler, `audio`↔audio+clip, `effects`↔instruments+`browseEffects`
 (persisted too; a replace clears it) — one control over the orthogonal fields
 (ADR-397).
-`sidebarStore` holds each Place's default patch (ADR-577) and the audio buttons'
-inputs (ADR-578), read from the Mac (`/api/sidebar`, saved in
-`logs/sidebar.json`) on mount and on every `bridge-resync`.
+`sidebarStore` holds the sidebar's buttons (ADR-579), read from the Mac
+(`/api/sidebar`, saved in `logs/sidebar.json`) on mount, on every
+`bridge-resync` and when the Mac says they changed.
 (`browserGestureStore` was gesture-only and was deleted with the old browser.)
 
 ## Grid layout
@@ -539,14 +543,13 @@ The preset floors are what `.preset-tile`'s tighter padding and `.tile-name`'s
 
 Folder + preset order is **baked alphabetical at generation time** in
 `scripts/generate-places-catalog.ts` (ADR-391) — the runtime adapter reads key
-order as-is, no runtime sort. The Places themselves are in Live's sidebar order.
+order as-is, no runtime sort. The sidebar's buttons are in the player's own.
 
 ## Rules
 
-- **Touch-first.** Rail taps fire on `pointerdown` + `touch-action: manipulation`
-  (kills the iPad tap delay). The close X closes on `onclick` (after the full tap)
-  and consumes its own pointer events so it can never fall through and start a
-  recording.
+- **Touch-first.** The sidebar is on `use:press` / `use:drag` (ADR-427): a button
+  fires at touch-down, and on release where the sidebar scrolls. The close X
+  closes on the full tap, so it can never fall through and start a recording.
 - Config/timings come from `$config/constants.json` and the module consts; don't
   hardcode duplicates.
 - Use `$lib/utils/logger`, never `console.log`.

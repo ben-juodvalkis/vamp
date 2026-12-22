@@ -148,7 +148,7 @@ export function captureErrorMessage(code: string, detail: string): string {
 		return 'The recorder on this track is damaged. Delete Vamp-Capture from the track and record again.';
 	}
 	if (code === 'recorder-not-loaded') {
-		return "The recorder didn't load. Check that Vamp Devices is in Live's Places (Settings → Library).";
+		return "The recorder didn't load. Check that Vamp Devices is in Places in Live's browser.";
 	}
 	if (code === 'no-track') {
 		return 'Select a track to record.';

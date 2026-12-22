@@ -1,12 +1,13 @@
 /**
  * `GET /api/places/events` — server-sent events: one `version` event now and
- * one on every change a client should refetch for (a tick, a Place added in
- * Live, the index rewritten, thumbnails baked). The iPad keeps what it has
+ * one on every change a client should refetch the catalog for (a folder put
+ * in the sidebar, a Place added in Live, the index rewritten, thumbnails
+ * baked), and a `sidebar` event when the sidebar's buttons change. The iPad keeps what it has
  * until it hears this, then refetches only what changed (onboarding.plan.md
  * §9). A 20 s comment keeps the connection alive through proxies.
  */
 import type { RequestHandler } from '@sveltejs/kit';
-import { placesService } from '$lib/server/places/service';
+import { placesService, type PlacesEvent } from '$lib/server/places/service';
 
 export const GET: RequestHandler = () => {
 	const service = placesService();
@@ -15,14 +16,14 @@ export const GET: RequestHandler = () => {
 	let keepAlive: ReturnType<typeof setInterval> | null = null;
 	const stream = new ReadableStream({
 		start(controller) {
-			const send = (version: number) => {
+			const send = (event: PlacesEvent) => {
 				try {
-					controller.enqueue(encoder.encode(`event: version\ndata: ${version}\n\n`));
+					controller.enqueue(encoder.encode(`event: ${event}\ndata: ${service.currentVersion}\n\n`));
 				} catch {
 					/* closed */
 				}
 			};
-			send(service.currentVersion);
+			send('version');
 			unsubscribe = service.subscribe(send);
 			keepAlive = setInterval(() => {
 				try {

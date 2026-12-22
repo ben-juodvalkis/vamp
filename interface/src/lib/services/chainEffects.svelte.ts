@@ -21,7 +21,7 @@ import { landingEffects } from '$lib/stores/v6/landingEffects.svelte';
 import type { DeviceTypeKey } from '$lib/config/fxGridLayout';
 import { v3Store } from '$lib/stores/v3/normalized.svelte';
 import { v3ErrorBannerStore } from '$lib/stores/v6/v3ErrorBannerStore.svelte';
-import { DEVICE_PRESETS } from '$lib/config/devicePresets';
+import { DEVICE_PRESETS, deviceLoadArgs } from '$lib/config/devicePresets';
 import { effectSource } from '$lib/services/effectSources.svelte';
 import { MIDI_EFFECT_KINDS, type ItemKind } from '$lib/utils/placeKinds';
 import { setTrackName } from '$lib/services/trackCommands';
@@ -98,16 +98,18 @@ export async function addEffectToChain(effect: ChainEffect): Promise<void> {
 }
 
 /**
- * One of the user's effects by type onto a named track, whatever is selected:
- * the sidebar's Guitar and Bass, whose track Live has only just made
- * (ADR-578). Rejects when the effects folder has no such file.
+ * An effect by type onto a named track, whatever is selected: a sidebar audio
+ * button's, whose track Live has only just made (ADR-578). Rejects when it is
+ * one of the user's effects and their effects folder has no such file.
  */
 export async function addTypeToTrack(trackPath: string, type: DeviceTypeKey): Promise<void> {
-	const found = effectSource(DEVICE_PRESETS[type]);
-	if (!found) throw new Error('Not in your effects folder');
-	const landing = landingEffects.start({ trackPath, target: '', type, loadKey: found.presetPath || found.source });
+	const config = DEVICE_PRESETS[type];
+	const found = config.effect ? effectSource(config) : null;
+	if (config.effect && !found) throw new Error('Not in your effects folder');
+	const [, , file, source = '', rel = ''] = deviceLoadArgs(trackPath, '', found ? { ...config, ...found } : config);
+	const landing = landingEffects.start({ trackPath, target: '', type, loadKey: file || source });
 	try {
-		await addPresetToChain(trackPath, '', found.presetPath, found.source, found.rel);
+		await addPresetToChain(trackPath, '', file, source, rel);
 	} catch (err) {
 		landingEffects.cancel(landing);
 		throw err;

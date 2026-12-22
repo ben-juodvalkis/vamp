@@ -19,26 +19,22 @@
       (500ms, `HOLD_MS`, under the house rising fill — `useHoldPick`), and a
       grouped screen's section headers take the same hold for a random preset
       from their own section.
-    - Tapping a Place loads its default patch and opens on that patch's folder
-      (ADR-577, `placeDefault`); a Place without one opens where it was left.
+    - The sidebar is the player's own buttons (ADR-579, `SidebarRail`), set up
+      on a page of the browser beside it (`SidebarSetup`).
+    - Tapping a folder button loads its patch and opens on that patch's folder
+      (ADR-577, `placeDefault`); one without a patch opens where it was left.
       A take starting on the selected track closes the browser.
-    - Hold an instrument or kit tile to make it its Place's default; the star
-      marks it. Settings opens the browser to pick one with a tap.
-    - Guitar, Bass and Mic at the rail's end make an audio track (ADR-578,
-      `audioPart`).
+    - Hold an instrument or kit tile to make it what the button loads; the star
+      marks it.
+    - Tapping an audio button makes an audio track (ADR-578, `audioPart`).
     - Key/scale mode is `ScalePicker` + `ScaleKeyControls`.
 -->
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
-	import Lock from '@lucide/svelte/icons/lock';
-	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 	import IconNodeGlyph from '../tracks/TrackStrip/components/IconNodeGlyph.svelte';
-	import { KEYBOARD, SIMPLER, UPRIGHT_BASS } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
-	import Guitar from '@lucide/svelte/icons/guitar';
-	import Mic from '@lucide/svelte/icons/mic';
+	import { KEYBOARD, SIMPLER } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
 	import Star from '@lucide/svelte/icons/star';
-	import X from '@lucide/svelte/icons/x';
 
 	import {
 		getPlacesIndex,
@@ -70,8 +66,10 @@
 	import { playingClipsStore } from '$lib/stores/v6/playingClipsStore.svelte';
 	import { triggeredSlotsStore } from '$lib/stores/v6/triggeredSlotsStore.svelte';
 	import { v3Store } from '$lib/stores/v3/normalized.svelte';
-	import { AUDIO_BUTTONS, type AudioButton } from '$lib/types/sidebar';
-	import { AUDIO_BUTTON_LABELS, audioPart } from '$lib/services/audioPart.svelte';
+	import { SIDEBAR_COLOR_HEX } from '$lib/config/sidebarColors';
+	import { audioPart } from '$lib/services/audioPart.svelte';
+	import type { DefaultPatch, SidebarButton } from '$lib/types/sidebar';
+	import { isInside, patchFrom, sameFolder } from '$lib/utils/sidebarButtons';
 	import { logger } from '$lib/utils/logger';
 	import { PLACES_CHANGED_EVENT, warmPlacesCache, placeArgs } from '$lib/services/placesLive';
 	import { activeDrumRackScope } from '$lib/services/deviceViewRouter.svelte';
@@ -90,7 +88,6 @@
 	import { press, type PressOptions } from '$lib/actions';
 	import { fitText } from '$lib/utils/fitText';
 	import { clampLines } from '$lib/utils/clampLines';
-	import RecordButton from '$lib/components/v6/controls/RecordButton.svelte';
 
 	import { TrackPrepManager, loadPresetWithVariant, replaceAudioClip } from './utils/presetLoader';
 	import { findVendorById, findVendorByVendorId, type BrowserVendor } from './utils/vendorModel';
@@ -109,7 +106,6 @@
 		packGroupedSections,
 		packFillSections,
 		replaceLanding,
-		railBands,
 		keepRecent,
 	} from './utils/drillDownModel';
 	import BrowserPresetWaveform from './BrowserPresetWaveform.svelte';
@@ -118,15 +114,15 @@
 	import { KeyDetect } from './keyDetect.svelte';
 	import { HoldPick, HOLD_MS } from './useHoldPick.svelte';
 	import { PlaceDefault } from './placeDefault';
-	import type { DefaultPatch } from '$lib/types/sidebar';
+	import SidebarRail from './SidebarRail.svelte';
+	import SidebarSetup from './SidebarSetup.svelte';
+	import { SidebarSetupActions } from './sidebarActions.svelte';
 	import { VirtualWindows, type WindowInput } from './useVirtualWindows.svelte';
 	import { isAudioThumbnailType } from '$lib/utils/waveformThumbnail';
 
 	import constants from '$config/constants.json';
 
 	const SPECIAL_COLORS = constants.vendors.special as Record<string, { color: string }>;
-	const TYPE_COLORS = constants.vendors.types as Record<string, { color: string }>;
-	const DEFAULT_TYPE_COLOR = '#c0c0c0';
 
 	// ADR-401: gate audio-sample waveform tiles. Per-tile the render is further
 	// gated on an audio file extension, so instrument tiles never draw.
@@ -152,8 +148,8 @@
 	const PRESET_REVEAL_MS = 750;
 
 	// ── The rail's model ──
-	// Recent, then one button per Place (below). Audio is NOT a category — it is
-	// the switch's axis: MIDI browses a Place's presets, Simpler and Audio its
+	// Recent, then the player's own buttons (below). Audio is NOT a category — it
+	// is the switch's axis: MIDI browses a Place's presets, Simpler and Audio its
 	// samples and clips.
 
 	const recentVendor: BrowserVendor = {
@@ -168,22 +164,42 @@
 	// mirroring the old browser. The Key Place (keyboards/pianos) is an ordinary
 	// rail button.
 	// ── The Places (browser-places plan) ──
-	// The rail is Recent + one button per Place in Live's sidebar (under
-	// `paths.sidebarRoot`, in Live's order, from `places/index.json`) — the only
-	// browser since the cutover (2026-09-24), when the type catalogs and their
-	// rail were removed. The header is the Instrument/Simpler/Clip switch — what
+	// A folder button (`sidebarStore`, ADR-579) shows one of the folders Live's
+	// own browser lists, or a folder inside it; `places/index.json` says which
+	// catalog that is. The header is the Instrument/Simpler/Clip switch — what
 	// you'll do with a pick: play it (an instrument, or a sample on a Simpler) or
 	// let it play (a clip in a Session slot). Instrument shows a Place's presets,
 	// Simpler its samples and audio clips, Clip those plus its MIDI clips.
-	let placeVendors = $state<BrowserVendor[]>([]);
+	/** Each Place's index entry, keyed by the vendorId its catalog is read by (`place:drum`). */
+	let placeInfo = $state.raw<Record<string, PlaceInfo>>({});
+	const placeByKey = $derived(new Map(Object.values(placeInfo).map((p) => [p.key, p])));
+	/** A folder button as the browser walks it: two can share a Place, each opening in its own folder of it. */
+	type FolderVendor = BrowserVendor & { folder: string[]; placeName: string };
+	const placeVendors = $derived(
+		sidebarStore.buttons.flatMap((b): FolderVendor[] => {
+			const place = b.kind === 'folder' ? placeByKey.get(b.place) : undefined;
+			if (b.kind !== 'folder' || !place) return [];
+			return [
+				{
+					id: b.id,
+					name: b.name,
+					color: SIDEBAR_COLOR_HEX[b.color],
+					vendorId: placeVendorId(place.id),
+					trackType: 'midi',
+					folder: b.folder,
+					placeName: place.name
+				}
+			];
+		})
+	);
 	/**
-	 * The effects Place (`catalog.effectsPlace`): laid out as one screen of
-	 * its folders when it is opened from the rail. Off the rail it is not
-	 * reachable (ADR-550). Null when the Mac names none.
+	 * The effects Place (`catalog.effectsPlace`), laid out as one screen of its
+	 * folders wherever a button shows it (ADR-550). Null when the Mac names none.
 	 */
-	let effectsVendor = $state<BrowserVendor | null>(null);
-	/** Each Place's index entry, keyed by its rail id (`place:drum`). */
-	let placeInfo = $state<Record<string, PlaceInfo>>({});
+	const effectsVendorId = $derived.by(() => {
+		const effects = Object.values(placeInfo).find((p) => p.effects);
+		return effects ? placeVendorId(effects.id) : null;
+	});
 	/**
 	 * The kinds a Place shows under the switch: its instruments and kits
 	 * (Instrument), its audio (Simpler), its audio and MIDI clips (Clip), or
@@ -213,7 +229,7 @@
 	let paneAmongSamples = $state(false);
 
 	const vendors = $derived.by(() => {
-		const list = [...placeVendors];
+		const list: BrowserVendor[] = [...placeVendors];
 		if (recentInstrumentsStore.hasItems) list.push(recentVendor);
 		return list;
 	});
@@ -232,7 +248,9 @@
 	const isReplacingInstrument = $derived(browserModeStore.isReplacingInstrument);
 	// A Place browses a catalog (drill-in prep, the header's switch); Recent is a
 	// list and carries neither.
-	const isPlaceVendor = (v: BrowserVendor) => isPlaceVendorId(v.id);
+	const isPlaceVendor = (v: BrowserVendor) => isPlaceVendorId(v.vendorId);
+	/** The folder a button opens in: its top, for the second tap and the close. */
+	const topOf = (v: BrowserVendor | undefined): string[] => (v as FolderVendor | undefined)?.folder ?? [];
 
 	// ── UI state ──
 	let isExpanded = $state(false);
@@ -262,26 +280,32 @@
 
 	// ── Derived from stores ──
 	const selectedCategory = $derived(browserNavigationStore.selectedCategory);
-	// `selectedVendorId` is the rail *button* (e.g. 'place:drum') — drives the
-	// rail highlight + breadcrumb name. `selectedVendor` is the vendorId the
-	// adapter/state key on; for every button today the two are the same id.
+	// `selectedVendorId` is the rail *button* — drives the rail highlight +
+	// breadcrumb name. `selectedVendor` is the vendorId the adapter/state key on
+	// (e.g. 'place:drum'), which two buttons can share.
 	const selectedVendorId = $derived(browserNavigationStore.selectedVendorId);
 	const selectedVendor = $derived(browserNavigationStore.currentVendorId);
 	const vendorState = $derived(browserNavigationStore.getCurrentVendorState(selectedVendor));
 	const currentPath = $derived(vendorState?.currentPath ?? []);
 	/** The folders you stand in, lowercased: a tile's tag that repeats one says nothing ("Aggressive" in Aggressive). */
 	const pathWords = $derived(new Set(currentPath.map((seg) => seg.toLowerCase())));
-	const activeColor = $derived(
-		trackInk(findVendorById(vendors, selectedVendorId)?.color ?? '#888888', paintModeReactive())
-	);
+	const openVendor = $derived(findVendorById(vendors, selectedVendorId));
+	const activeColor = $derived(trackInk(openVendor?.color ?? '#888888', paintModeReactive()));
 	const isScale = $derived(selectedCategory === 'scale');
+
+	// ── Setting up the sidebar (ADR-579) ──
+	const setup = $derived(browserModeStore.sidebarSetup);
+	/** Choosing what a button's tap loads: its folder is on screen, and nothing loads. */
+	const pickingPatch = $derived(!!setup?.picking);
+	const settingUp = $derived(!!setup && !setup.picking);
+	const setupActions = new SidebarSetupActions();
 
 	// ── Top-bar browse switch (Instrument | Simpler | Clip; ids midi | simpler | audio) ──
 	// MIDI = a Place's presets (MIDI track), Simpler = a sample onto an Empty
 	// Simpler (MIDI track), Audio = a sample as a clip (audio track). Only the
 	// Places carry the switch — Recent and Scale don't.
 	const browseMode = $derived(browserModeStore.browseMode);
-	const currentIsPlace = $derived(isPlaceVendorId(selectedVendorId));
+	const currentIsPlace = $derived(isPlaceVendorId(selectedVendor));
 	const showSourceSwitch = $derived(isExpanded && !isScale && currentIsPlace);
 	// A Place's index counts say which segments of the switch it can fill,
 	// before any catalog is read: a Place with no samples greys Simpler (and
@@ -290,14 +314,15 @@
 		const counts = groupCounts(vendorId ? placeInfo[vendorId]?.kinds : undefined);
 		return groups.some((g) => (counts[g] ?? 0) > 0);
 	};
-	const simplerUnavailableForCurrent = $derived(!placeHas(selectedVendorId, AUDIO_GROUPS));
-	const clipUnavailableForCurrent = $derived(!placeHas(selectedVendorId, CLIP_GROUPS));
-	const midiUnavailableForCurrent = $derived(!placeHas(selectedVendorId, PRESET_GROUPS));
-	const effectsUnavailableForCurrent = $derived(!placeHas(selectedVendorId, EFFECT_GROUPS));
+	const simplerUnavailableForCurrent = $derived(!placeHas(selectedVendor, AUDIO_GROUPS));
+	const clipUnavailableForCurrent = $derived(!placeHas(selectedVendor, CLIP_GROUPS));
+	const midiUnavailableForCurrent = $derived(!placeHas(selectedVendor, PRESET_GROUPS));
+	const effectsUnavailableForCurrent = $derived(!placeHas(selectedVendor, EFFECT_GROUPS));
 
 	const screen = $derived(screenKind(!!selectedVendorId, folders, presets.length));
 	const crumbs = $derived(
-		buildCrumbs(findVendorById(vendors, selectedVendorId)?.name ?? null, currentPath)
+		// Above the folder a button opens in stands its Place, not the button.
+		buildCrumbs((topOf(openVendor).length ? (openVendor as FolderVendor).placeName : openVendor?.name) ?? null, currentPath)
 	);
 
 	// ── Adaptive tile grid (shared by folders + presets) ──
@@ -325,7 +350,7 @@
 	// Subfolders stay sections, ordered by instrument type inside; presets
 	// in the level itself are grouped by type (`groupPresetsForLevel`). The
 	// effects Place keeps its folders as they are.
-	const onEffectsPlace = $derived(!!effectsVendor && browserNavigationStore.currentVendorId === effectsVendor.vendorId);
+	const onEffectsPlace = $derived(!!effectsVendorId && selectedVendor === effectsVendorId);
 	const presetGroups = $derived(
 		screen !== 'presets' ? [] : onEffectsPlace ? groupPresetsByOrigin(presets, currentPath) : groupPresetsForLevel(presets, currentPath)
 	);
@@ -512,15 +537,19 @@
 			// A remembered location is only as good as the catalog it was recorded
 			// against — a regenerated/moved preset tree can strand it. An empty level
 			// is the tell (a real folder always has folders or presets under it), so
-			// drop the memory and fall back to the category root rather than
-			// stranding the performer on a dead breadcrumb.
+			// drop the memory and fall back to the button's own folder, or from
+			// there to the root, rather than stranding the performer on a dead
+			// breadcrumb.
 			if (restoreKey && path.length > 0 && nextFolders.length === 0 && nextPresets.length === 0) {
-				logger.debug('Remembered browser path no longer resolves — falling back to root', {
+				logger.debug('Browser path no longer resolves — falling back', {
 					component: 'DrillDownBrowser',
 					path: path.join('/')
 				});
 				browserNavigationStore.forgetPath(restoreKey);
-				if (vendorState) vendorState.currentPath = []; // re-fires the effect at the root
+				const top = topOf(openVendor);
+				const next = sameFolder(path, top) ? [] : top;
+				if (next.length) pendingRestoreKey = restoreKey;
+				if (vendorState) vendorState.currentPath = [...next]; // re-fires the effect there
 				return;
 			}
 			// Among samples a Place's root holds just its Samples folder: open it,
@@ -562,7 +591,7 @@
 		const _p = currentPath.join('/');
 		// The switch changes what a Place's level holds without moving the path.
 		const _k = placeKindGroups;
-		if (isExpanded && !isScale && _v) {
+		if (isExpanded && !isScale && !settingUp && _v) {
 			loadCurrentLevel();
 		}
 	});
@@ -586,7 +615,7 @@
 	}
 
 	// `restore: true` resumes this button's remembered location instead of
-	// starting at the Place's root. `tapRailCategory` passes it for every tap
+	// starting at the button's own folder. `tapRailCategory` passes it for every tap
 	// except the one on the Place that's already open on screen — that tap is the
 	// "take me back to the top" gesture and keeps resetting.
 	//
@@ -618,21 +647,21 @@
 		if (isPlaceVendorId(vendor.vendorId)) {
 			const amongSamples = amongSamplesIn(browserModeStore.browseMode);
 			const replacing = browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip();
-			const fits = placeHas(vendor.id, groupsForMode(browserModeStore.browseMode));
+			const fits = placeHas(vendor.vendorId, groupsForMode(browserModeStore.browseMode));
 			if (!replacing && !fits && browserModeStore.browseMode === 'effects') {
 				// No effects here: its instruments, else its clips.
-				browserModeStore.setBrowseMode(placeHas(vendor.id, PRESET_GROUPS) || !placeHas(vendor.id, CLIP_GROUPS) ? 'midi' : 'audio');
+				browserModeStore.setBrowseMode(placeHas(vendor.vendorId, PRESET_GROUPS) || !placeHas(vendor.vendorId, CLIP_GROUPS) ? 'midi' : 'audio');
 			} else if (!replacing && !fits && amongSamples) {
-				if (placeHas(vendor.id, CLIP_GROUPS)) browserModeStore.setBrowseMode('audio');
-				else if (placeHas(vendor.id, PRESET_GROUPS)) browserModeStore.setBrowseMode('midi');
-			} else if (!replacing && !fits && placeHas(vendor.id, CLIP_GROUPS)) {
+				if (placeHas(vendor.vendorId, CLIP_GROUPS)) browserModeStore.setBrowseMode('audio');
+				else if (placeHas(vendor.vendorId, PRESET_GROUPS)) browserModeStore.setBrowseMode('midi');
+			} else if (!replacing && !fits && placeHas(vendor.vendorId, CLIP_GROUPS)) {
 				browserModeStore.sourceMode = 'audio';
-				if (!placeHas(vendor.id, AUDIO_GROUPS)) browserModeStore.setBrowseMode('audio');
+				if (!placeHas(vendor.vendorId, AUDIO_GROUPS)) browserModeStore.setBrowseMode('audio');
 			}
 			// A button of effects alone (Audio Effects, MIDI Effects, an effects
 			// Collection) opened on any other segment: its effects, not an empty
 			// screen (Ben, 2026-10-31).
-			if (!replacing && !placeHas(vendor.id, groupsForMode(browserModeStore.browseMode)) && placeHas(vendor.id, EFFECT_GROUPS)) {
+			if (!replacing && !placeHas(vendor.vendorId, groupsForMode(browserModeStore.browseMode)) && placeHas(vendor.vendorId, EFFECT_GROUPS)) {
 				browserModeStore.setBrowseMode('effects');
 			}
 			openLoneFolder = amongSamplesIn(browserModeStore.browseMode);
@@ -645,7 +674,8 @@
 		state.vendorColor = vendor.color;
 
 		const key = pathMemoryKey(vendor.id);
-		const resumePath = at ?? (restore ? browserNavigationStore.getRememberedPath(key) : []);
+		const top = topOf(vendor);
+		const resumePath = [...(at ?? (restore ? browserNavigationStore.getRememberedPath(key) : null) ?? top)];
 		state.currentPath = resumePath;
 		// Landing somewhere IS this button's new location, whether the performer
 		// walked there or a replace put them there. The reset arm is a navigation
@@ -654,13 +684,14 @@
 		// only ever clear the memory of the Place you were looking at — switching
 		// Places restores.
 		if (at) browserNavigationStore.rememberPath(key, at);
-		else if (!restore) browserNavigationStore.rememberPath(key, []);
-		// Only a *restored* path needs verifying. A path the performer just walked
-		// into is known-good by construction, and so is `at` — the catalog it came
-		// from is the same file the adapter is about to read this level out of.
+		else if (!restore) browserNavigationStore.rememberPath(key, top);
+		// A restored path needs verifying, and so does the button's own folder. A
+		// path the performer just walked into is known-good by construction, and so
+		// is `at` — the catalog it came from is the same file the adapter is about
+		// to read this level out of.
 		pendingRestoreKey = (!at || verify) && resumePath.length > 0 ? key : null;
 
-		if (resumePath.length > 0 && prep) {
+		if (resumePath.length > 0 && !sameFolder(resumePath, top) && prep) {
 			// Landing back inside a folder is the same commitment as drilling into
 			// one, so prep the landing-pad track exactly as enterFolder would
 			// (ADR-397) — otherwise a resumed browser is the one place you can stand
@@ -695,8 +726,8 @@
 		trackPrepManager.reset();
 		// Replace modes pin the load to an exact track (instrument swap in place /
 		// clip-into-slot) — no landing-pad prep; mark ready so the load path
-		// targets the pinned track directly. Picking a default loads nothing.
-		if (browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip() || browserModeStore.pickingDefault) {
+		// targets the pinned track directly. Setting up the sidebar loads nothing.
+		if (browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip() || browserModeStore.sidebarSetup) {
 			trackPrepManager.skipPrepAndMarkReady();
 			return;
 		}
@@ -717,14 +748,14 @@
 	// ── Folder drill-down ──
 	function enterFolder(name: string) {
 		if (!vendorState) return;
-		const wasAtRoot = vendorState.currentPath.length === 0;
+		const wasAtTop = vendorState.currentPath.length === 0 || sameFolder(vendorState.currentPath, topOf(openVendor));
 		vendorState.currentPath = [...vendorState.currentPath, name];
 		rememberCurrentPath();
-		// Drilling from a Place's root commits the track kind — prep a landing-pad
+		// Drilling from the top of a button's folder commits the track kind — prep a landing-pad
 		// track now (Places only; Recent keeps its per-entry load-time prep).
-		// Re-preps on each fresh descent from root, so a locked-open browser gets a
+		// Re-preps on each fresh descent, so a locked-open browser gets a
 		// new track after the previous one was loaded + recorded onto.
-		if (wasAtRoot && currentIsPlace) {
+		if (wasAtTop && currentIsPlace) {
 			preprepForCurrentMode();
 		}
 	}
@@ -789,7 +820,7 @@
 			: undefined;
 		const loadTarget = browserModeStore.audioLoadTarget;
 		const vendorId = selectedVendor || undefined;
-		placeDefault.dropQueued();
+		placeDefault.picked(preset.fullPath, currentIsPlace ? selectedVendorId : null);
 
 		// OPTIMISTIC CLOSE. The gesture has committed, so hand the screen back
 		// now instead of holding the browser open across Live's round trip.
@@ -838,7 +869,7 @@
 
 	// ── Preset load (tap a leaf card) ──
 	async function loadPreset(preset: Preset) {
-		if (pickingDefault) return;
+		if (pickingPatch) return;
 		browserNavigationStore.loadedPresetPath = preset.path;
 		if (groupOfKind(preset.kind) === 'effects') {
 			await addEffect(preset);
@@ -1043,7 +1074,8 @@
 		browserModeStore.isScalePersistent = false;
 		browserModeStore.exitReplaceMode();
 		browserModeStore.clearAudioClipReplaceTarget();
-		browserModeStore.pickingDefault = false;
+		browserModeStore.closeSidebarSetup();
+		setupActions.forget();
 	}
 
 	function handleLockToggle() {
@@ -1058,8 +1090,8 @@
 	// ── Hold a folder or a section header → a random preset (`useHoldPick`) ──
 	const hold = new HoldPick({
 		rollFolder: (folderName) =>
-			// Picking a default loads nothing, a folder's random pick included.
-			!pickingDefault && selectedVendor && vendorState?.adapter
+			// Choosing a button's patch loads nothing, a folder's random pick included.
+			!pickingPatch && selectedVendor && vendorState?.adapter
 				? vendorState.adapter.getRandomPreset(selectedVendor, [...vendorState.currentPath, folderName])
 				: null,
 		fire: (folderName, token, pick) => void loadRandomFromFolder(folderName, token, pick),
@@ -1069,37 +1101,21 @@
 
 	// ── Lifecycle ──
 	/**
-	 * The rail from the Mac's Places index (`/api/places/index.json`). A
-	 * machine with nothing ticked in Settings has an empty list, and the rail
-	 * shows Recent alone. On a refresh (the Mac said the catalog changed:
-	 * `placesLive`) every button keeps its folder position and the level on
-	 * screen is read again from the new catalog.
+	 * Which catalogs there are, from the Mac's Places index
+	 * (`/api/places/index.json`): one for each folder a sidebar button shows. On
+	 * a refresh (the Mac said the catalog changed: `placesLive`) every button
+	 * keeps its folder position and the level on screen is read again from the
+	 * new catalog.
 	 */
 	async function loadRail(refresh: boolean) {
 		try {
 			const index = await getPlacesIndex();
-			const asVendor = (p: (typeof index.places)[number]): BrowserVendor => ({
-				id: placeVendorId(p.id),
-				name: p.name,
-				// A Place's role colors its button (`vendors.types[role]`).
-				color: (p.role && TYPE_COLORS[p.role]?.color) || DEFAULT_TYPE_COLOR,
-				vendorId: placeVendorId(p.id),
-				trackType: 'midi'
-			});
-			placeVendors = index.places.filter((p) => !p.hidden).map(asVendor);
-			const effects = index.places.find((p) => p.effects);
-			effectsVendor = effects ? asVendor(effects) : null;
 			placeInfo = Object.fromEntries(index.places.map((p) => [placeVendorId(p.id), p]));
 			// Every Place's files into Safari's cache while nothing is happening,
 			// so a first open mid-set is a parse, not a transfer (§9).
 			void warmPlacesCache(index.places);
 			if (refresh) {
 				browserNavigationStore.refreshVendorStates(vendors);
-				if (selectedVendor && selectedVendor !== 'recent-instruments' && !vendors.some((v) => v.id === selectedVendor)) {
-					// The open Place was unticked: back to the rail.
-					browserNavigationStore.currentVendorId = null;
-					browserNavigationStore.selectedVendorId = null;
-				}
 				await loadCurrentLevel();
 			} else {
 				browserNavigationStore.initializeVendorStates(vendors);
@@ -1119,14 +1135,20 @@
 		return () => window.removeEventListener(PLACES_CHANGED_EVENT, onChanged);
 	});
 
-	// The Places' defaults and the audio buttons' inputs, read again whenever the
-	// link to the Mac opens or the page comes back: another device may have
-	// changed one meanwhile.
+	// The sidebar's buttons, read again whenever the link to the Mac opens or the
+	// page comes back: another device may have changed one meanwhile.
 	onMount(() => {
 		const refresh = () => void sidebarStore.refresh();
 		refresh();
 		window.addEventListener('bridge-resync', refresh);
 		return () => window.removeEventListener('bridge-resync', refresh);
+	});
+
+	// The open button was removed, or its folder went: back to the rail.
+	$effect(() => {
+		if (!selectedVendorId || selectedVendorId === 'recent' || !sidebarStore.loaded || openVendor) return;
+		browserNavigationStore.currentVendorId = null;
+		browserNavigationStore.selectedVendorId = null;
 	});
 
 	// External open triggers via browserModeStore (BottomControls / SystemCentralView).
@@ -1150,8 +1172,7 @@
 		seenInstrumentRequest = request;
 		isExpanded = true;
 		untrack(() => {
-			const current = findVendorById(vendors, selectedVendorId);
-			const target = current && isPlaceVendor(current) && current.id !== effectsVendor?.id ? current : placeVendors[0];
+			const target = openVendor && isPlaceVendor(openVendor) && openVendor.vendorId !== effectsVendorId ? openVendor : placeVendors[0];
 			if (target && isPlaceVendor(target)) selectCategory(target, { restore: true });
 		});
 	});
@@ -1215,9 +1236,9 @@
 
 		const landing = replaceLanding({
 			found,
-			// The catalog answers with a Place's rail id.
-			knownTypeIds: placeVendors.map((v) => v.id),
-			openButtonId: selectedVendorId,
+			// The catalog answers with a Place, which more than one button can show.
+			knownTypeIds: placeVendors.map((v) => v.vendorId),
+			openButtonId: selectedVendor,
 			openShowsSamples: wasAmongSamples
 		});
 		if (landing.kind === 'none') {
@@ -1228,7 +1249,7 @@
 			});
 			return;
 		}
-		const vendor = findVendorById(vendors, landing.vendorId);
+		const vendor = buttonShowing(landing.vendorId, landing.kind === 'land' ? landing.path : []);
 		if (!vendor) return;
 		if (landing.kind === 'reskin') {
 			// No folder to land on (no record on the track, a path no Place holds)
@@ -1242,6 +1263,13 @@
 		// `loadedPresetPath` is matched against a tile's RELATIVE `path`.
 		browserNavigationStore.loadedPresetPath = found!.presets[found!.index]?.path ?? null;
 		selectCategory(vendor, { at: landing.path });
+	}
+
+	/** The button to show a Place's `path` on: the open one if it shows that Place, else the one that opens nearest it. */
+	function buttonShowing(vendorId: string, path: string[]): FolderVendor | undefined {
+		const shows = placeVendors.filter((v) => v.vendorId === vendorId);
+		const near = shows.filter((v) => isInside(path, v.folder)).sort((a, b) => b.folder.length - a.folder.length);
+		return findVendorById(shows, selectedVendorId) ?? near[0] ?? shows[0];
 	}
 
 	// Selecting a different track cancels an armed replace-instrument.
@@ -1277,20 +1305,37 @@
 		browserNavigationStore.clearAllCaches();
 	});
 
-	// Tap a rail category button: open + select, or toggle-close if it's the
-	// one already open at the root. No-op when greyed (audio mode, no samples).
+	/** A tap on the sidebar while playing: Recent, or one of the player's buttons. */
+	function tapButton(id: string) {
+		if (id === 'recent') return tapRailCategory(recentVendor);
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'audio') return tapAudioButton(button);
+		const vendor = findVendorById(placeVendors, id);
+		if (vendor) return tapRailCategory(vendor);
+		if (button) {
+			v3ErrorBannerStore.show('sidebar-folder-not-ready', '', `${button.name}: its folder is not here yet. The Mac may still be reading it, or it is not on this Mac.`);
+		}
+	}
+
+	/** A folder button the browser has no catalog for. Before the index has come, none is known to be missing. */
+	function unavailable(button: SidebarButton): boolean {
+		return button.kind === 'folder' && placeByKey.size > 0 && !placeByKey.has(button.place);
+	}
+
+	// Open + select, or toggle-close if it's the one already open at the top of
+	// its folder. No-op when a replace could do nothing there.
 	function tapRailCategory(vendor: BrowserVendor) {
 		const isSameOpen = isExpanded && !isScale && selectedVendorId === vendor.id;
-		if (isSameOpen && currentPath.length === 0) {
+		if (isSameOpen && sameFolder(currentPath, topOf(vendor))) {
 			handleClose();
 			return;
 		}
-		// Restarting at the root is the gesture for the Place you're LOOKING at —
-		// tapping the open Place's slab means "take me back up" (the one case left
-		// here, since the same-Place-at-root tap closed above). Every other tap is
-		// an open: from a closed browser, from the scale picker, or from a
-		// different Place whose tree isn't on screen to be reset. Those resume that
-		// button's last location instead of making you re-walk the tree.
+		// Restarting at the top is the gesture for the button you're LOOKING at —
+		// tapping it again means "take me back up" (the one case left here, since
+		// the same tap at the top closed above). Every other tap is an open: from a
+		// closed browser, from the scale picker, or from a different button whose
+		// tree isn't on screen to be reset. Those resume that button's last
+		// location instead of making you re-walk the tree.
 		const restore = !isSameOpen;
 		// A replace chose its half of the switch (a sample for a clip, an
 		// instrument for Replace Inst) and shows its pill in the switch's place,
@@ -1298,11 +1343,10 @@
 		// the tap instead. The browse mode otherwise persists across opens
 		// (ADR-397) and a Place settles it in `selectCategory`.
 		if (isPlaceVendorId(vendor.vendorId)) {
-			if (browserModeStore.isReplacingAudioClip() && !placeHas(vendor.id, AUDIO_GROUPS)) return;
-			if (browserModeStore.isReplacingInstrument && !placeHas(vendor.id, PRESET_GROUPS)) return;
+			if (browserModeStore.isReplacingAudioClip() && !placeHas(vendor.vendorId, AUDIO_GROUPS)) return;
+			if (browserModeStore.isReplacingInstrument && !placeHas(vendor.vendorId, PRESET_GROUPS)) return;
 		}
-		if (pickingDefault && !isPlaceVendor(vendor)) browserModeStore.pickingDefault = false;
-		const patch = restore && isPlaceVendor(vendor) && tapLoadsDefault() ? placeDefault.tap(vendor.id) : null;
+		const patch = restore && isPlaceVendor(vendor) && tapLoadsDefault() ? placeDefault.tap(vendor) : null;
 		isExpanded = true;
 		browserModeStore.isPersistent = true;
 		if (!patch) {
@@ -1313,31 +1357,30 @@
 		openOnPatch(vendor, patch);
 	}
 
-	// ── The Places' default patches (ADR-577) ──
+	// ── What a folder button's tap loads (ADR-577) ──
 	const placeDefault = new PlaceDefault(reportLoadFailure);
-	const pickingDefault = $derived(browserModeStore.pickingDefault);
 
 	/**
-	 * Whether a tap on a Place loads its default: when it opens the browser, or
-	 * goes from one Place's instruments to another's. Not among samples or
+	 * Whether a tap on a folder button loads its patch: when it opens the browser,
+	 * or goes from one button's instruments to another's. Not among samples or
 	 * effects, where it only changes what is listed, nor in a replace, which
 	 * waits for its own pick.
 	 */
 	function tapLoadsDefault(): boolean {
-		if (pickingDefault || isReplacingInstrument || isReplacingAudioClip) return false;
+		if (isReplacingInstrument || isReplacingAudioClip) return false;
 		return !isExpanded || isScale || browserModeStore.browseMode === 'midi';
 	}
 
-	/** The tile a finger is holding toward being its Place's default. */
+	/** The tile a finger is holding toward being what the open button loads. */
 	let defaultCharge = $state<string | null>(null);
 
-	/** Only what a tap on a Place's button can load can be its default. */
+	/** Only what a tap on a button can load can be its patch. */
 	function canBeDefault(p: Preset): boolean {
 		return currentIsPlace && loadsAsInstrument(p.kind) && p.installed !== false;
 	}
 
 	function isDefault(p: Preset): boolean {
-		return currentIsPlace && !!selectedVendorId && sidebarStore.defaultOf(selectedVendorId)?.fullPath === p.fullPath;
+		return currentIsPlace && sidebarStore.patchOf(selectedVendorId)?.fullPath === p.fullPath;
 	}
 
 	function defaultPress(p: Preset): PressOptions {
@@ -1345,58 +1388,55 @@
 		return {
 			holdMs: HOLD_MS,
 			onDown: () => (defaultCharge = p.path),
-			onPress: () => void (pickingDefault ? pickDefault(p) : loadPreset(p)),
+			onPress: () => void (pickingPatch ? pickPatch(p) : loadPreset(p)),
 			onHold: () => {
 				defaultCharge = null;
-				void setDefault(isDefault(p) ? null : p);
+				if (pickingPatch) pickPatch(p);
+				else setDefault(isDefault(p) ? null : p);
 			},
 			onRelease: () => (defaultCharge = null)
 		};
 	}
 
-	/** Make `p` the open Place's default, or take the default off (null). */
-	async function setDefault(p: Preset | null) {
-		if (!selectedVendorId) return;
-		try {
-			await sidebarStore.setDefault(selectedVendorId, p, [...currentPath]);
-		} catch (err) {
-			logger.warn('Default patch not saved', { component: 'DrillDownBrowser', err: String(err) });
-			v3ErrorBannerStore.show('default-not-saved', p?.name ?? '', 'The Mac did not save the default.');
-		}
+	/** Make `p` what a tap on the open button loads; null for nothing. */
+	function setDefault(p: Preset | null) {
+		if (selectedVendorId) setupActions.setPatch(selectedVendorId, p && patchFrom(p, currentPath));
 	}
 
-	/** Settings asked for a default: the tile tapped is it, and Settings comes back unless the browser is locked. */
-	async function pickDefault(p: Preset) {
-		const saved = setDefault(p);
-		if (!browserModeStore.isLocked) leaveBrowser();
-		await saved;
+	/** The tile tapped while choosing a button's patch is it: back to the button's page. */
+	function pickPatch(p: Preset) {
+		const button = sidebarStore.byId(setup?.at);
+		if (!button) return;
+		setDefault(p);
+		setupActions.show(button.id, `A tap on ${button.name} loads ${p.name}.`);
 	}
 
-	/** The X: back to Settings when it opened the browser for a default. */
+	/** The X: from choosing a patch back to its button's page, and from setup to whatever opened it. */
 	function leaveBrowser() {
-		const toSettings = pickingDefault;
+		if (setup?.picking) {
+			setupActions.show(setup.at);
+			return;
+		}
+		const toSettings = setup?.fromSettings;
 		handleClose();
-		if (toSettings) settingsStore.openSettings('places');
+		if (toSettings) settingsStore.backToChecklist();
 	}
 
-	// Settings' "Choose" for a Place's default: that Place's instruments, on the
-	// default it has or where they were left. Loads nothing and makes no track.
-	let seenDefaultRequest = browserModeStore.defaultPickRequest;
+	// "Choose a patch" on a button's page: its folder's instruments, on the patch
+	// it has. Loads nothing and makes no track.
 	$effect(() => {
-		const request = browserModeStore.defaultPickRequest;
-		if (request === seenDefaultRequest) return;
-		seenDefaultRequest = request;
+		if (!setup?.picking) return;
+		const at = setup.at;
 		untrack(() => {
-			const vendor = request && findVendorById(placeVendors, request.place);
+			const vendor = findVendorById(placeVendors, at);
 			if (!vendor) return;
-			isExpanded = true;
-			const held = sidebarStore.defaultOf(vendor.id);
+			const held = sidebarStore.patchOf(at);
 			if (held) openOnPatch(vendor, held);
-			else selectCategory(vendor, { restore: true });
+			else selectCategory(vendor, { prep: false });
 		});
 	});
 
-	/** Open a Place on a patch's folder, its tile outlined. */
+	/** Open a button on a patch's folder, its tile outlined. */
 	function openOnPatch(vendor: BrowserVendor, patch: DefaultPatch) {
 		// `loadedPresetPath` is matched against a tile's RELATIVE `path`.
 		browserNavigationStore.loadedPresetPath = patch.path;
@@ -1425,8 +1465,8 @@
 		});
 	});
 
-	// ── Guitar, Bass, Mic (ADR-578) ──
-	function tapAudioButton(button: AudioButton) {
+	// ── Audio buttons (ADR-578) ──
+	function tapAudioButton(button: Parameters<typeof audioPart.tap>[0]) {
 		void audioPart.tap(button);
 		if (isExpanded) handlePostLoad();
 	}
@@ -1450,11 +1490,11 @@
 		if (!amongSamplesIn(mode)) {
 			browserModeStore.clearAudioClipReplaceTarget();
 		}
-		const cur = findVendorById(vendors, selectedVendorId);
+		const cur = openVendor;
 		if (!(isExpanded && !isScale && cur && isPlaceVendor(cur))) return;
 		if (amongSamplesIn(was) !== amongSamplesIn(mode) || was === 'effects' || mode === 'effects') {
 			// presets ↔ samples ↔ effects: the content changes — re-skin from the
-			// Place's root. (Simpler ↔ Audio skips this: same samples, keeps your place.)
+			// top of the button's folder. (Simpler ↔ Audio skips this: same samples, keeps your place.)
 			selectCategory(cur);
 		}
 		// A switch tap commits a mode, so prep its landing-pad track now (MIDI /
@@ -1465,17 +1505,7 @@
 
 	// (Scale/Key mode has no rail button — faithful to the old UI. It's opened
 	// externally via browserModeStore.isScalePersistent from SystemCentralView,
-	// handled by the effect below.)
-
-	const railRecent = $derived(vendors.find((v) => v.id === 'recent'));
-
-	// The rail (browser-places plan §2): Recent — `null` marks its slot, since it
-	// shows as a placeholder until something has loaded — then every Place in
-	// Live's sidebar order, then Guitar, Bass and Mic (ADR-578), split across
-	// three bands by `railBands`, Record leading the first. With today's seven
-	// Places that is Record · Recent · Drum · Perc / Bass · FX · Inst · Key /
-	// Synth · Guitar · Bass · Mic, each band aligned with a main content row.
-	const placeRail = $derived(railBands<BrowserVendor | AudioButton | null>([null, ...placeVendors, ...AUDIO_BUTTONS]));
+	// handled by the effect above.)
 </script>
 
 <!-- One preset tile — shared by the plain grid and the grouped sections so the
@@ -1523,7 +1553,7 @@
 			<div class="hold-fill" aria-hidden="true" style="animation-duration: {HOLD_MS}ms;"></div>
 		{/if}
 		{#if isDefault(p)}
-			<span class="tile-star" aria-label="The Place's default"><Star size={20} fill="currentColor" strokeWidth={0} /></span>
+			<span class="tile-star" aria-label="What a tap on the button loads"><Star size={20} fill="currentColor" strokeWidth={0} /></span>
 		{/if}
 		{#if audioWaveformsEnabled && isAudioThumbnailType(p.type)}
 			<BrowserPresetWaveform preset={p} />
@@ -1551,64 +1581,6 @@
 				{#each tags as tag (tag)}<span class="tile-tag">{tag}</span>{/each}
 			</span>
 		{/if}
-	</button>
-{/snippet}
-
-<!-- The rail's first slot: Record, or the close X while the browser is open. -->
-{#snippet recordSlot()}
-	<div class="record-button-container" class:open={isExpanded}>
-		{#if isExpanded}
-			<button
-				class="close-x"
-				onpointerdown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-				onpointerup={(e) => { e.preventDefault(); e.stopPropagation(); }}
-				onclick={leaveBrowser}
-				aria-label="Close browser"
-			>
-				<X size={32} strokeWidth={2.5} />
-			</button>
-			<button
-				class="icon-btn lock"
-				class:on={browserModeStore.isLocked}
-				onclick={handleLockToggle}
-				aria-label="Lock browser open"
-			>
-				{#if browserModeStore.isLocked}<Lock size={32} />{:else}<LockOpen size={32} />{/if}
-			</button>
-		{:else}
-			<RecordButton source="input" shape="rect" />
-		{/if}
-	</div>
-{/snippet}
-
-<!-- One Place's rail button. -->
-{#snippet railButton(v: BrowserVendor)}
-	<button
-		class="selection-button category-button"
-		class:selected={isExpanded && !isScale && selectedVendorId === v.id}
-		style="--category-color: {trackInk(v.color, paintModeReactive())};"
-		onpointerdown={() => tapRailCategory(v)}
-	>
-		<span class="category-name">{v.name}</span>
-	</button>
-{/snippet}
-
-<!-- Guitar, Bass or Mic: an audio track, so it wears a mark and no Place's
-     color (the rig has a Place named Bass too). -->
-{#snippet audioButton(button: AudioButton)}
-	<button
-		class="selection-button category-button audio-button"
-		class:is-pending={audioPart.pending === button}
-		style="--category-color: var(--muted-foreground);"
-		aria-label="New {AUDIO_BUTTON_LABELS[button]} track"
-		aria-busy={audioPart.pending === button}
-		data-audio-button={button}
-		use:press={{ onPress: () => tapAudioButton(button) }}
-	>
-		<span class="audio-button-icon" aria-hidden="true">
-			{#if button === 'guitar'}<Guitar />{:else if button === 'bass'}<IconNodeGlyph iconNode={UPRIGHT_BASS} />{:else}<Mic />{/if}
-		</span>
-		<span class="category-name">{AUDIO_BUTTON_LABELS[button]}</span>
 	</button>
 {/snippet}
 
@@ -1653,7 +1625,7 @@
 		class:charging={hold.chargingFolder === folder}
 		class:picked={hold.pickedFolder === folder}
 		style="--k: {sectionInkOf?.get(folder.toLowerCase()) || sectionPresets[0]?.vendorColor || activeColor};"
-		use:press={pickingDefault ? { disabled: true } : hold.sectionPress(folder, sectionPresets)}
+		use:press={pickingPatch ? { disabled: true } : hold.sectionPress(folder, sectionPresets)}
 	>
 		{#if hold.chargingFolder === folder}
 			<span
@@ -1680,43 +1652,23 @@
 	aria-label="Instrument browser"
 	style="--accent: {activeColor}; --grid-pad: {GRID_PADDING}px; --grid-gap: {GRID_GAP}px;"
 >
-	<!-- Persistent category rail (always visible, both collapsed and open):
-	     three bands whatever the count — Recent + the Places split across them
-	     by `railBands`, Record leading the first (browser-places plan §2) —
-	     aligned to the main content rows, matte-slab styling. Tapping a slab
-	     opens + drills into that Place. -->
-	<div class="vendor-buttons places-rail" aria-label="Instrument categories">
-		{#each placeRail as band, b (b)}
-			<div class="button-group">
-				{#if b === 0}{@render recordSlot()}{/if}
-				{#each band as v (typeof v === 'string' ? v : (v?.id ?? 'recent'))}
-					{#if v === null}
-						{#if railRecent}
-							{@const isSel = isExpanded && selectedVendorId === 'recent'}
-							<button
-								class="selection-button category-button"
-								class:selected={isSel}
-								style="--category-color: {trackInk(railRecent.color, paintModeReactive())};"
-								onpointerdown={() => tapRailCategory(railRecent)}
-							>
-								<span class="category-name">{railRecent.name}</span>
-							</button>
-						{:else}
-							<div class="selection-button category-button placeholder">
-								<span class="category-name">Recent</span>
-							</div>
-						{/if}
-					{:else if typeof v === 'string'}
-						{@render audioButton(v)}
-					{:else}
-						{@render railButton(v)}
-					{/if}
-				{/each}
-			</div>
-		{/each}
-	</div>
+	<!-- Always here, closed or open. -->
+	<SidebarRail
+		expanded={isExpanded}
+		openId={isExpanded && !isScale ? selectedVendorId : null}
+		recentColor={recentVendor.color}
+		{unavailable}
+		actions={setupActions}
+		onTap={tapButton}
+		onClose={leaveBrowser}
+		onLockToggle={handleLockToggle}
+	/>
 
-	{#if isExpanded}
+	{#if isExpanded && settingUp}
+		<div class="pane">
+			<SidebarSetup actions={setupActions} placeOf={(key) => placeByKey.get(key)} />
+		</div>
+	{:else if isExpanded}
 		<!-- Right pane: breadcrumb bar + the one-layer-at-a-time stage -->
 		<div class="pane">
 			<div class="bar">
@@ -1745,8 +1697,8 @@
 						<div class="replace-pill" aria-label="Replacing audio clip">Replace clip</div>
 					{:else if isReplacingInstrument}
 						<div class="replace-pill" aria-label="Replacing instrument">Replace inst</div>
-					{:else if pickingDefault}
-						<div class="replace-pill">Pick default</div>
+					{:else if pickingPatch}
+						<div class="replace-pill">Pick a patch</div>
 					{:else if showSourceSwitch}
 						<!-- Four-way browse switch (Places only), by what you'll do
 						     with a pick: Instrument = a Place's presets (MIDI track),
@@ -1814,9 +1766,9 @@
 						<ScalePicker {keyDetect} />
 					</div>
 				{:else if !selectedVendorId}
-					<!-- No category chosen yet: prompt (rail is how you pick) -->
+					<!-- Nothing chosen yet: the sidebar is how you pick. -->
 					<div class="layer prompt">
-						<span>Pick a category from the rail to start browsing.</span>
+						<span>{placeVendors.length ? 'Tap a button in the sidebar to browse it.' : 'The sidebar has no folder yet. Tap + to add one.'}</span>
 					</div>
 				{:else if screen === 'folders'}
 					<!-- Folder tiles — adaptive grid -->
@@ -2022,189 +1974,6 @@
 		background: var(--browser-bg-primary, #16181d);
 		overflow: hidden;
 	}
-	/* Inner surface (rail + pane) carries the card border/radius so the padded
-	   safe-area gutter stays transparent, matching the main layout. */
-	.drill-browser.expanded .vendor-buttons,
-	.drill-browser.expanded .pane {
-		min-height: 0;
-	}
-
-	/* ── Persistent category rail (ported verbatim from VendorButtonGrid) ── */
-	.vendor-buttons {
-		flex-shrink: 0;
-		display: flex;
-		flex-direction: column;
-		height: 100%;
-		width: 100%;
-		gap: var(--spacing-lg); /* Same gap as main content rows */
-		padding: 0;
-		scrollbar-width: none;
-		-ms-overflow-style: none;
-	}
-	.vendor-buttons::-webkit-scrollbar { display: none; }
-	/* When open, the rail keeps EXACTLY the closed --sidebar-width so buttons
-	   don't visibly shrink on open. The divider + gap live on the pane instead,
-	   not as rail padding (which would eat into the button width). */
-	.drill-browser.expanded .vendor-buttons {
-		width: var(--sidebar-width, 120px);
-	}
-
-	/* Button group — each group aligns with a main content row */
-	.button-group {
-		display: flex;
-		flex-direction: column;
-		gap: var(--spacing-xs);
-		flex: 1;
-		min-height: 0;
-	}
-	/* Every tile in a band starts from the touch floor and shares the rest
-	   equally, the Record slot included (the user, 2026-11-13). From a zero
-	   basis a button's padding and border (18px) came off the band before
-	   the split, so Record measured 95px beside 113px Places and the FX
-	   section's thirds had nothing to line up with. */
-	.button-group .selection-button {
-		flex: 1 1 var(--height-touch, 44px);
-		min-height: 0;
-	}
-	/* The Places rail's floor for touch (browser-places plan §2): buttons share
-	   their band's height down to the touch floor and no further; past it the
-	   band scrolls. Only a rail of many Places ever reaches it — at today's
-	   eight buttons neither rule changes a pixel. */
-	.vendor-buttons.places-rail .button-group {
-		overflow-y: auto;
-		scrollbar-width: none;
-	}
-	.vendor-buttons.places-rail .button-group::-webkit-scrollbar {
-		display: none;
-	}
-	.vendor-buttons.places-rail .button-group .selection-button {
-		min-height: var(--height-touch, 44px);
-	}
-
-	/* Category slab: transparent/near-black fill, colored ink hairline + colored
-	   name (the identity is carried by the outline + text, not a fill wash).
-	   NO blur, NO drop-shadow. */
-	.selection-button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 100%;
-		/* Small floor only — height comes from `flex: 1` inside each group so the
-		   rail always fits its container (no viewport-coupled 10dvh that could
-		   overflow a shorter, safe-area-padded box). */
-		min-height: 36px;
-		padding: var(--spacing-sm) var(--spacing-xs);
-		background: transparent;
-		border: 1px solid color-mix(in oklab, var(--category-color, var(--line)) 55%, transparent);
-		border-radius: var(--radius-md);
-		color: var(--browser-text-primary);
-		text-align: center;
-		font-size: var(--text-xl);
-		font-weight: var(--font-weight-semibold);
-		letter-spacing: -0.01em;
-		transition: background-color var(--t-fast) var(--ease-precise),
-			border-color var(--t-fast) var(--ease-precise),
-			box-shadow var(--t-fast) var(--ease-precise);
-		cursor: pointer;
-		line-height: 1.2;
-		word-break: break-word;
-		hyphens: auto;
-		overflow: hidden;
-	}
-	.category-button {
-		justify-content: center;
-		position: relative;
-		overflow: hidden;
-	}
-	.category-name {
-		color: var(--category-color, var(--foreground));
-		z-index: 1;
-		/* Sized to fit the longest single-word label ("Recent") on one line at
-		   the 120px rail width — avoids the mid-word wrap. */
-		font-size: var(--text-2xl);
-		font-weight: var(--font-weight-bold);
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
-		pointer-events: none;
-	}
-	.audio-button {
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-	.audio-button-icon {
-		color: var(--category-color);
-		pointer-events: none;
-	}
-	.audio-button-icon :global(svg) {
-		display: block;
-		width: 1.75rem;
-		height: 1.75rem;
-	}
-	.audio-button.is-pending { opacity: 0.5; }
-	.selection-button:hover { border-color: var(--category-color); }
-	/* Selected = 2px vendor-ink outline + ring + glow over a near-transparent
-	   fill (identity stays in the outline, not a color wash). */
-	.selection-button.selected {
-		background: color-mix(in oklab, var(--category-color) 8%, transparent);
-		border-width: 2px;
-		border-color: var(--category-color);
-		box-shadow: 0 0 0 1px var(--category-color),
-			0 0 12px color-mix(in oklab, var(--category-color) 50%, transparent);
-		font-weight: var(--font-weight-bold);
-	}
-	.selection-button.selected .category-name {
-		color: color-mix(in oklab, var(--category-color) 75%, white);
-		font-weight: var(--font-weight-bold);
-	}
-	/* One full share of the group, as it was before the section switches
-	   briefly took half of it. */
-	.record-button-container {
-		flex: 1 1 var(--height-touch, 44px);
-		min-height: 0;
-		width: 100%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--spacing-sm);
-	}
-	/* While open the slot is the close X and the lock, side by side: two
-	   fields of one size, level with the header's controls. */
-	.record-button-container.open {
-		align-items: flex-start;
-		padding-top: var(--spacing-md);
-	}
-	.record-button-container .close-x,
-	.record-button-container .lock {
-		flex: 1 1 0;
-		min-width: 0;
-		height: var(--height-comfortable);
-		border-radius: 12px;
-		border: 1px solid var(--browser-border, #2a2e37);
-		background: var(--browser-bg-primary, #16181d);
-	}
-	.selection-button.placeholder {
-		opacity: 0.3;
-		pointer-events: none;
-	}
-
-	/* Big red X that replaces the Record button while the browser is open — the
-	   one-tap close, in the top rail slot. No circle/border: just the glyph. */
-	.close-x {
-		width: 100%;
-		height: 100%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border: none;
-		background: transparent;
-		color: #ff3b30;
-		cursor: pointer;
-		touch-action: manipulation;
-		transition: color 0.12s, transform 0.1s;
-	}
-	.close-x:hover { color: #ff5b52; }
-	.close-x:active { transform: scale(0.9); }
-
 	/* ── Right pane ───────────────────────────────────────────── */
 	.pane {
 		flex: 1 1 auto;
@@ -2244,24 +2013,6 @@
 		grid-template-columns: 1fr;
 		gap: var(--spacing-sm);
 	}
-	.icon-btn {
-		width: 100%;
-		height: 100%;
-		display: grid;
-		place-items: center;
-		border-radius: 12px;
-		border: 1px solid var(--browser-border, #2a2e37);
-		background: var(--browser-bg-primary, #16181d);
-		color: var(--foreground, #eef0f4);
-		cursor: pointer;
-	}
-	.icon-btn:active { transform: scale(0.94); }
-	.icon-btn.lock.on {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: #0c0d10;
-	}
-
 	/* Segmented switch — the top-bar three-way browse switch (Instrument | Simpler | Clip; ids midi | simpler | audio). */
 	.seg-switch {
 		grid-column: 1;
@@ -2319,66 +2070,12 @@
 		height: 24px;
 	}
 
-	/* The phone (ADR-503) has Rec in its tab bar, so the closed rail draws
-	   none of its own (open, the slot is the close X and the Lock), and its
-	   Places are one grid of equal rows rather than the iPad's three bands,
-	   which would stretch whichever band Rec left. */
-	:global([data-phone-layout]) .drill-browser:not(.expanded) .record-button-container {
-		display: none;
-	}
-	:global([data-phone-layout]) .drill-browser:not(.expanded) .places-rail {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		grid-auto-rows: minmax(var(--height-touch, 44px), 1fr);
-		gap: var(--spacing-sm);
-		overflow-y: auto;
-	}
-	:global([data-phone-layout]) .drill-browser:not(.expanded) .places-rail .button-group {
-		display: contents;
-	}
-	/* The phone on its side (ADR-503): 393 points of height. Closed, the
-	   Browse tab's rail is a grid of Place tiles, four across, rather than a
-	   stack of rows two inches wide and a finger tall. Open, the rail is one
-	   slim column that scrolls, the close X and the Lock a short row at its
-	   head, and the bar and the type step down so the stage keeps the height. */
+	/* The phone on its side (ADR-503): 393 points of height, so the bar and
+	   the type step down and the stage keeps the height. */
 	@media (orientation: landscape) {
-		:global([data-phone-layout]) .drill-browser:not(.expanded) .places-rail {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-		}
-		:global([data-phone-layout]) .drill-browser .category-name {
-			font-size: var(--text-base);
-		}
-
 		:global([data-phone-layout]) .drill-browser.expanded {
 			padding: max(env(safe-area-inset-top, 0px), 8px) max(env(safe-area-inset-right, 0px), 8px)
 				max(env(safe-area-inset-bottom, 0px), 8px) max(env(safe-area-inset-left, 0px), 8px);
-		}
-		:global([data-phone-layout]) .drill-browser.expanded .vendor-buttons {
-			width: 96px;
-			gap: var(--spacing-xs);
-			overflow-y: auto;
-		}
-		:global([data-phone-layout]) .drill-browser.expanded .button-group {
-			display: contents;
-		}
-		:global([data-phone-layout]) .drill-browser.expanded .button-group .selection-button {
-			flex: 0 0 var(--height-touch, 44px);
-			padding: 0 var(--spacing-xs);
-		}
-		:global([data-phone-layout]) .drill-browser.expanded .record-button-container {
-			flex: 0 0 var(--height-touch, 44px);
-			padding-top: 0;
-			align-items: stretch;
-			gap: var(--spacing-xs);
-		}
-		:global([data-phone-layout]) .drill-browser.expanded .record-button-container .close-x,
-		:global([data-phone-layout]) .drill-browser.expanded .record-button-container .lock {
-			height: 100%;
-			border-radius: var(--radius-md);
-		}
-		:global([data-phone-layout]) .drill-browser.expanded .record-button-container :global(svg) {
-			width: 22px;
-			height: 22px;
 		}
 		:global([data-phone-layout]) .drill-browser.expanded .pane {
 			margin-left: var(--spacing-sm);
@@ -3067,71 +2764,6 @@
 	}
 	@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 	@media (prefers-reduced-motion: reduce) { .loading-bar { animation: none; opacity: 0.5; } }
-	/* ---- Live skin: the rail reads like Live's browser sidebar — flat
-	   SurfaceBackground rows, 1px dark border, light-grey normal-case
-	   labels, the selected row in SelectionBackground with dark text.
-	   The category colour survives as a 4px swatch on the leading edge
-	   (Live's clip-colour chip idiom) instead of tinting the whole slab. */
-	:global([data-grammar="flat"]) .selection-button {
-		background: var(--card);
-		/* One rail (2026-12-02, the user's call): the tiles carry no edge
-		   and close up to a hairline of the page between them, so the
-		   rail no longer breaks where the rows beside it do. */
-		border: 1px solid transparent;
-		border-radius: 0;
-		box-shadow: none;
-		padding: var(--spacing-sm) var(--spacing-sm) var(--spacing-sm) calc(var(--spacing-sm) + 4px);
-	}
-	:global([data-grammar="flat"]) .category-button::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		top: 0;
-		bottom: 0;
-		width: 4px;
-		background: var(--category-color, transparent);
-		pointer-events: none;
-	}
-	:global([data-grammar="flat"]) .category-name {
-		color: var(--label);
-		/* 18px on the 120px rail; a narrower rail (a smaller screen) scales
-		   it down so "Recent" still fits on one line. */
-		font-size: min(var(--text-lg), calc(var(--sidebar-width) * 0.17));
-		font-weight: var(--font-weight-medium);
-		text-transform: none;
-		letter-spacing: 0;
-	}
-	:global([data-grammar="flat"]) .vendor-buttons,
-	:global([data-grammar="flat"]) .button-group {
-		gap: 1px;
-	}
-	/* The phone's rail is a grid of separate tiles: they keep their edge. */
-	:global([data-grammar="flat"] [data-phone-layout]) .selection-button {
-		border-color: var(--line-strong);
-		border-radius: 2px;
-	}
-	:global([data-grammar="flat"]) .selection-button:hover {
-		border-color: transparent;
-		background: var(--popover);
-	}
-	:global([data-grammar="flat"]) .selection-button.selected {
-		background: var(--flat-selection);
-		border: 1px solid transparent;
-		box-shadow: none;
-	}
-	:global([data-grammar="flat"]) .selection-button.selected .category-name {
-		color: var(--flat-selection-fg);
-		font-weight: var(--font-weight-medium);
-	}
-	/* Placeholder (no such category yet) = Live's disabled text on the same
-	   field, not a 30% ghost. */
-	:global([data-grammar="flat"]) .selection-button.placeholder {
-		opacity: 1;
-	}
-	:global([data-grammar="flat"]) .selection-button.placeholder .category-name {
-		color: var(--flat-disabled-fg);
-	}
-
 	/* ---- Live skin: the EXPANDED browser (bar, crumbs, tiles, sections,
 	   scale picker). Same grammar as the rail above: flat SurfaceBackground
 	   fields with 1px dark borders and 2px radii; no glow, wash, gradient
@@ -3141,31 +2773,8 @@
 	   solid clip fill with ClipText on it. Everything below is scoped to
 	   the flat grammar — the GRATICULE render is untouched. */
 
-	/* Close X: the rec red of the active palette (ChosenRecord), no
-	   separate hover tint. */
-	:global([data-grammar="flat"]) .close-x,
-	:global([data-grammar="flat"]) .close-x:hover {
-		color: var(--act-rec);
-	}
-	:global([data-grammar="flat"]) .record-button-container .close-x {
-		border-radius: 2px;
-		border-color: var(--line-strong);
-		background: var(--surface-well);
-	}
-
-	/* Bar and rail controls: lock + segmented browse switch + replace pill are
-	   flat control fields; the ON fill keeps the vendor accent (--accent
-	   is inlined per category) but carries ClipText, not the hard-coded
-	   #0c0d10. */
-	:global([data-grammar="flat"]) .icon-btn {
-		border-radius: 2px;
-		border-color: var(--line-strong);
-		background: var(--surface-well);
-		color: var(--foreground);
-	}
-	:global([data-grammar="flat"]) .icon-btn.lock.on {
-		color: var(--flat-clip-text);
-	}
+	/* Bar: the segmented browse switch and the replace pill are flat control
+	   fields. */
 	:global([data-grammar="flat"]) .seg-switch {
 		border-radius: 2px;
 		border-color: var(--line-strong);

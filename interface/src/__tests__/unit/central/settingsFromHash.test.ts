@@ -4,6 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 import { settingsStore, openSettingsFromHash } from '$lib/stores/v6/settingsStore.svelte';
 
 describe('openSettingsFromHash', () => {
@@ -13,10 +14,10 @@ describe('openSettingsFromHash', () => {
 	});
 
 	it('opens Settings where it was left on #settings', () => {
-		settingsStore.section = 'places';
+		settingsStore.section = 'grooves';
 		expect(openSettingsFromHash('#settings')).toBe(true);
 		expect(settingsStore.open).toBe(true);
-		expect(settingsStore.section).toBe('places');
+		expect(settingsStore.section).toBe('grooves');
 	});
 
 	it('opens on the section named', () => {
@@ -31,11 +32,21 @@ describe('openSettingsFromHash', () => {
 	});
 
 	it('reads a section name from before ADR-534 as the section that took it over', () => {
-		settingsStore.section = 'places';
+		settingsStore.section = 'grooves';
 		expect(openSettingsFromHash('#settings/general')).toBe(true);
 		expect(settingsStore.section).toBe('recording');
 		expect(openSettingsFromHash('#settings/features')).toBe(true);
 		expect(settingsStore.section).toBe('integrations');
+	});
+
+	it('opens the sidebar’s own setup where the address named the folders', () => {
+		for (const hash of ['#settings/places', '#settings/library']) {
+			browserModeStore.closeSidebarSetup();
+			settingsStore.openSettings();
+			expect(openSettingsFromHash(hash)).toBe(true);
+			expect(settingsStore.open).toBe(false);
+			expect(browserModeStore.sidebarSetup).toMatchObject({ at: null });
+		}
 	});
 
 	it('leaves any other hash alone', () => {

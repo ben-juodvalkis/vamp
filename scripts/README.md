@@ -6,7 +6,7 @@ Development and content automation scripts for the Live Looping System.
 
 ### The Places catalog (`generate-places-catalog.ts`, `places-diff.ts`)
 Since 2026-09-26 the interface server builds the browser's catalog at runtime
-for the Places ticked in Settings and serves it over `/api/places/*`. The
+for the folders in its sidebar and serves it over `/api/places/*`. The
 script warms that cache by hand (`npm run generate-places`), and
 `npm run places:diff` compares a catalog built from Live's index with one
 built from the disk. See `scripts/CLAUDE.md` for the details.

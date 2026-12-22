@@ -3,8 +3,9 @@
  *
  * A static build has no server, so every route the page reaches is answered
  * here: the Places catalog from the demo's own library
- * (`scripts/shot/demo-catalog.mjs`), the Settings list and the network card
- * from the harness's fixtures (`scripts/shot/screenshot-page.mjs`). What needs the Mac's disk or
+ * (`scripts/shot/demo-catalog.mjs`), the sidebar, the folders its setup
+ * offers and the network card from the harness's (`scripts/shot/sidebar.mjs`,
+ * `screenshot-page.mjs`). What needs the Mac's disk or
  * Live's index (sample peaks, reverb IRs, similar samples, grooves) answers
  * the way that route does on a Mac without the file: a 404 the UI already
  * draws as "not available".
@@ -12,9 +13,13 @@
 
 import placesList from '$shot/fixtures/places-list.json';
 import { demoPlaceFiles } from '$shot/demo-catalog.mjs';
+import { createSidebar } from '$shot/sidebar.mjs';
 
 /** The demo's own library: a few presets per rail button (`demo-catalog.mjs`). */
 const PLACE_FILES: Record<string, unknown> = demoPlaceFiles();
+
+/** The visitor's own, until the page is loaded again. */
+const sidebar = createSidebar();
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -36,9 +41,10 @@ function emptyPlace(name: string) {
 	};
 }
 
-export function demoApiResponse(url: URL): Response {
+export function demoApiResponse(url: URL, init?: RequestInit): Response {
 	const path = url.pathname;
 
+	if (path === '/api/sidebar') return json(sidebar.answer(init?.body ? JSON.parse(String(init.body)) : undefined));
 	if (path === '/api/places/list') {
 		return json({
 			firstRun: false,

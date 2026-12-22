@@ -41,9 +41,9 @@ export interface CategoryScansOptions {
 	inline: boolean;
 	/** The card palette the child tints items with. */
 	colors: () => Record<string, string | undefined>;
-	/** Whether the Packs button is ticked: only then is the Packs scan worth its 60,000 rows. */
+	/** Whether the sidebar has a Packs button: only then is the Packs scan worth its 60,000 rows. */
 	packsWanted: () => boolean;
-	/** A scan landed from the child (or the child failed and the next build runs inline): rebuild the ticked categories. */
+	/** A scan landed from the child (or the child failed and the next build runs inline): rebuild the categories. */
 	onLanded: (why: string) => void;
 }
 
@@ -122,8 +122,8 @@ export class CategoryScans {
 	}
 
 	/**
-	 * Every category's tree, and the Packs' when that button is ticked, built
-	 * by `scripts/scan-categories.ts` at low priority. When it lands the ticked
+	 * Every category's tree, and the Packs' when the sidebar has them, built
+	 * by `scripts/scan-categories.ts` at low priority. When it lands the
 	 * categories rebuild from it; one asked for meanwhile runs after it. If
 	 * the child cannot run, the scans move to the caller's thread for good.
 	 */

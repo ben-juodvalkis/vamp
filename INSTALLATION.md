@@ -91,7 +91,8 @@ This runs the setup check, starts the bridge and the web app, and opens the page
 
 - Live has the Vamp control surface
 - the Vamp Devices folder is a Place in Live
-- which Places the browser shows (your User Library and every Pack, to start)
+- the browser's sidebar (one button to start, Live's Sounds; its **+** adds your own folders
+  and audio tracks)
 - a foot switch, if you have one
 
 Settings stays one tap away afterwards, from the gear in the master track's view, and on the

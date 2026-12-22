@@ -53,7 +53,7 @@ instruments and kits; Simpler its samples and audio clips, landing on a fresh
 Simpler; Clip those plus its MIDI clips, landing as a clip; Effect its audio
 and MIDI effect presets, added to the selected track's chain (or the scoped
 drum pad's). A MIDI clip has no audio for a Simpler, so only Clip lists it.
-Effects show only from ticked Places: Live's factory effect presets are not
+Effects show only from folders in the sidebar: Live's factory effect presets are not
 offered as one. (Internally the modes are `midi | simpler | audio | effects`.)
 A Place's samples live in its `Samples` folder by convention; the switch opens
 that folder directly.
@@ -75,13 +75,13 @@ clip is colored audio and records no role.
 ## 2. The catalog
 
 Since 2026-09-26 the interface server builds the catalog itself, while it runs,
-for the Places ticked in Settings (`interface/src/lib/server/places/service.ts`),
-and serves it over `/api/places/*`. The ticks are saved in `logs/places.json`;
-a Mac with nothing saved starts with the Places under `paths.sidebarRoot`
-ticked. `catalog.source` picks the reader: `disk` (the scan below, the
+for the folders in the browser's sidebar (`interface/src/lib/server/places/service.ts`),
+and serves it over `/api/places/*`. The sidebar is saved in `logs/sidebar.json`
+(ADR-579); a Mac with nothing saved starts with the Places under
+`paths.sidebarRoot`, or without that folder one button, Live's own Sounds. `catalog.source` picks the reader: `disk` (the scan below, the
 default) or `index` (Live's own index, about a hundred times faster; the
 disk scan stands in whenever the index cannot answer). A Place added in Live,
-a tick, or an index write reaches every open page within seconds
+a sidebar change, or an index write reaches every open page within seconds
 (`/api/places/events`). `npm run generate-places` warms the cache by hand;
 `npm run places:diff` compares the two readers. The disk scan measured
 2026-09-24 on the rig: 26 s cold, 9.7 s forced with the per-file kind cache,
@@ -128,12 +128,11 @@ thumbnails for samples and clips are baked too (ADR-401,
 1. Put the files in a Place (a new folder under `<sidebarRoot>` for a new
    Place). Presets anywhere inside it; samples and clips under its `Samples/`.
 2. A new Place: add the folder to Live's browser sidebar (**Places → Add
-   Folder…**). The rail follows Live's sidebar order, so drag it where you
-   want its button.
-3. Tick it in Settings (the gear in the System view). The rail follows within
-   seconds. A file added to a ticked Place is listed once Live's index has
+   Folder…**).
+3. Add its button: the sidebar's **+**, then the folder, then drag it where
+   you want it (ADR-579). A file added to a folder in the sidebar is listed once Live's index has
    it, with the index source; with the disk source, on the next rebuild (a
-   tick, a change at the Place's top level, or `POST /api/places/rebuild`).
+   sidebar change, a change at the Place's top level, or `POST /api/places/rebuild`).
 4. **A file added while Live is running loads after the next set load or a
    Live restart.** The surface walks Live's browser once per surface lifetime
    (`BrowserCache`; Live has no browser-changed signal), and a set load
@@ -208,7 +207,8 @@ change, and renames it to the tile's name (a Hybrid Reverb becomes
 Live's factory settings. To change what a tile loads, change the device's
 default in Live (right-click its title bar → Save as Default Preset).
 Racks, plug-in presets and Max devices are files, and load through the
-browser by name from the effects folder chosen in Settings → Library (the
+browser by name from the effects folder (Live's Audio Effects unless
+`logs/effects.json` or `catalog.effectsPlace` names one, ADR-550) (the
 amp racks, Note Chance and the Max effects since 2026-11-01, ADR-498; from
 the Vamp Devices Place 2026-10-26 to then; `paths.effectPresetsBase`, the
 User Library folder they loaded from before, is gone). Not there, the tile
@@ -218,9 +218,8 @@ cannot load and says so.
 
 ### 8.1 The rail shows only Recent
 
-Nothing is ticked in Settings, or the Mac's server is not answering
-`/api/places/index.json`. Open Settings (the gear in the System view) and tick
-the Places; `npm run places:diff` and `npm run generate-places` report what the
+Every button was removed, or the Mac's server is not answering
+`/api/sidebar`. Add buttons with the sidebar's **+**; `npm run places:diff` and `npm run generate-places` report what the
 server would build.
 
 ### 8.2 A Place is missing, or in the wrong place on the rail

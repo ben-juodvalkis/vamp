@@ -43,10 +43,12 @@ const PHONE_VIEWPORT = { width: 393, height: 852 };
 /** A tap on one of the phone layout's tabs. */
 const phoneTab = (tab) => ({ click: `[data-phone-tab="${tab}"]` });
 
-/** A Place's button on the browser rail. */
+/** A button in the browser's sidebar. */
 const railPlace = (name) => `.places-rail .category-button:has(:text-is("${name}"))`;
 const presetTile = (name) => `.preset-tile:has-text("${name}")`;
-/** One of the fixture Synth Place's patches made its default by a hold, the browser open on it. */
+/** The + at the sidebar's end. */
+const OPEN_SIDEBAR_SETUP = { click: '.places-rail .add' };
+/** One of the fixture Synth's patches made its button's by a hold, the browser open on it. */
 const SET_DEFAULT = [
 	{ click: railPlace('Synth') },
 	{ click: '.folder-tile:has-text("Lead")' },
@@ -140,22 +142,48 @@ export const VIEWS = {
 		prefs: { [P.transport]: '1' },
 		features: { totalmix: { enabled: true, available: false, reason: 'TotalMix not answering' } }
 	},
-	// A Place's default patch (ADR-577). Both need --fixture-data, whose Synth
-	// holds the patch.
+	// A button's patch (ADR-577). These need --fixture-data, whose Synth holds
+	// the patch.
 	'place-default': {
-		description: 'Synth tapped with the browser closed: its default loaded and outlined, the browser open on its folder.',
+		description: 'Synth tapped with the browser closed: its patch loaded and outlined, the browser open on its folder.',
 		prefs: {},
 		steps: [...SET_DEFAULT, { click: '.close-x' }, { click: railPlace('Synth') }]
 	},
-	'place-default-settings': {
-		description: 'Settings → Library: the default patches (Synth has one) and the inputs of Guitar, Bass and Mic.',
+	// The sidebar's own setup (ADR-579), with --fixture-data.
+	'sidebar-add': {
+		description: 'The + in the sidebar: what a new button can be, beside the sidebar.',
 		prefs: {},
-		steps: [...SET_DEFAULT, { click: '.close-x' }, { hash: '#settings/places' }]
+		steps: [OPEN_SIDEBAR_SETUP]
 	},
-	'place-default-pick': {
-		description: 'The browser opened from Settings to pick Synth\'s default.',
+	'sidebar-find': {
+		description: 'The + in the sidebar, its folders narrowed to "drum".',
 		prefs: {},
-		steps: [{ hash: '#settings/places' }, { click: '[data-default-place="place:synth"] .set-btn:last-child' }]
+		steps: [OPEN_SIDEBAR_SETUP, { fill: '#sidebar-find', text: 'drum' }]
+	},
+	'sidebar-folder': {
+		description: 'A folder button\'s page: Synth, with the patch its tap loads.',
+		prefs: {},
+		steps: [...SET_DEFAULT, { click: '.close-x' }, OPEN_SIDEBAR_SETUP, { click: railPlace('Synth') }]
+	},
+	'sidebar-patch': {
+		description: 'Choosing the patch Synth\'s tap loads, from its page.',
+		prefs: {},
+		steps: [OPEN_SIDEBAR_SETUP, { click: railPlace('Synth') }, { click: '.chip:has-text("Choose a patch")' }]
+	},
+	'sidebar-audio': {
+		description: 'An audio button\'s page: Guitar, its input and its effect.',
+		prefs: {},
+		steps: [OPEN_SIDEBAR_SETUP, { click: railPlace('Guitar') }]
+	},
+	'sidebar-moved': {
+		description: 'Synth dragged up over three buttons.',
+		prefs: {},
+		steps: [OPEN_SIDEBAR_SETUP, { drag: railPlace('Synth'), by: [0, -200] }]
+	},
+	'sidebar-removed': {
+		description: 'Perc removed: the line at the foot, with its Undo.',
+		prefs: {},
+		steps: [OPEN_SIDEBAR_SETUP, { click: railPlace('Perc') }, { click: '.chip.remove' }]
 	},
 	// The phone layout (ADR-503), at an iPhone 16 Pro's 393 x 852 points. A
 	// view's `viewport` is its size unless --viewport names another; its
@@ -189,6 +217,18 @@ export const VIEWS = {
 		prefs: {},
 		viewport: PHONE_VIEWPORT,
 		steps: [phoneTab('browse')]
+	},
+	'phone-sidebar-add': {
+		description: 'The phone layout: the + in the sidebar, what a new button can be.',
+		prefs: {},
+		viewport: PHONE_VIEWPORT,
+		steps: [phoneTab('browse'), OPEN_SIDEBAR_SETUP]
+	},
+	'phone-sidebar-folder': {
+		description: 'The phone layout: a folder button\'s page.',
+		prefs: {},
+		viewport: PHONE_VIEWPORT,
+		steps: [phoneTab('browse'), OPEN_SIDEBAR_SETUP, { click: railPlace('Synth') }]
 	},
 	'phone-landscape': {
 		description: 'The phone layout turned sideways (852x393): the Mix tab, short strips.',
@@ -1183,16 +1223,13 @@ export const TOURS = {
 		]
 	},
 	// The full-page Settings (plan.md §11): the setup that left the System
-	// view on 2026-09-26, behind the gear in Transport's corner — General,
-	// Places and Connection down a sidebar (tabs under 760px). Cropped to the
+	// view on 2026-09-26, behind the gear in Transport's corner, its
+	// sections down a sidebar (tabs under 760px). Cropped to the
 	// page itself, which covers the app; the layout check still measures the
 	// System view underneath, which is what the gear left. The gear is clicked
 	// through the DOM, because at phone width the app's layout draws it off
 	// screen. A state's `firstRun: true` has the fixture listing say the Mac
-	// has saved nothing, which opens Settings by itself as the checklist. The
-	// listing is the rig's own (fixtures/places-list.json): Live's categories
-	// and Packs as one source (ADR-493), 21 Places, 7 ticked, and the User
-	// Library.
+	// has saved nothing, which opens Settings by itself as the checklist.
 	settings: {
 		description: 'The full-page Settings, opened from the gear in the System view.',
 		crop: '[data-debug="settings-page"]',
@@ -1212,16 +1249,6 @@ export const TOURS = {
 				description: 'Settings → Controllers, MIDI controllers switched off — no Move Knob',
 				features: { midiControllers: { enabled: false, available: false, reason: '' } },
 				steps: [...SETTINGS_OPEN, { click: '[data-tab="controllers"]' }]
-			},
-			{
-				name: 'settings-places',
-				description: 'Settings → Library — the effects folder, then the ticked ones first (In the sidebar), then Live’s categories',
-				steps: [...SETTINGS_OPEN, { click: '[data-tab="places"]' }]
-			},
-			{
-				name: 'settings-places-filter',
-				description: 'Settings → Library, filtered to "drum"',
-				steps: [...SETTINGS_OPEN, { click: '[data-tab="places"]' }, { fill: '.set-filter input', text: 'drum' }]
 			},
 			{
 				name: 'settings-grooves',
@@ -1244,7 +1271,7 @@ export const TOURS = {
 				// as the checklist (onboarding.plan.md §7). No steps: the page is
 				// already up, over the master strip.
 				name: 'settings-first-run',
-				description: 'Settings on a first run — the Setup checklist, nothing ticked yet',
+				description: 'Settings on a first run: the Setup checklist, nothing done yet',
 				firstRun: true
 			},
 			{
@@ -1288,10 +1315,10 @@ export const TOURS = {
 			},
 			{
 				name: 'settings-phone-section',
-				description: 'Settings on a phone: one section (Library), with a way back',
+				description: 'Settings on a phone: one section (Grooves), with a way back',
 				viewport: { width: 393, height: 852 },
 				layout: false,
-				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-back"]' }, { click: '[data-tab="places"]' }]
+				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-back"]' }, { click: '[data-tab="grooves"]' }]
 			}
 		]
 	}

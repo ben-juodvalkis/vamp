@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
  * The Places service against a scratch library (onboarding.plan.md §6, §10):
- * the seed from the Sidebar root on a first run, the ticks, the catalogs in
- * the browser's shapes, the cache, and what a rename or an untick does. The
+ * a first run, the sidebar's buttons, the catalogs in the browser's shapes,
+ * the cache, and what a rename or a removed button does. The
  * disk source, with no Live database; the index reader has its own tests.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, s
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPlacesService, loadSource, type PlacesService } from '$lib/server/places/service';
+import { newFolderButton } from '$lib/utils/sidebarButtons';
 import { liveIndexFixture } from '../../../helpers/liveIndexFixture';
 
 // `catalog.effectsPlace` per test; the rest of the config is the repo's.
@@ -30,6 +31,15 @@ let root: string;
 /** The first sidebar Place in the listing: Live's categories come before the Places. */
 const firstPlace = (s: PlacesService) => s.listing().sources.find((x) => x.kind === 'place')!;
 let service: PlacesService | null = null;
+
+/** Make the sidebar show these folders and no others. */
+function show(s: PlacesService, ...keys: string[]): void {
+	for (const b of s.sidebar()) if (b.kind === 'folder' && !keys.includes(b.place)) s.changeSidebar({ op: 'remove', id: b.id });
+	for (const key of keys) {
+		if (s.sidebar().some((b) => b.kind === 'folder' && b.place === key)) continue;
+		s.changeSidebar({ op: 'add', button: newFolderButton(`b-${key}`, { key, name: key.split('/').pop()!, role: null }) });
+	}
+}
 
 function libraryCfg(places: Array<[string, string]>, userLibrary: string): void {
 	const rows = places.map(([name, p], i) => `<UserFolderInfo Id="${i}" Path="${p}" DisplayName="${name}" IconName="" />`).join('\n');
@@ -55,7 +65,7 @@ function make(): PlacesService {
 	vi.stubEnv('LOOPING_CATALOG_SOURCE', 'disk');
 	service = createPlacesService({
 		prefsDir: join(root, 'prefs'),
-		ticksFile: join(root, 'logs', 'places.json'),
+		sidebarFile: join(root, 'logs', 'sidebar.json'),
 		cacheDir: join(root, 'cache'),
 		liveDatabaseDir: null,
 		// Not this Mac's plug-ins: reading the rig's 253 took 1.7 s a service,
@@ -90,7 +100,7 @@ afterEach(() => {
 });
 
 describe('PlacesService, disk source', () => {
-	it('lists every folder Live names, ticks nothing on a first run with no seed, and builds nothing', () => {
+	it('lists every folder Live names, and starts a new user with Sounds alone', () => {
 		const s = make();
 		const listing = s.listing();
 		expect(listing.firstRun).toBe(true);
@@ -99,7 +109,9 @@ describe('PlacesService, disk source', () => {
 		expect(listing.sources.slice(0, 8).map((x) => `${x.kind}:${x.name}`)).toEqual(
 			['Sounds', 'Drums', 'Instruments', 'Audio Effects', 'MIDI Effects', 'Max for Live', 'Clips', 'Packs'].map((n) => `category:${n}`)
 		);
-		expect(listing.sources.some((x) => x.ticked)).toBe(false);
+		expect(listing.sources.filter((x) => x.inSidebar).map((x) => x.key)).toEqual(['category:Sounds']);
+		expect(s.sidebar()).toMatchObject([{ kind: 'folder', name: 'Sounds', patch: null }]);
+		expect(existsSync(join(root, 'logs', 'sidebar.json'))).toBe(false);
 		expect(s.indexJson().places).toEqual([]);
 		// Onboarding's step 2: this checkout's Max devices folder is no Place of the scratch library.
 		expect(listing.m4lDevices.path.endsWith('/Vamp Devices')).toBe(true);
@@ -114,13 +126,13 @@ describe('PlacesService, disk source', () => {
 		expect(m4l.exact).toBe(false);
 	});
 
-	it('a tick builds the Place in the browser shapes, saves the file, ends the first run and bumps once', () => {
+	it('a folder button builds the Place in the browser shapes, saves the list, ends the first run and bumps once', () => {
 		const s = make();
 		const v0 = s.currentVersion;
 		const drum = firstPlace(s);
-		const listing = s.setTicks([drum.key]);
-		expect(listing.firstRun).toBe(false);
-		expect(existsSync(join(root, 'logs', 'places.json'))).toBe(true);
+		s.changeSidebar({ op: 'add', button: newFolderButton('b1', { ...drum, role: null }) });
+		expect(s.listing().firstRun).toBe(false);
+		expect(existsSync(join(root, 'logs', 'sidebar.json'))).toBe(true);
 		expect(s.currentVersion).toBe(v0 + 1);
 
 		const index = s.indexJson();
@@ -137,17 +149,17 @@ describe('PlacesService, disk source', () => {
 		expect(s.fileJson('key.json')).toBeNull();
 	});
 
-	it('serves the cached build on a restart, and drops an unticked Place', () => {
+	it('serves the cached build on a restart, and drops a Place whose button is removed', () => {
 		const s = make();
 		const [drum, key] = s.listing().sources.filter((x) => x.kind === 'place');
-		s.setTicks([drum.key, key.key]);
+		show(s, drum.key, key.key);
 		expect(s.indexJson().places.map((p) => p.id)).toEqual(['drum', 'key']);
 		s.stop();
 
 		const again = make();
 		expect(again.indexJson().places.map((p) => p.id)).toEqual(['drum', 'key']);
 		const before = again.currentVersion;
-		again.setTicks([key.key]);
+		show(again, key.key);
 		expect(again.indexJson().places.map((p) => p.id)).toEqual(['key']);
 		expect(again.currentVersion).toBe(before + 1);
 		expect(again.fileJson('drum.json')).toBeNull();
@@ -156,21 +168,21 @@ describe('PlacesService, disk source', () => {
 	it('a rebuild that comes out the same keeps the served catalog: same ETag, no version bump', () => {
 		const s = make();
 		const drum = firstPlace(s);
-		s.setTicks([drum.key]);
+		show(s, drum.key);
 		const v = s.currentVersion;
 		const tag = s.fileTag('drum.json');
 		// What Live's index write does on the index source: the stamp moves,
 		// nothing in the Place changed. On the disk source the root's mtime does it.
 		const later = new Date(Date.now() + 60_000);
 		utimesSync(join(root, 'Sidebar', 'Drum'), later, later);
-		(s as unknown as { rebuildTicked(why: string): boolean }).rebuildTicked('test');
+		(s as unknown as { rebuildUsed(why: string): boolean }).rebuildUsed('test');
 		expect(s.currentVersion).toBe(v);
 		expect(s.fileTag('drum.json')).toBe(tag);
 
 		// A real change still rebuilds and bumps.
 		preset('Sidebar/Drum/Kits/Kit B.aupreset');
 		utimesSync(join(root, 'Sidebar', 'Drum'), new Date(Date.now() + 120_000), new Date(Date.now() + 120_000));
-		(s as unknown as { rebuildTicked(why: string): boolean }).rebuildTicked('test');
+		(s as unknown as { rebuildUsed(why: string): boolean }).rebuildUsed('test');
 		expect(s.currentVersion).toBe(v + 1);
 		expect(s.fileTag('drum.json')).not.toBe(tag);
 	});
@@ -178,7 +190,7 @@ describe('PlacesService, disk source', () => {
 	it('follows a preset moved deep inside a Place, though the Place folder itself is untouched', () => {
 		const s = make();
 		const drum = firstPlace(s);
-		s.setTicks([drum.key]);
+		show(s, drum.key);
 		const v = s.currentVersion;
 		const top = join(root, 'Sidebar', 'Drum');
 		const topTime = statSync(top).mtime;
@@ -186,7 +198,7 @@ describe('PlacesService, disk source', () => {
 		mkdirSync(join(top, 'Kits', 'Old'));
 		renameSync(join(top, 'Kits', 'Kit A.aupreset'), join(top, 'Kits', 'Old', 'Kit A.aupreset'));
 		utimesSync(top, topTime, topTime);
-		(s as unknown as { rebuildTicked(why: string): boolean }).rebuildTicked('test');
+		(s as unknown as { rebuildUsed(why: string): boolean }).rebuildUsed('test');
 		expect(s.currentVersion).toBe(v + 1);
 		// The Place's tuning may reshape its folders; the moved file's path is the proof.
 		const served = JSON.stringify(s.fileJson('drum.json'));
@@ -197,7 +209,7 @@ describe('PlacesService, disk source', () => {
 	it('follows a Place renamed in Live, and serves it under its new name', () => {
 		const s = make();
 		const drum = firstPlace(s);
-		s.setTicks([drum.key]);
+		show(s, drum.key);
 		libraryCfg([['Drums', join(root, 'Sidebar', 'Drum')]], 'User Library');
 		// The poll is off in tests; a reload is what the poll would do.
 		(s as unknown as { reload(why: string): void }).reload('test');
@@ -205,8 +217,47 @@ describe('PlacesService, disk source', () => {
 	});
 });
 
+describe('PlacesService, the sidebar', () => {
+	it('tells every page of a change', () => {
+		const s = make();
+		const heard: string[] = [];
+		s.subscribe((event) => heard.push(event));
+		const drum = firstPlace(s);
+		s.changeSidebar({ op: 'add', button: newFolderButton('b1', { ...drum, role: null }) });
+		expect(heard).toEqual(['version', 'sidebar']);
+		// A name says nothing about the catalog.
+		s.changeSidebar({ op: 'edit', id: 'b1', set: { name: 'Kits' } });
+		expect(heard).toEqual(['version', 'sidebar', 'sidebar']);
+		s.changeSidebar({ op: 'remove', id: 'long gone' });
+		expect(heard).toHaveLength(3);
+		expect(s.sidebar().map((b) => b.name)).toEqual(['Sounds', 'Kits']);
+	});
+
+	it('marks a patch whose file is gone, and keeps it for when it is back', () => {
+		const s = make();
+		const drum = firstPlace(s);
+		const fullPath = join(root, 'Sidebar', 'Drum', 'Kits', 'Kit A.aupreset');
+		const patch = { name: 'Kit A', path: 'Kits/Kit A.aupreset', fullPath, type: '.aupreset', folder: ['Kits'] };
+		s.changeSidebar({ op: 'add', button: { ...newFolderButton('b1', { ...drum, role: null }), patch } });
+		const held = () => s.sidebar().flatMap((b) => (b.kind === 'folder' && b.id === 'b1' ? [b.patch] : []))[0];
+		expect(held()).toEqual(patch);
+		renameSync(fullPath, `${fullPath}.off`);
+		expect(held()).toEqual({ ...patch, missing: true });
+		s.changeSidebar({ op: 'edit', id: 'b1', set: { name: 'Kits' } });
+		renameSync(`${fullPath}.off`, fullPath);
+		expect(held()).toEqual(patch);
+	});
+
+	it('ends the first run on Finish setup alone', () => {
+		const s = make();
+		s.changeSidebar({ op: 'keep' });
+		expect(s.listing().firstRun).toBe(false);
+		expect(s.sidebar().map((b) => b.name)).toEqual(['Sounds']);
+	});
+});
+
 describe("PlacesService, Live's categories", () => {
-	it('builds a ticked category from the index on a disk-source Mac; each item names its own root', () => {
+	it('builds a category from the index on a disk-source Mac; each item names its own root', () => {
 		const dbDir = join(root, 'Live Database');
 		mkdirSync(dbDir, { recursive: true });
 		const f = liveIndexFixture(join(dbDir, 'Live-files-12300.db'));
@@ -217,12 +268,12 @@ describe("PlacesService, Live's categories", () => {
 		vi.stubEnv('LOOPING_CATALOG_SOURCE', 'disk');
 		service = createPlacesService({
 			prefsDir: join(root, 'prefs'),
-			ticksFile: join(root, 'logs', 'places.json'),
+			sidebarFile: join(root, 'logs', 'sidebar.json'),
 			cacheDir: join(root, 'cache'),
 			liveDatabaseDir: dbDir,
 			auDirs: []
 		});
-		service.setTicks(['category:Sounds']);
+		show(service, 'category:Sounds');
 		const entry = service.indexJson().places.find((p) => p.name === 'Sounds')!;
 		// No Place source: the browser keeps each item's own.
 		expect(entry).toMatchObject({ id: 'sounds', path: '', totalItems: 1 });
@@ -241,7 +292,7 @@ describe("PlacesService, Live's categories", () => {
 		expect(service.catalogRoots()).toEqual(['/Users/me/Packs/Drum Booth']);
 	});
 
-	it("builds a ticked Collection from Live's tags; a Live device loads by class", () => {
+	it("builds a Collection from Live's tags; a Live device loads by class", () => {
 		const dbDir = join(root, 'Live Database');
 		mkdirSync(dbDir, { recursive: true });
 		const f = liveIndexFixture(join(dbDir, 'Live-files-12300.db'));
@@ -255,13 +306,13 @@ describe("PlacesService, Live's categories", () => {
 		vi.stubEnv('LOOPING_CATALOG_SOURCE', 'disk');
 		service = createPlacesService({
 			prefsDir: join(root, 'prefs'),
-			ticksFile: join(root, 'logs', 'places.json'),
+			sidebarFile: join(root, 'logs', 'sidebar.json'),
 			cacheDir: join(root, 'cache'),
 			liveDatabaseDir: dbDir,
 			auDirs: []
 		});
 		expect(service.listing().sources.find((x) => x.kind === 'collection')).toMatchObject({ key: 'collection:4', name: 'Looper FX' });
-		service.setTicks(['collection:4']);
+		show(service, 'collection:4');
 		const entry = service.indexJson().places.find((p) => p.name === 'Looper FX')!;
 		expect(entry).toMatchObject({ id: 'looper-fx', path: '', totalItems: 2 });
 		expect(entry.source).toBeUndefined();
@@ -283,15 +334,15 @@ describe("PlacesService, Live's categories", () => {
 		vi.stubEnv('LOOPING_CATALOG_SOURCE', 'disk');
 		service = createPlacesService({
 			prefsDir: join(root, 'prefs'),
-			ticksFile: join(root, 'logs', 'places.json'),
+			sidebarFile: join(root, 'logs', 'sidebar.json'),
 			cacheDir: join(root, 'cache'),
 			liveDatabaseDir: dbDir,
 			auDirs: [],
 			categoriesInline: false
 		});
 		const landed = new Promise<void>((resolve) => service!.subscribe(() => service!.indexJson().places.some((p) => p.name === 'Sounds') && resolve()));
-		service.setTicks(['category:Sounds']);
-		// The tick returns at once; the build is in the child.
+		show(service, 'category:Sounds');
+		// The change returns at once; the build is in the child.
 		expect(service.indexJson().places).toEqual([]);
 		await landed;
 		expect(service.indexJson().places.find((p) => p.name === 'Sounds')).toMatchObject({ totalItems: 1 });
@@ -307,12 +358,12 @@ describe("PlacesService, Live's categories", () => {
 		vi.stubEnv('LOOPING_CATALOG_SOURCE', 'disk');
 		service = createPlacesService({
 			prefsDir: join(root, 'prefs'),
-			ticksFile: join(root, 'logs', 'places.json'),
+			sidebarFile: join(root, 'logs', 'sidebar.json'),
 			cacheDir: join(root, 'cache'),
 			liveDatabaseDir: dbDir,
 			auDirs: []
 		});
-		service.setTicks(['category:Packs']);
+		show(service, 'category:Packs');
 		const top = service.fileJson('packs.json') as { tree: { folders: Record<string, { external?: string; presets: unknown[]; kinds?: Record<string, number> }> } };
 		const stub = top.tree.folders['Drum Booth'];
 		expect(stub).toMatchObject({ external: 'packs~drum-booth.json', presets: [], kinds: { 'drum-rack': 1 } });
@@ -333,17 +384,17 @@ describe('loadSource', () => {
 });
 
 describe('PlacesService, the effects Place', () => {
-	it('catalogs the effects Place unticked, flagged hidden; ticked, it is on the rail too', () => {
+	it('catalogs the effects Place with no button, flagged hidden; with one, it is on the rail too', () => {
 		effectsPlace = 'Key';
 		const s = make();
 		const [drum, key] = s.listing().sources.filter((x) => x.kind === 'place');
-		s.setTicks([drum.key]);
+		show(s, drum.key);
 		expect(s.indexJson().places.map((p) => [p.id, p.effects ?? false, p.hidden ?? false])).toEqual([
 			['drum', false, false],
 			['key', true, true]
 		]);
 		expect(s.fileJson('key.json')).not.toBeNull();
-		s.setTicks([drum.key, key.key]);
+		show(s, drum.key, key.key);
 		expect(s.indexJson().places.find((p) => p.id === 'key')).toMatchObject({ effects: true, hidden: false });
 	});
 
@@ -357,7 +408,7 @@ describe('PlacesService, the effects Place', () => {
 		const key = s.indexJson().places.find((p) => p.effects);
 		expect(key).toMatchObject({ name: 'Key', hidden: true, source: 'place:Key' });
 		expect(key?.devices).toMatchObject({ Guitar: 'Amps/Guitar.aupreset', Grand: 'Piano/Grand.aupreset' });
-		// Saved on the Mac, beside the ticks: a new service reads it back.
+		// Saved on the Mac, beside the sidebar's buttons: a new service reads it back.
 		service?.stop();
 		expect(make().listing().effectsPlace).toBe('Key');
 		// '' is Live's Audio Effects again, over a config that names a Place.
@@ -387,11 +438,11 @@ describe('PlacesService, the effects Place', () => {
 
 	it('names no effects Place by default on a Mac with no Live index', () => {
 		const s = make();
-		s.setTicks([firstPlace(s).key]);
+		show(s, firstPlace(s).key);
 		expect(s.indexJson().places.some((p) => p.effects)).toBe(false);
 	});
 
-	it("opens + Effect on Live's Audio Effects category by default, ticked or not", () => {
+	it("opens + Effect on Live's Audio Effects category by default, with a button or not", () => {
 		const dbDir = join(root, 'Live Database');
 		mkdirSync(dbDir, { recursive: true });
 		const f = liveIndexFixture(join(dbDir, 'Live-files-12300.db'));
@@ -401,14 +452,14 @@ describe('PlacesService, the effects Place', () => {
 		vi.stubEnv('LOOPING_CATALOG_SOURCE', 'disk');
 		service = createPlacesService({
 			prefsDir: join(root, 'prefs'),
-			ticksFile: join(root, 'logs', 'places.json'),
+			sidebarFile: join(root, 'logs', 'sidebar.json'),
 			cacheDir: join(root, 'cache'),
 			liveDatabaseDir: dbDir,
 			auDirs: []
 		});
-		service.setTicks([firstPlace(service).key]);
+		show(service, firstPlace(service).key);
 		expect(service.indexJson().places.find((p) => p.effects)).toMatchObject({ name: 'Audio Effects', hidden: true, totalItems: 1 });
-		service.setTicks([firstPlace(service).key, 'category:Audio Effects']);
+		show(service, firstPlace(service).key, 'category:Audio Effects');
 		expect(service.indexJson().places.find((p) => p.effects)).toMatchObject({ name: 'Audio Effects', hidden: false });
 	});
 });

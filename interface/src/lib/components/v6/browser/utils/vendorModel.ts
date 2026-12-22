@@ -32,7 +32,7 @@ export const SPECIAL_BUTTON_TYPES = ['scale', 'audio', 'recent'] as const;
  */
 export const VENDOR_BUTTON_INDEX_OFFSET = 3;
 
-/** Find a vendor by its button id (e.g. 'place:drum', 'recent'). */
+/** Find a vendor by its button id (a sidebar button's, or 'recent'). */
 export function findVendorById<T extends { id: string }>(
 	vendors: readonly T[],
 	id: string | null | undefined

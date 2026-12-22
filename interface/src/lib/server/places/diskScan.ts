@@ -3,7 +3,7 @@
  * each item with a kind read from the file itself. This is the catalog
  * builder of `scripts/generate-places-catalog.ts` (the browser-places plan,
  * 2026-09-24) moved into the server on 2026-09-26, where the Places service
- * (`service.ts`) runs it at runtime for any ticked Place — and keeps it as the
+ * (`service.ts`) runs it at runtime for any Place in the sidebar — and keeps it as the
  * fallback when Live's index cannot be read (`indexScan.ts`).
  *
  * **What is in a Place.** Everything the browser can put on a track:

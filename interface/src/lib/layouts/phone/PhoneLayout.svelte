@@ -60,13 +60,9 @@
 		}
 	}
 
-	// Settings asked for a Place's default patch (ADR-577): the browser it opens
-	// is on another tab here.
-	let seenDefaultRequest = browserModeStore.defaultPickRequest;
+	// The sidebar's setup (ADR-579) opened from Settings is on another tab here.
 	$effect(() => {
-		const request = browserModeStore.defaultPickRequest;
-		if (request && request !== seenDefaultRequest) selectTab('browse');
-		seenDefaultRequest = request;
+		if (browserModeStore.sidebarSetup) selectTab('browse');
 	});
 
 	let tracks = $derived(clipStateStore.getVisibleTracks(session.numTracks, session.selectedTrackIndex));

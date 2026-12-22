@@ -1,6 +1,6 @@
 /**
  * Live's audio inputs by the names Live shows (`1/2`, `11/12 Guitar Mic`), for
- * the menus that give the sidebar's Guitar, Bass and Mic theirs (ADR-578).
+ * the page that gives a sidebar's audio button its own (ADR-578, ADR-579).
  * Live names them only on an audio track, so a set without one answers none.
  */
 import { oscRequest } from '$lib/api/connection/oscRequest';

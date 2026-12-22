@@ -1,11 +1,11 @@
 #!/usr/bin/env tsx
 /**
- * The index-versus-disk diff (onboarding.plan.md §10): build every ticked
- * Place twice, from Live's index and from the disk scan, shape both the same
+ * The index-versus-disk diff (onboarding.plan.md §10): build every Place
+ * in the sidebar twice, from Live's index and from the disk scan, shape both the same
  * way, and report every item the two disagree on — present on one side only,
  * or a different kind, plug-in, maker, installed flag or tint.
  *
- *   npm run places:diff                 the ticked Places (or, on a first run, the seed)
+ *   npm run places:diff                 the Places in the sidebar
  *   npm run places:diff -- --all        every folder Live's library lists that exists here
  *   npm run places:diff -- --name Drum  one folder by name
  *   npm run places:diff -- --db <file>  this Live-files-*.db, not the newest
@@ -17,7 +17,7 @@ import { basename, join } from 'node:path';
 import { homedir } from 'node:os';
 import { configPath, configSection, dataDir } from '../interface/src/lib/server/runtimeConfig';
 import { librarySources, readLiveLibrary } from '../interface/src/lib/server/places/liveLibrary';
-import { readTicks, seedTicks } from '../interface/src/lib/server/places/ticks';
+import { readSidebar, seedSidebar } from '../interface/src/lib/server/places/sidebar';
 import {
 	installedAuComponents,
 	loadKindCache,
@@ -47,12 +47,16 @@ function main(): number {
 
 	const lib = readLiveLibrary();
 	const sources = librarySources(lib);
-	const ticks = readTicks(join(dataDir('logs'), 'places.json'));
-	const ticked = ticks.firstRun ? seedTicks(sources, configPath('sidebarRoot')) : ticks.ticked;
+	const sidebarFile = join(dataDir('logs'), 'sidebar.json');
+	const ticksFile = join(dataDir('logs'), 'places.json');
+	const buttons =
+		readSidebar(sidebarFile) ??
+		seedSidebar({ sources, ids: new Map(), roleOf: () => null, ticksFile, sidebarFile, sidebarRoot: configPath('sidebarRoot') }).buttons;
+	const inSidebar = new Set(buttons.flatMap((b) => (b.kind === 'folder' ? [b.place] : [])));
 	// A Live category has no folder to scan from the disk: nothing to compare.
-	const chosen = sources.filter((s) => s.kind !== 'category' && s.kind !== 'collection' && s.present && (only ? s.name === only : all || ticked.has(s.key)));
+	const chosen = sources.filter((s) => s.kind !== 'category' && s.kind !== 'collection' && s.present && (only ? s.name === only : all || inSidebar.has(s.key)));
 	if (!chosen.length) {
-		console.log('nothing to compare: no ticked Place exists here (tick some in Settings, or pass --all / --name)');
+		console.log('nothing to compare: no Place in the sidebar exists here (add one with the + in the sidebar, or pass --all / --name)');
 		return 0;
 	}
 

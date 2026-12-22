@@ -222,7 +222,7 @@ export function installDemo(): void {
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url, location.href);
 		if (url.origin === location.origin && url.pathname.startsWith('/api/')) {
-			return demoApiResponse(url);
+			return demoApiResponse(url, init);
 		}
 		return realFetch(input, init);
 	}) as typeof fetch;

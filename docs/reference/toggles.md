@@ -346,7 +346,7 @@ They shape the Places catalog the Places service builds
 (`interface/src/lib/server/places/service.ts`; before 2026-09-26
 `scripts/generate-places-catalog.ts`, which `npm run dev` / `npm run ipad`
 re-ran on every start). The tuning is part of each catalog's stamp, so an
-edit lands on the next rebuild the service runs (a tick, a `Library.cfg`
+edit lands on the next rebuild the service runs (a sidebar change, a `Library.cfg`
 change, an index write with the index source, or `POST /api/places/rebuild`),
 not on reload. `source` picks the reader, `disk` or `index`.
 

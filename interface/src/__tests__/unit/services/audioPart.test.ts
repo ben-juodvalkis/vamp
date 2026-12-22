@@ -1,4 +1,4 @@
-/** The sidebar's Guitar, Bass and Mic (ADR-578): the track, its input and its amp. */
+/** The sidebar's audio buttons (ADR-578, ADR-579): the track, its input and its effect. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const live = vi.hoisted(() => ({ selected: 'tracks/2', empty: [] as number[], tracks: new Map<string, { name: string }>() }));
@@ -20,8 +20,13 @@ import { addTypeToTrack } from '$lib/services/chainEffects.svelte';
 import { setTrackInput, setTrackName } from '$lib/services/trackCommands';
 import { prepareForPreset } from '$lib/services/trackPreparation';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
+import type { AudioButton } from '$lib/types/sidebar';
 import { v3ErrorBannerStore } from '$lib/stores/v6/v3ErrorBannerStore.svelte';
 
+const audio = (id: string, name: string, input = '', effect: AudioButton['effect'] = ''): AudioButton => ({ id, kind: 'audio', name, color: 'green', input, effect });
+const GUITAR = audio('g', 'Guitar', '3/4', 'guitar');
+const BASS = audio('b', 'Bass', '', 'bass');
+const MIC = audio('m', 'Mic', '1');
 const prepare = vi.mocked(prepareForPreset);
 
 beforeEach(() => {
@@ -31,13 +36,13 @@ beforeEach(() => {
 	live.selected = 'tracks/2';
 	live.empty = [];
 	live.tracks.clear();
-	sidebarStore._resetForTests({ inputs: { guitar: '3/4', mic: '1' } });
+	sidebarStore._resetForTests([GUITAR, BASS, MIC]);
 	audioPart._resetForTests();
 });
 
 describe('a tap', () => {
 	it('makes a new audio track with its name, input and amp', async () => {
-		await audioPart.tap('guitar');
+		await audioPart.tap(GUITAR);
 		expect(prepare).toHaveBeenCalledWith('audio', '', 'new');
 		expect(setTrackName).toHaveBeenCalledWith('tracks/5', 'Guitar');
 		expect(setTrackInput).toHaveBeenCalledWith('tracks/5', '3/4');
@@ -45,17 +50,17 @@ describe('a tap', () => {
 	});
 
 	it('loads no device for Mic, and leaves the input alone when none was chosen', async () => {
-		await audioPart.tap('mic');
+		await audioPart.tap(MIC);
 		expect(addTypeToTrack).not.toHaveBeenCalled();
 		vi.mocked(setTrackInput).mockClear();
-		await audioPart.tap('bass');
+		await audioPart.tap(BASS);
 		expect(addTypeToTrack).toHaveBeenCalledWith('tracks/5', 'bass');
 		expect(setTrackInput).not.toHaveBeenCalled();
 	});
 
 	it('says when the amp did not load, and leaves the track ready to record', async () => {
 		vi.mocked(addTypeToTrack).mockRejectedValue(new Error('Not in your effects folder'));
-		await audioPart.tap('guitar');
+		await audioPart.tap(GUITAR);
 		expect(v3ErrorBannerStore.show).toHaveBeenCalledWith('preset-load-failed', 'Guitar', 'Not in your effects folder');
 		expect(setTrackInput).toHaveBeenCalledWith('tracks/5', '3/4');
 		expect(audioPart.pending).toBeNull();
@@ -64,10 +69,10 @@ describe('a tap', () => {
 
 describe('a second tap', () => {
 	it('makes no second track while the first is on its way or has only just landed', async () => {
-		const first = audioPart.tap('guitar');
-		await audioPart.tap('guitar');
+		const first = audioPart.tap(GUITAR);
+		await audioPart.tap(GUITAR);
 		await first;
-		await audioPart.tap('guitar');
+		await audioPart.tap(GUITAR);
 		expect(prepare).toHaveBeenCalledTimes(1);
 	});
 
@@ -75,11 +80,11 @@ describe('a second tap', () => {
 		live.selected = 'tracks/5';
 		live.tracks.set('tracks/5', { name: 'Guitar' });
 		live.empty = [5];
-		await audioPart.tap('guitar');
+		await audioPart.tap(GUITAR);
 		expect(prepare).not.toHaveBeenCalled();
 		expect(setTrackInput).toHaveBeenCalledWith('tracks/5', '3/4');
 		live.empty = [];
-		await audioPart.tap('guitar');
+		await audioPart.tap(GUITAR);
 		expect(prepare).toHaveBeenCalledTimes(1);
 	});
 
@@ -87,7 +92,23 @@ describe('a second tap', () => {
 		live.selected = 'tracks/5';
 		live.tracks.set('tracks/5', { name: 'Guitar' });
 		live.empty = [5];
-		await audioPart.tap('mic');
+		await audioPart.tap(MIC);
 		expect(prepare).toHaveBeenCalledTimes(1);
+	});
+
+	it('of a namesake is a new track, whatever the selected one is called', async () => {
+		const other = audio('g2', 'Guitar', '1');
+		sidebarStore._resetForTests([GUITAR, other]);
+		vi.useFakeTimers();
+		await audioPart.tap(GUITAR);
+		vi.advanceTimersByTime(3000);
+		vi.useRealTimers();
+		live.selected = 'tracks/5';
+		live.tracks.set('tracks/5', { name: 'Guitar' });
+		live.empty = [5];
+		await audioPart.tap(GUITAR);
+		expect(prepare).toHaveBeenCalledTimes(1);
+		await audioPart.tap(other);
+		expect(prepare).toHaveBeenCalledTimes(2);
 	});
 });

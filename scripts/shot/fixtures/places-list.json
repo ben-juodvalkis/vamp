@@ -7,8 +7,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "sounds",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -18,8 +19,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "drums",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -29,8 +31,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "instruments-2",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -40,8 +43,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "audio-effects",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -51,8 +55,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "midi-effects",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -62,8 +67,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "max-for-live",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -73,8 +79,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "clips",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -84,8 +91,9 @@
 			"path": "",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "packs",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -95,8 +103,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "instruments",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -106,8 +115,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Audio Samples",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "audio-samples",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -117,8 +127,9 @@
 			"path": "/Users/Shared/DevWork/GitHub/Simpler-Record",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "simpler-record",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -128,8 +139,9 @@
 			"path": "/Users/Shared/Music/Samples Organized",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "samples-organized",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -139,8 +151,9 @@
 			"path": "/Users/Shared/Music/Google Drive/Documents/CURRENT PROJECTS",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "current-projects",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -150,8 +163,9 @@
 			"path": "/Users/Music/Desktop",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "desktop",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -161,8 +175,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Effect Patches",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "effect-patches",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -172,8 +187,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Native Instruments/Expansions",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "expansions",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -183,8 +199,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "looping-presets",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -194,8 +211,9 @@
 			"path": "/Users/Shared/DevWork/GitHub/movement/device",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "movement",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -205,8 +223,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ben Multisamples",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "ben-multisamples",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -216,8 +235,9 @@
 			"path": "/Users/Shared/DevWork/GitHub/vamp/Vamp Devices",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "vamp-devices",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -227,8 +247,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/devices",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "-",
+			"role": null,
 			"totalItems": null
 		},
 		{
@@ -238,8 +259,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Drum",
 			"icon": "Sidebar/Sidebar_Drums",
 			"present": true,
-			"ticked": true,
+			"inSidebar": true,
 			"id": "drum",
+			"role": "drum",
 			"totalItems": 13010
 		},
 		{
@@ -249,8 +271,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Perc",
 			"icon": "Sidebar/Sidebar_Clap",
 			"present": true,
-			"ticked": true,
+			"inSidebar": true,
 			"id": "perc",
+			"role": "perc",
 			"totalItems": 2681
 		},
 		{
@@ -260,8 +283,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Bass",
 			"icon": "Sidebar/Sidebar_Strings",
 			"present": true,
-			"ticked": true,
+			"inSidebar": true,
 			"id": "bass",
+			"role": "bass",
 			"totalItems": 4556
 		},
 		{
@@ -271,8 +295,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/FX",
 			"icon": "Sidebar/Sidebar_FXFolder",
 			"present": true,
-			"ticked": true,
+			"inSidebar": true,
 			"id": "fx",
+			"role": "fx",
 			"totalItems": 15926
 		},
 		{
@@ -282,8 +307,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Inst",
 			"icon": "Sidebar/Sidebar_Horns",
 			"present": true,
-			"ticked": true,
+			"inSidebar": true,
 			"id": "inst",
+			"role": "inst",
 			"totalItems": 28768
 		},
 		{
@@ -293,8 +319,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Key",
 			"icon": "Sidebar/Sidebar_Piano",
 			"present": true,
-			"ticked": true,
+			"inSidebar": true,
 			"id": "key",
+			"role": "key",
 			"totalItems": 5363
 		},
 		{
@@ -304,8 +331,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library/Looping Presets/Instruments/Sidebar/Synth",
 			"icon": "Sidebar/Sidebar_Shapes",
 			"present": true,
-			"ticked": true,
+			"inSidebar": true,
 			"id": "synth",
+			"role": "synth",
 			"totalItems": 20512
 		},
 		{
@@ -315,8 +343,9 @@
 			"path": "/Users/Shared/Music/Soundbanks/Ableton/Live Libraries/User Library",
 			"icon": "",
 			"present": true,
-			"ticked": false,
+			"inSidebar": false,
 			"id": "user-library",
+			"role": null,
 			"totalItems": null
 		}
 	]

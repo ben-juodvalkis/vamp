@@ -62,7 +62,7 @@ node owner/probes/preset_rail_sample.js 0 "<abs path>" "" "" <scratchpad>/rail.j
 
 - A threshold saved as a linear factor goes on `THRESHOLD_DB` (Gate's and
   Compressor's agree). Below a rail's first label Live puts 0.
-- Live only loads a preset its browser can see (a ticked Place or the User
+- Live only loads a preset its browser can see (a Place or the User
   Library), not a Core Library path.
 - A Max device's `.amxd` is a header and its patcher JSON (a frozen one,
   `mx@c`, embeds several). Each `live.*` box saves its value as

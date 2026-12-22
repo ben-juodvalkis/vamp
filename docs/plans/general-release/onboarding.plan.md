@@ -38,7 +38,8 @@ User Library. For anyone else:
 1. **Any Place, anywhere.** Onboarding reads Live's preferences for every Place and shows a
    checkbox for each, whatever folder or drive it lives on: its name and icon as Live shows
    them, with the folder underneath in small type.
-2. **What starts ticked.** For a new user, the User Library and every Pack (the Core Library
+2. **What starts ticked** (until 2026-12-22; ADR-579 replaced the ticks with a sidebar the player
+   sets up, and a new user starts with one button, Live's Sounds). For a new user, the User Library and every Pack (the Core Library
    included) start ticked, so the browser shows Live's own content from the first launch.
    Every other Place starts unticked, and so does a Place added later, since most people's
    Places include Desktop and Downloads.
@@ -177,7 +178,7 @@ first-run mode ([plan.md](plan.md) §11), and each step ticks itself when the ap
 1. **Live has Vamp as a Control Surface.** The surface's handshake proves it.
 2. **The "Vamp Devices" folder is a Place in Live.** Permute and the on-screen wheels load from
    it.
-3. **Pick your Places,** with the checkboxes (§2).
+3. **Set up the sidebar,** which opens beside itself (ADR-579; checkboxes until 2026-12-22).
 4. **A foot switch, if you have one:** Learn, as the Foot Switch card already does.
 5. **What's on:** the feature list, with the reason anything is unavailable.
 
@@ -188,8 +189,8 @@ them means typing into a config file.
 **Built 2026-09-26** as `FirstRunCard.svelte`, across the top of Settings while
 `/api/places/list` says `firstRun`: step 1 reads the handshake, step 2 the listing's
 `m4lDevices` (the Place of this checkout's `Vamp Devices`, or a Place that holds it),
-step 3 the ticks, step 4 the foot switch (optional), step 5 points at the Features card, and the
-last step is the page's own address. **Done** saves the ticks as they stand, which ends the first
+step 3 the sidebar's buttons, step 4 the foot switch (optional), step 5 points at the Features card, and the
+last step is the page's own address. **Finish setup** saves the sidebar as it stands, which ends the first
 run. `npm run shot:tour -- settings` photographs it (`settings-first-run`).
 
 ## 10. Nothing changes for the rig

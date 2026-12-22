@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { firstRunSteps, firstRunProgress } from '$lib/components/v6/settings/firstRunSteps';
 
-const nothing = { surfaceProtocol: null, m4l: null, tickedCount: 0, footLearned: false };
+const nothing = { surfaceProtocol: null, m4l: null, buttonCount: 0, footLearned: false };
 
 describe('firstRunSteps', () => {
 	it('ticks what the app can see, and counts the optional steps out', () => {
@@ -14,7 +14,7 @@ describe('firstRunSteps', () => {
 		expect(steps.map((s) => [s.key, s.done])).toEqual([
 			['surface', false],
 			['m4l', false],
-			['places', false],
+			['sidebar', false],
 			['foot', false]
 		]);
 		expect(firstRunProgress(steps)).toEqual({ done: 0, total: 2 });
@@ -22,17 +22,17 @@ describe('firstRunSteps', () => {
 		const done = firstRunSteps({
 			surfaceProtocol: '3.11.0',
 			m4l: { path: '/repo/Vamp Devices', place: 'Vamp Devices', exact: true },
-			tickedCount: 3,
+			buttonCount: 3,
 			footLearned: true
 		});
 		expect(firstRunProgress(done)).toEqual({ done: 2, total: 2 });
 		expect(done[3].done).toBe(true);
 		expect(done[0].how).toContain('3.11.0');
-		expect(done[2].how).toContain('3 ticked');
+		expect(done[2].how).toContain('3 buttons');
 	});
 
-	it('points each step Settings can do at its section', () => {
-		const goTo = Object.fromEntries(firstRunSteps(nothing).map((s) => [s.key, s.goTo?.section]));
-		expect(goTo).toEqual({ surface: undefined, m4l: undefined, places: 'places', foot: 'controllers' });
+	it('points each step the app can do at its place', () => {
+		const goTo = Object.fromEntries(firstRunSteps(nothing).map((s) => [s.key, s.goTo?.to]));
+		expect(goTo).toEqual({ surface: undefined, m4l: undefined, sidebar: 'sidebar', foot: 'controllers' });
 	});
 });

@@ -71,7 +71,7 @@ Four processes, one machine:
   holds: `/api/sample-peaks` (waveforms), `/api/similar-samples` (Live's
   index, ADR-440) and, since 2026-09-26, `/api/places/*` — the browser's
   catalog, built at runtime by the Places service
-  (`interface/src/lib/server/places/`) for the Places ticked in Settings,
+  (`interface/src/lib/server/places/`) for the folders in the browser's sidebar,
   from Live's index or the disk, with `/api/places/events` (server-sent
   events) telling every open page when to refetch. Nothing on these routes
   touches Live's thread.
@@ -521,7 +521,7 @@ See [wire-protocol.md §8.6](wire-protocol.md#86-surface-instance-advertisement-
 | Every LOM read, listener, write | `surface/` (Python Remote Script) |
 | Hardware foot-switch + MIDI remap | `owner/Max Patches/` (Max v8 JavaScript) |
 | Single source of truth for ports, paths, timing | `config/constants.json`, read at run time by server modules (`$lib/server/runtimeConfig.ts`) |
-| Which Places are cataloged | `logs/places.json`, written by the Places service from Settings |
+| The browser's sidebar, and so which folders are cataloged | `logs/sidebar.json`, written by the Places service (`/api/sidebar`, ADR-579) |
 | Device parameter/property config | `data/device-configs.json` |
 
 ## 9. Next

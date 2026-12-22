@@ -2,12 +2,14 @@
  * The Places catalog's freshness, client side (onboarding.plan.md §6.4, §9).
  *
  * The Mac's Places service bumps a version whenever the catalog changed — a
- * tick, a Place added in Live, Live's index rewritten, thumbnails baked — and
+ * folder added to the sidebar, a Place added in Live, Live's index rewritten,
+ * thumbnails baked — and
  * pushes it over `/api/places/events` (server-sent events). This module keeps
  * that one connection, and when the version moves it drops the client's
  * memoized index and adapters and dispatches a `places-changed` window event,
  * which the browser answers by re-reading the rail. Until then the iPad keeps
- * showing what it has.
+ * showing what it has. The same stream says when the sidebar's buttons changed
+ * (`sidebarStore`), on this device or another.
  *
  * It also carries the first-run verdict from `/api/places/list`
  * (`settingsStore.firstRun`): while the Mac has saved nothing, Settings opens
@@ -15,12 +17,13 @@
  */
 import { clearPlacesIndexCache, fetchedPlacesVersion, noteStreamVersion } from './adapters/placesAdapter';
 import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
+import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 import { logger } from '$lib/utils/logger';
 
 export const PLACES_CHANGED_EVENT = 'places-changed';
 
 /**
- * Warm Safari's HTTP cache with every ticked Place's files (onboarding.plan.md
+ * Warm Safari's HTTP cache with the files of every Place in the sidebar (onboarding.plan.md
  * §9), in rail order, presets before samples, one at a time, in idle time. The
  * bodies are read and dropped: nothing lands in JavaScript memory — the
  * browser keeps one Place's tree at a time, the open one — but a Place's first
@@ -70,7 +73,6 @@ export function placeArgs(preset: { source?: string; placePath?: string; fullPat
 }
 export const PLACES_EVENTS_URL = '/api/places/events';
 export const PLACES_LIST_URL = '/api/places/list';
-export const PLACES_TICKS_URL = '/api/places/ticks';
 
 export interface PlacesSource {
 	key: string;
@@ -79,8 +81,9 @@ export interface PlacesSource {
 	path: string;
 	icon: string;
 	present: boolean;
-	ticked: boolean;
+	inSidebar: boolean;
 	id: string | null;
+	role: string | null;
 	totalItems: number | null;
 }
 
@@ -132,7 +135,11 @@ export function startPlacesLive(): void {
 	source.addEventListener('version', (e) => {
 		const v = Number((e as MessageEvent).data);
 		if (Number.isFinite(v)) applyPlacesVersion(v);
+		// A new catalog can bring a patch's file back, or take it away; the
+		// stream's opening event covers whatever changed while it was down.
+		void sidebarStore.refresh();
 	});
+	source.addEventListener('sidebar', () => void sidebarStore.refresh());
 	source.onerror = () => {
 		// The stream reconnects by itself. A refused stream (the shot harness
 		// answers 204) stays closed; that is one warning, not a loop.
@@ -146,23 +153,10 @@ export function stopPlacesLive(): void {
 	lastVersion = 0;
 }
 
-/** The Mac's listing: every tickable folder, plus the first-run verdict, which lands in `settingsStore`. */
+/** The Mac's listing: every folder a sidebar button can show, plus the first-run verdict, which lands in `settingsStore`. */
 export async function fetchPlacesListing(): Promise<PlacesListing> {
 	const res = await fetch(PLACES_LIST_URL, { cache: 'no-store' });
 	if (!res.ok) throw new Error(`Failed to load ${PLACES_LIST_URL} (${res.status})`);
-	const listing = (await res.json()) as PlacesListing;
-	settingsStore.firstRun = listing.firstRun === true;
-	return listing;
-}
-
-/** Save the ticks on the Mac. The answer is the new listing. */
-export async function savePlacesTicks(ticked: string[]): Promise<PlacesListing> {
-	const res = await fetch(PLACES_TICKS_URL, {
-		method: 'PUT',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ ticked })
-	});
-	if (!res.ok) throw new Error(`Failed to save ticks (${res.status})`);
 	const listing = (await res.json()) as PlacesListing;
 	settingsStore.firstRun = listing.firstRun === true;
 	return listing;
