@@ -148,16 +148,18 @@ export async function installCatalogFixtures(context, { force = false, firstRun 
 			: route.continue()
 	);
 	await context.route('**/api/places/events', (route) => (force ? route.fulfill({ status: 204 }) : route.continue()));
-	// The starred sounds (ADR-577), kept for the capture alone: it starts with
-	// none and never writes this machine's list.
-	const starred = {};
-	await context.route('**/api/quick-sounds', (route, request) => {
+	// The sidebar's settings (ADR-577, ADR-578), kept for the capture alone: it
+	// starts with none set and never writes this machine's.
+	const sidebar = { defaults: {}, inputs: {} };
+	await context.route('**/api/sidebar', (route, request) => {
 		if (!force) return route.continue();
 		if (request.method() === 'PUT') {
-			const { place, sound, starred: on } = request.postDataJSON();
-			starred[place] = [...(starred[place] ?? []).filter((s) => s.fullPath !== sound.fullPath), ...(on ? [sound] : [])];
+			const { place, patch, button, input } = request.postDataJSON();
+			if (button) sidebar.inputs[button] = input ?? undefined;
+			else if (patch) sidebar.defaults[place] = patch;
+			else delete sidebar.defaults[place];
 		}
-		return route.fulfill({ json: { places: starred } });
+		return route.fulfill({ json: sidebar });
 	});
 	await context.route('**/api/places/*.json', async (route, request) => {
 		const name = new URL(request.url()).pathname.split('/').pop();

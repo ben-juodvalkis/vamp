@@ -89,6 +89,7 @@
 </script>
 
 <div class="set-section set-places" data-debug="places">
+	<h3 class="set-group-title">Folders in the sidebar</h3>
 	{#if places.failed}
 		<p class="set-lead">No listing from the Mac ({places.failed}). Is Vamp running there (npm run dev)?</p>
 	{:else if !places.listing}

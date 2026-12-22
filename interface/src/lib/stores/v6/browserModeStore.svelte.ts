@@ -69,6 +69,10 @@ function createBrowserModeStore() {
 	let replaceInstrumentTargetPath = $state<string | null>(null);
 	let replaceInstrumentPresetPath = $state<string | null>(null);
 	let audioClipReplaceTarget = $state<{ trackIndex: number; clipIndex: number } | null>(null);
+	// Settings opened the browser to choose a Place's default patch (ADR-577):
+	// the next instrument tile tapped is it, and nothing loads.
+	let pickingDefault = $state(false);
+	let defaultPickRequest = $state.raw<{ place: string } | null>(null);
 	let isLocked = $state(readLockedFromStorage());
 	// Source axis + audio load target — persisted so the performer's last
 	// choice survives reloads (the rail Audio toggle + the top load-as switch).
@@ -127,6 +131,7 @@ function createBrowserModeStore() {
 		// ended (ADR-441). Optional — a track with no record just opens where it
 		// always did.
 		openForReplace(targetTrackPath?: string | null, targetPresetPath?: string | null) {
+			pickingDefault = false;
 			isReplacingInstrument = true;
 			replaceInstrumentTargetPath = targetTrackPath ?? null;
 			replaceInstrumentPresetPath = targetPresetPath || null;
@@ -168,6 +173,7 @@ function createBrowserModeStore() {
 		// "open audio" just arms audio mode and opens; the performer taps a
 		// type (Drum/Bass/…) to browse that family's samples.
 		openAudioBrowser() {
+			pickingDefault = false;
 			sourceMode = 'audio';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			isInstrumentPersistent = true;
@@ -177,6 +183,7 @@ function createBrowserModeStore() {
 		// strips' + MIDI (user, 2026-10-26). The track it creates is selected
 		// and empty, so the pick lands on it.
 		openInstrumentBrowser() {
+			pickingDefault = false;
 			sourceMode = 'instruments';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);
@@ -187,13 +194,38 @@ function createBrowserModeStore() {
 			return instrumentOpenRequest;
 		},
 
+		/** Open the browser on a Place (its rail id) to pick its default patch. */
+		openToPickDefault(place: string) {
+			sourceMode = 'instruments';
+			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
+			setBrowseEffects(false);
+			isReplacingInstrument = false;
+			replaceInstrumentTargetPath = null;
+			replaceInstrumentPresetPath = null;
+			audioClipReplaceTarget = null;
+			pickingDefault = true;
+			isInstrumentPersistent = true;
+			defaultPickRequest = { place };
+		},
+		get defaultPickRequest(): { place: string } | null {
+			return defaultPickRequest;
+		},
+		get pickingDefault(): boolean {
+			return pickingDefault;
+		},
+		set pickingDefault(value: boolean) {
+			pickingDefault = value;
+		},
+
 		// Open scale browser from external trigger (SystemCentralView Key button)
 		openScaleBrowser() {
+			pickingDefault = false;
 			isScalePersistent = true;
 		},
 
 		// Open the browser in audio mode to replace an existing audio clip.
 		openAudioBrowserForReplace(trackIndex: number, clipIndex: number) {
+			pickingDefault = false;
 			sourceMode = 'audio';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);

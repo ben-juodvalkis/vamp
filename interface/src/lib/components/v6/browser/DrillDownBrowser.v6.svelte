@@ -19,12 +19,13 @@
       (500ms, `HOLD_MS`, under the house rising fill — `useHoldPick`), and a
       grouped screen's section headers take the same hold for a random preset
       from their own section.
-    - A Place's rail button is a tap or a hold while the browser is closed
-      (ADR-577): a tap loads the Place's next sound and the browser stays shut
-      (`quickPlace`), a hold opens it. With nothing to load, or the browser
-      already open, the button opens the Place at finger-down.
-    - Hold an instrument or kit tile to star it: the stars are what a tap on
-      its Place's button loads.
+    - Tapping a Place loads its default patch and opens on that patch's folder
+      (ADR-577, `placeDefault`); a Place without one opens where it was left.
+      A take starting on the selected track closes the browser.
+    - Hold an instrument or kit tile to make it its Place's default; the star
+      marks it. Settings opens the browser to pick one with a tap.
+    - Guitar, Bass and Mic at the rail's end make an audio track (ADR-578,
+      `audioPart`).
     - Key/scale mode is `ScalePicker` + `ScaleKeyControls`.
 -->
 <script lang="ts">
@@ -33,7 +34,9 @@
 	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 	import IconNodeGlyph from '../tracks/TrackStrip/components/IconNodeGlyph.svelte';
-	import { KEYBOARD, SIMPLER } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
+	import { KEYBOARD, SIMPLER, UPRIGHT_BASS } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
+	import Guitar from '@lucide/svelte/icons/guitar';
+	import Mic from '@lucide/svelte/icons/mic';
 	import Star from '@lucide/svelte/icons/star';
 	import X from '@lucide/svelte/icons/x';
 
@@ -62,7 +65,13 @@
 	} from '$lib/stores/v6/browserNavigationStore.svelte';
 	import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
 	import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
-	import { quickSoundsStore } from '$lib/stores/v6/quickSoundsStore.svelte';
+	import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
+	import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
+	import { playingClipsStore } from '$lib/stores/v6/playingClipsStore.svelte';
+	import { triggeredSlotsStore } from '$lib/stores/v6/triggeredSlotsStore.svelte';
+	import { v3Store } from '$lib/stores/v3/normalized.svelte';
+	import { AUDIO_BUTTONS, type AudioButton } from '$lib/types/sidebar';
+	import { AUDIO_BUTTON_LABELS, audioPart } from '$lib/services/audioPart.svelte';
 	import { logger } from '$lib/utils/logger';
 	import { PLACES_CHANGED_EVENT, warmPlacesCache, placeArgs } from '$lib/services/placesLive';
 	import { activeDrumRackScope } from '$lib/services/deviceViewRouter.svelte';
@@ -108,7 +117,8 @@
 	import ScaleKeyControls from './ScaleKeyControls.svelte';
 	import { KeyDetect } from './keyDetect.svelte';
 	import { HoldPick, HOLD_MS } from './useHoldPick.svelte';
-	import { QuickPlace } from './quickPlace.svelte';
+	import { PlaceDefault } from './placeDefault';
+	import type { DefaultPatch } from '$lib/types/sidebar';
 	import { VirtualWindows, type WindowInput } from './useVirtualWindows.svelte';
 	import { isAudioThumbnailType } from '$lib/utils/waveformThumbnail';
 
@@ -583,10 +593,14 @@
 	// `at` overrides both: land on THIS path and remember it as this button's
 	// location. Only `revealReplaceTarget` passes it — a replace opens on the
 	// track's own patch, which is a location the catalog named rather than one
-	// the performer walked (ADR-441).
+	// the performer walked (ADR-441). `openOnPatch` passes it for a Place's
+	// default, with `verify`: the folder was recorded when the default was set,
+	// and may have been renamed since. It also passes no `prep`: the default's
+	// own track is the landing pad (ADR-577), and preparing a second one could
+	// land on some other empty track.
 	function selectCategory(
 		vendor: BrowserVendor,
-		{ restore = false, at = null }: { restore?: boolean; at?: string[] | null } = {}
+		{ restore = false, at = null, verify = false, prep = true }: { restore?: boolean; at?: string[] | null; verify?: boolean; prep?: boolean } = {}
 	) {
 		// The last few Places stay in memory, so a return to one draws at once;
 		// the one that falls out is dropped.
@@ -644,9 +658,9 @@
 		// Only a *restored* path needs verifying. A path the performer just walked
 		// into is known-good by construction, and so is `at` — the catalog it came
 		// from is the same file the adapter is about to read this level out of.
-		pendingRestoreKey = !at && resumePath.length > 0 ? key : null;
+		pendingRestoreKey = (!at || verify) && resumePath.length > 0 ? key : null;
 
-		if (resumePath.length > 0) {
+		if (resumePath.length > 0 && prep) {
 			// Landing back inside a folder is the same commitment as drilling into
 			// one, so prep the landing-pad track exactly as enterFolder would
 			// (ADR-397) — otherwise a resumed browser is the one place you can stand
@@ -681,8 +695,8 @@
 		trackPrepManager.reset();
 		// Replace modes pin the load to an exact track (instrument swap in place /
 		// clip-into-slot) — no landing-pad prep; mark ready so the load path
-		// targets the pinned track directly.
-		if (browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip()) {
+		// targets the pinned track directly. Picking a default loads nothing.
+		if (browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip() || browserModeStore.pickingDefault) {
 			trackPrepManager.skipPrepAndMarkReady();
 			return;
 		}
@@ -775,6 +789,7 @@
 			: undefined;
 		const loadTarget = browserModeStore.audioLoadTarget;
 		const vendorId = selectedVendor || undefined;
+		placeDefault.dropQueued();
 
 		// OPTIMISTIC CLOSE. The gesture has committed, so hand the screen back
 		// now instead of holding the browser open across Live's round trip.
@@ -823,6 +838,7 @@
 
 	// ── Preset load (tap a leaf card) ──
 	async function loadPreset(preset: Preset) {
+		if (pickingDefault) return;
 		browserNavigationStore.loadedPresetPath = preset.path;
 		if (groupOfKind(preset.kind) === 'effects') {
 			await addEffect(preset);
@@ -1027,6 +1043,7 @@
 		browserModeStore.isScalePersistent = false;
 		browserModeStore.exitReplaceMode();
 		browserModeStore.clearAudioClipReplaceTarget();
+		browserModeStore.pickingDefault = false;
 	}
 
 	function handleLockToggle() {
@@ -1041,7 +1058,8 @@
 	// ── Hold a folder or a section header → a random preset (`useHoldPick`) ──
 	const hold = new HoldPick({
 		rollFolder: (folderName) =>
-			selectedVendor && vendorState?.adapter
+			// Picking a default loads nothing, a folder's random pick included.
+			!pickingDefault && selectedVendor && vendorState?.adapter
 				? vendorState.adapter.getRandomPreset(selectedVendor, [...vendorState.currentPath, folderName])
 				: null,
 		fire: (folderName, token, pick) => void loadRandomFromFolder(folderName, token, pick),
@@ -1101,10 +1119,11 @@
 		return () => window.removeEventListener(PLACES_CHANGED_EVENT, onChanged);
 	});
 
-	// The stars, read again whenever the link to the Mac opens or the page comes
-	// back: another device may have starred a sound meanwhile.
+	// The Places' defaults and the audio buttons' inputs, read again whenever the
+	// link to the Mac opens or the page comes back: another device may have
+	// changed one meanwhile.
 	onMount(() => {
-		const refresh = () => void quickSoundsStore.refresh();
+		const refresh = () => void sidebarStore.refresh();
 		refresh();
 		window.addEventListener('bridge-resync', refresh);
 		return () => window.removeEventListener('bridge-resync', refresh);
@@ -1252,7 +1271,6 @@
 
 	onDestroy(() => {
 		hold.destroy();
-		quickPlace.destroy();
 		keyDetect.clearPending();
 		clearPostLoadClose();
 		windows.destroy();
@@ -1283,68 +1301,134 @@
 			if (browserModeStore.isReplacingAudioClip() && !placeHas(vendor.id, AUDIO_GROUPS)) return;
 			if (browserModeStore.isReplacingInstrument && !placeHas(vendor.id, PRESET_GROUPS)) return;
 		}
+		if (pickingDefault && !isPlaceVendor(vendor)) browserModeStore.pickingDefault = false;
+		const patch = restore && isPlaceVendor(vendor) && tapLoadsDefault() ? placeDefault.tap(vendor.id) : null;
 		isExpanded = true;
 		browserModeStore.isPersistent = true;
-		selectCategory(vendor, { restore });
+		if (!patch) {
+			selectCategory(vendor, { restore });
+			return;
+		}
+		if (browserModeStore.browseMode !== 'midi') browserModeStore.setBrowseMode('midi');
+		openOnPatch(vendor, patch);
 	}
 
-	// ── Tap a Place's button for its sound, hold it for the browser (ADR-577) ──
-	const quickPlace = new QuickPlace({
-		open: (place) => {
-			const vendor = findVendorById(placeVendors, place);
-			if (vendor) tapRailCategory(vendor);
-		},
-		failed: reportLoadFailure,
-		revealMs: PRESET_REVEAL_MS
-	});
-	/** The rail button a finger is holding toward opening the browser. */
-	let railCharge = $state<string | null>(null);
+	// ── The Places' default patches (ADR-577) ──
+	const placeDefault = new PlaceDefault(reportLoadFailure);
+	const pickingDefault = $derived(browserModeStore.pickingDefault);
 
-	function railPress(v: BrowserVendor): PressOptions {
-		// Nothing to tell apart: the press opens (or steers) the browser at
-		// finger-down, with no wait for the finger to lift.
-		const quick = !isExpanded && quickSoundsStore.sounds(v.id).length > 0;
-		return {
-			fireOn: quick ? 'up' : 'down',
-			holdMs: quick ? HOLD_MS : undefined,
-			onDown: () => (railCharge = quick ? v.id : null),
-			onPress: () => (quick ? quickPlace.tap(v.id) : tapRailCategory(v)),
-			onHold: () => tapRailCategory(v),
-			onRelease: () => (railCharge = null)
-		};
+	/**
+	 * Whether a tap on a Place loads its default: when it opens the browser, or
+	 * goes from one Place's instruments to another's. Not among samples or
+	 * effects, where it only changes what is listed, nor in a replace, which
+	 * waits for its own pick.
+	 */
+	function tapLoadsDefault(): boolean {
+		if (pickingDefault || isReplacingInstrument || isReplacingAudioClip) return false;
+		return !isExpanded || isScale || browserModeStore.browseMode === 'midi';
 	}
 
-	// ── Hold an instrument or kit tile to star it ──
-	/** The tile a finger is holding toward a star. */
-	let starCharge = $state<string | null>(null);
+	/** The tile a finger is holding toward being its Place's default. */
+	let defaultCharge = $state<string | null>(null);
 
-	/** Only what a tap on a Place's button can load takes a star. */
-	function canStar(p: Preset): boolean {
+	/** Only what a tap on a Place's button can load can be its default. */
+	function canBeDefault(p: Preset): boolean {
 		return currentIsPlace && loadsAsInstrument(p.kind) && p.installed !== false;
 	}
 
-	function starPress(p: Preset): PressOptions {
-		if (!canStar(p)) return { disabled: true };
+	function isDefault(p: Preset): boolean {
+		return currentIsPlace && !!selectedVendorId && sidebarStore.defaultOf(selectedVendorId)?.fullPath === p.fullPath;
+	}
+
+	function defaultPress(p: Preset): PressOptions {
+		if (!canBeDefault(p)) return { disabled: true };
 		return {
 			holdMs: HOLD_MS,
-			onDown: () => (starCharge = p.path),
-			onPress: () => void loadPreset(p),
+			onDown: () => (defaultCharge = p.path),
+			onPress: () => void (pickingDefault ? pickDefault(p) : loadPreset(p)),
 			onHold: () => {
-				starCharge = null;
-				void toggleStar(p);
+				defaultCharge = null;
+				void setDefault(isDefault(p) ? null : p);
 			},
-			onRelease: () => (starCharge = null)
+			onRelease: () => (defaultCharge = null)
 		};
 	}
 
-	async function toggleStar(p: Preset) {
+	/** Make `p` the open Place's default, or take the default off (null). */
+	async function setDefault(p: Preset | null) {
 		if (!selectedVendorId) return;
 		try {
-			await quickSoundsStore.toggle(selectedVendorId, p);
+			await sidebarStore.setDefault(selectedVendorId, p, [...currentPath]);
 		} catch (err) {
-			logger.warn('Star not saved', { component: 'DrillDownBrowser', err: String(err) });
-			v3ErrorBannerStore.show('star-not-saved', p.name, 'The Mac did not save the star.');
+			logger.warn('Default patch not saved', { component: 'DrillDownBrowser', err: String(err) });
+			v3ErrorBannerStore.show('default-not-saved', p?.name ?? '', 'The Mac did not save the default.');
 		}
+	}
+
+	/** Settings asked for a default: the tile tapped is it, and Settings comes back unless the browser is locked. */
+	async function pickDefault(p: Preset) {
+		const saved = setDefault(p);
+		if (!browserModeStore.isLocked) leaveBrowser();
+		await saved;
+	}
+
+	/** The X: back to Settings when it opened the browser for a default. */
+	function leaveBrowser() {
+		const toSettings = pickingDefault;
+		handleClose();
+		if (toSettings) settingsStore.openSettings('places');
+	}
+
+	// Settings' "Choose" for a Place's default: that Place's instruments, on the
+	// default it has or where they were left. Loads nothing and makes no track.
+	let seenDefaultRequest = browserModeStore.defaultPickRequest;
+	$effect(() => {
+		const request = browserModeStore.defaultPickRequest;
+		if (request === seenDefaultRequest) return;
+		seenDefaultRequest = request;
+		untrack(() => {
+			const vendor = request && findVendorById(placeVendors, request.place);
+			if (!vendor) return;
+			isExpanded = true;
+			const held = sidebarStore.defaultOf(vendor.id);
+			if (held) openOnPatch(vendor, held);
+			else selectCategory(vendor, { restore: true });
+		});
+	});
+
+	/** Open a Place on a patch's folder, its tile outlined. */
+	function openOnPatch(vendor: BrowserVendor, patch: DefaultPatch) {
+		// `loadedPresetPath` is matched against a tile's RELATIVE `path`.
+		browserNavigationStore.loadedPresetPath = patch.path;
+		selectCategory(vendor, { at: patch.folder, verify: true, prep: false });
+	}
+
+	// ── A take on the selected track closes the browser (the pedal, ADR-577) ──
+	// From the press, not the bar: an empty slot fired on an armed track is a
+	// take waiting for its bar. The clip recording covers a stopped transport,
+	// where nothing waits.
+	const takeTrack = $derived(selectedTrackStore.selectedTrackPath);
+	const takeOn = $derived.by(() => {
+		const track = v3Store.tracks.get(takeTrack);
+		const queued = !!track?.arm && [...track.slots].some(([slot, record]) => !record.clip && triggeredSlotsStore.has(slot));
+		return queued || playingClipsStore.liveStatus(takeTrack) === 2;
+	});
+	let lastTake = { path: '', on: false };
+	$effect(() => {
+		const now = { path: takeTrack, on: takeOn };
+		// Only a take that starts while its track is in view: selecting a track
+		// that is already recording closes nothing.
+		const started = now.on && !lastTake.on && now.path === lastTake.path;
+		lastTake = now;
+		if (started) untrack(() => {
+			if (isExpanded && !browserModeStore.isLocked) handleClose();
+		});
+	});
+
+	// ── Guitar, Bass, Mic (ADR-578) ──
+	function tapAudioButton(button: AudioButton) {
+		void audioPart.tap(button);
+		if (isExpanded) handlePostLoad();
 	}
 
 	// Top-bar three-way switch — MIDI (instrument presets), Simpler (a sample onto
@@ -1387,11 +1471,11 @@
 
 	// The rail (browser-places plan §2): Recent — `null` marks its slot, since it
 	// shows as a placeholder until something has loaded — then every Place in
-	// Live's sidebar order, split across three bands by `railBands`, Record
-	// leading the first. With today's seven Places that is Record · Recent · Drum
-	// / Perc · Bass · FX / Inst · Key · Synth, each band aligned with a main
-	// content row. No Places catalog: Recent alone.
-	const placeRail = $derived(railBands<BrowserVendor | null>([null, ...placeVendors]));
+	// Live's sidebar order, then Guitar, Bass and Mic (ADR-578), split across
+	// three bands by `railBands`, Record leading the first. With today's seven
+	// Places that is Record · Recent · Drum · Perc / Bass · FX · Inst · Key /
+	// Synth · Guitar · Bass · Mic, each band aligned with a main content row.
+	const placeRail = $derived(railBands<BrowserVendor | AudioButton | null>([null, ...placeVendors, ...AUDIO_BUTTONS]));
 </script>
 
 <!-- One preset tile — shared by the plain grid and the grouped sections so the
@@ -1421,8 +1505,7 @@
 	{@const subLabel = notInstalled ? 'Not installed' : midiOnly ? 'MIDI tracks only' : null}
 	<!-- What the sound is like (Live's Character, Timbre, Mood tags), on a tile
 	     with room: not one whose face fills it. -->
-	{@const starrable = canStar(p)}
-	{@const star = starrable && selectedVendorId ? quickSoundsStore.starIndex(selectedVendorId, p) : -1}
+	{@const holdable = canBeDefault(p)}
 	{@const tags = faced || inactive || !tagRows ? [] : (p.tags ?? []).filter((t) => !pathWords.has(t.toLowerCase())).slice(0, CARD_TAGS)}
 	<button
 		class="card preset-tile"
@@ -1433,19 +1516,14 @@
 		style="--k: {inkFor(p)};"
 		disabled={inactive}
 		title={notInstalled ? `${p.plugin ?? 'This plug-in'} is not installed` : midiOnly ? 'A MIDI effect goes on a MIDI track' : undefined}
-		onclick={starrable ? undefined : () => loadPreset(p)}
-		use:press={starPress(p)}
+		onclick={holdable ? undefined : () => loadPreset(p)}
+		use:press={defaultPress(p)}
 	>
-		{#if starCharge === p.path}
+		{#if defaultCharge === p.path}
 			<div class="hold-fill" aria-hidden="true" style="animation-duration: {HOLD_MS}ms;"></div>
 		{/if}
-		{#if star >= 0 && selectedVendorId}
-			<!-- Numbered once there is an order to know: 1 is what a tap on the
-			     Place's button loads on a new track. -->
-			<span class="tile-star" aria-label="Starred">
-				{#if quickSoundsStore.starCount(selectedVendorId) > 1}{star + 1}{/if}
-				<Star size={20} fill="currentColor" strokeWidth={0} />
-			</span>
+		{#if isDefault(p)}
+			<span class="tile-star" aria-label="The Place's default"><Star size={20} fill="currentColor" strokeWidth={0} /></span>
 		{/if}
 		{#if audioWaveformsEnabled && isAudioThumbnailType(p.type)}
 			<BrowserPresetWaveform preset={p} />
@@ -1484,7 +1562,7 @@
 				class="close-x"
 				onpointerdown={(e) => { e.preventDefault(); e.stopPropagation(); }}
 				onpointerup={(e) => { e.preventDefault(); e.stopPropagation(); }}
-				onclick={handleClose}
+				onclick={leaveBrowser}
 				aria-label="Close browser"
 			>
 				<X size={32} strokeWidth={2.5} />
@@ -1503,24 +1581,34 @@
 	</div>
 {/snippet}
 
-<!-- One Place's rail button: its name, or for a moment the sound a tap on it
-     is loading. -->
+<!-- One Place's rail button. -->
 {#snippet railButton(v: BrowserVendor)}
-	{@const sound = quickPlace.showing?.place === v.id ? quickPlace.showing.name : null}
 	<button
 		class="selection-button category-button"
 		class:selected={isExpanded && !isScale && selectedVendorId === v.id}
 		style="--category-color: {trackInk(v.color, paintModeReactive())};"
-		use:press={railPress(v)}
+		onpointerdown={() => tapRailCategory(v)}
 	>
-		{#if railCharge === v.id && !isExpanded}
-			<div class="hold-fill" aria-hidden="true" style="animation-duration: {HOLD_MS}ms;"></div>
-		{/if}
-		{#if sound}
-			<span class="category-sound">{sound}</span>
-		{:else}
-			<span class="category-name">{v.name}</span>
-		{/if}
+		<span class="category-name">{v.name}</span>
+	</button>
+{/snippet}
+
+<!-- Guitar, Bass or Mic: an audio track, so it wears a mark and no Place's
+     color (the rig has a Place named Bass too). -->
+{#snippet audioButton(button: AudioButton)}
+	<button
+		class="selection-button category-button audio-button"
+		class:is-pending={audioPart.pending === button}
+		style="--category-color: var(--muted-foreground);"
+		aria-label="New {AUDIO_BUTTON_LABELS[button]} track"
+		aria-busy={audioPart.pending === button}
+		data-audio-button={button}
+		use:press={{ onPress: () => tapAudioButton(button) }}
+	>
+		<span class="audio-button-icon" aria-hidden="true">
+			{#if button === 'guitar'}<Guitar />{:else if button === 'bass'}<IconNodeGlyph iconNode={UPRIGHT_BASS} />{:else}<Mic />{/if}
+		</span>
+		<span class="category-name">{AUDIO_BUTTON_LABELS[button]}</span>
 	</button>
 {/snippet}
 
@@ -1565,7 +1653,7 @@
 		class:charging={hold.chargingFolder === folder}
 		class:picked={hold.pickedFolder === folder}
 		style="--k: {sectionInkOf?.get(folder.toLowerCase()) || sectionPresets[0]?.vendorColor || activeColor};"
-		use:press={hold.sectionPress(folder, sectionPresets)}
+		use:press={pickingDefault ? { disabled: true } : hold.sectionPress(folder, sectionPresets)}
 	>
 		{#if hold.chargingFolder === folder}
 			<span
@@ -1601,7 +1689,7 @@
 		{#each placeRail as band, b (b)}
 			<div class="button-group">
 				{#if b === 0}{@render recordSlot()}{/if}
-				{#each band as v (v?.id ?? 'recent')}
+				{#each band as v (typeof v === 'string' ? v : (v?.id ?? 'recent'))}
 					{#if v === null}
 						{#if railRecent}
 							{@const isSel = isExpanded && selectedVendorId === 'recent'}
@@ -1618,6 +1706,8 @@
 								<span class="category-name">Recent</span>
 							</div>
 						{/if}
+					{:else if typeof v === 'string'}
+						{@render audioButton(v)}
 					{:else}
 						{@render railButton(v)}
 					{/if}
@@ -1655,6 +1745,8 @@
 						<div class="replace-pill" aria-label="Replacing audio clip">Replace clip</div>
 					{:else if isReplacingInstrument}
 						<div class="replace-pill" aria-label="Replacing instrument">Replace inst</div>
+					{:else if pickingDefault}
+						<div class="replace-pill">Pick default</div>
 					{:else if showSourceSwitch}
 						<!-- Four-way browse switch (Places only), by what you'll do
 						     with a pick: Instrument = a Place's presets (MIDI track),
@@ -2035,33 +2127,20 @@
 		letter-spacing: 0.02em;
 		pointer-events: none;
 	}
-	/* The sound a tap is loading, in the name's place: a preset's name is longer
-	   than a Place's, so it is smaller and takes up to three lines. */
-	.category-sound {
-		z-index: 1;
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
-		overflow: hidden;
-		overflow-wrap: anywhere;
-		color: var(--foreground);
-		font-size: var(--text-sm);
-		font-weight: var(--font-weight-medium);
+	.audio-button {
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.audio-button-icon {
+		color: var(--category-color);
 		pointer-events: none;
 	}
-	/* HOLD → the browser opens: the folder tile's rising fill. */
-	.category-button .hold-fill {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: 0%;
-		z-index: 0;
-		pointer-events: none;
-		background: color-mix(in oklab, var(--category-color, var(--line)) 45%, transparent);
-		animation: folderHoldProgress linear forwards;
+	.audio-button-icon :global(svg) {
+		display: block;
+		width: 1.75rem;
+		height: 1.75rem;
 	}
+	.audio-button.is-pending { opacity: 0.5; }
 	.selection-button:hover { border-color: var(--category-color); }
 	/* Selected = 2px vendor-ink outline + ring + glow over a near-transparent
 	   fill (identity stays in the outline, not a color wash). */
@@ -2744,7 +2823,6 @@
 			height: 100%;
 			background: color-mix(in oklab, var(--k) 30%, transparent);
 		}
-		.category-button .hold-fill,
 		.preset-tile .hold-fill {
 			animation: none;
 			height: 100%;
@@ -2771,7 +2849,7 @@
 		box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--k) 30%, white),
 			0 0 16px color-mix(in oklab, var(--k) 65%, transparent);
 	}
-	/* HOLD → a star: the same rising fill, light, on a tile that is already
+	/* HOLD → the Place's default: the same rising fill, light, on a tile that is already
 	   solid with its own color. */
 	.preset-tile .hold-fill {
 		position: absolute;

@@ -79,6 +79,10 @@ from .components.AlcClipProbe import (
     AlcClipProbe,
     LOAD_ADDRESS as ALC_CLIP_PROBE_LOAD_ADDRESS,
 )
+from .components.AudioInputsComponent import (
+    AudioInputsComponent,
+    V3_AUDIO_INPUTS_ADDRESS,
+)
 from .components.TrackTransposeComponent import (
     TrackTransposeComponent,
     V3_TRACK_TRANSPOSE_ADDRESS,
@@ -1775,6 +1779,15 @@ class LoopingSurface(ControlSurface):
         self._transport.add_handler(
             V3_TRACK_TRANSPOSE_ADDRESS,
             self._track_transpose_component.handle_transpose,
+        )
+        # Live's input names, for the sidebar's Guitar, Bass and Mic (ADR-578).
+        self._audio_inputs_component = self._own(AudioInputsComponent(
+            song=self.song,
+            emit=self._transport.send,
+        ))
+        self._transport.add_handler(
+            V3_AUDIO_INPUTS_ADDRESS,
+            self._audio_inputs_component.handle_list,
         )
         # ADR-360: notes/get pull endpoint. UI requests the full note
         # list of any clip; surface replies with a packed float32 blob.

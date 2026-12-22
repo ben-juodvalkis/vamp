@@ -22,6 +22,7 @@
 	import { session } from '$lib/stores/session.svelte';
 	import { clipStateStore } from '$lib/stores/v6/clipStateStore.svelte';
 	import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
+	import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 	import { selectTrackByIndex } from '$lib/components/v6/tracks/composables/useTrackData.svelte';
 	import SessionHeaderV6 from '$lib/components/v6/session/SessionHeaderV6.svelte';
 	import DrillDownBrowser from '$lib/components/v6/browser/DrillDownBrowser.v6.svelte';
@@ -58,6 +59,15 @@
 			/* private mode or blocked storage: the tab just isn't remembered */
 		}
 	}
+
+	// Settings asked for a Place's default patch (ADR-577): the browser it opens
+	// is on another tab here.
+	let seenDefaultRequest = browserModeStore.defaultPickRequest;
+	$effect(() => {
+		const request = browserModeStore.defaultPickRequest;
+		if (request && request !== seenDefaultRequest) selectTab('browse');
+		seenDefaultRequest = request;
+	});
 
 	let tracks = $derived(clipStateStore.getVisibleTracks(session.numTracks, session.selectedTrackIndex));
 

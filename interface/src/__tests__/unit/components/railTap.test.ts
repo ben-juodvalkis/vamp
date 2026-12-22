@@ -1,7 +1,8 @@
 /**
- * The browser's rail and tiles under a finger (ADR-577), in the real browser
- * component: with a sound to load, a tap on a Place's button loads it and a
- * hold opens the browser; with none, or the browser open, a press opens.
+ * The browser's rail and tiles under a finger, in the real browser component:
+ * a tap on a Place loads its default and opens on it, a take closes the
+ * browser, and a default is picked by a hold or from Settings (ADR-577);
+ * Guitar, Bass and Mic make audio tracks (ADR-578).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,121 +17,218 @@ import DrillDownBrowser from '$lib/components/v6/browser/DrillDownBrowser.v6.sve
 import { HOLD_MS } from '$lib/actions/pressMachine';
 import { prepareForPreset } from '$lib/services/trackPreparation';
 import { clearPlacesIndexCache } from '$lib/services/adapters/placesAdapter';
+import { session } from '$lib/stores/session.svelte';
+import { replaceTree } from '$lib/stores/v3/normalized.svelte';
 import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
-import { quickSoundsStore } from '$lib/stores/v6/quickSoundsStore.svelte';
+import { browserNavigationStore } from '$lib/stores/v6/browserNavigationStore.svelte';
 import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
+import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
+import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
+import { triggeredSlotsStore } from '$lib/stores/v6/triggeredSlotsStore.svelte';
 import { pressTap } from '../../helpers/pressTap';
 
 const place = (id: string, name: string) => ({
 	id, name, path: `/lib/${name}`, icon: '', role: id, source: `place:${name}`, file: `${id}.json`, totalItems: 2, kinds: { instrument: 2 }
 });
-const bass = (name: string) => ({ name, path: `Bass/${name}.adg`, fullPath: `/lib/Bass/${name}.adg`, type: '.adg', kind: 'instrument' });
+const bass = (path: string) => ({
+	name: path.split('/').pop()!, path: `${path}.adg`, fullPath: `/lib/Bass/${path}.adg`, type: '.adg', kind: 'instrument'
+});
 const INDEX = { metadata: { version: 1 }, places: [place('drum', 'Drum'), place('bass', 'Bass')], aliases: {} };
 const BASS = {
 	metadata: { placeId: 'bass', name: 'Bass', path: '/lib/Bass', role: 'bass' },
-	tree: { folders: {}, presets: [bass('Moog'), bass('Sub')], kinds: { instrument: 2 } }
+	tree: {
+		folders: {
+			Warm: { folders: {}, presets: [bass('Warm/Sub'), bass('Warm/Round')], kinds: { instrument: 2 } },
+			Hard: { folders: {}, presets: [bass('Hard/Acid')], kinds: { instrument: 1 } }
+		},
+		presets: [bass('Moog')],
+		kinds: { instrument: 4 }
+	}
 };
+const SUB = { ...bass('Warm/Sub'), folder: ['Warm'] };
 
-let starred: Record<string, unknown[]>;
+let saved: { defaults: Record<string, unknown>; inputs: object };
 const prepare = vi.mocked(prepareForPreset);
+/** Every load asked of Live, a track prepared with nothing on it included. */
+const loads = () => prepare.mock.calls.map((c) => c.slice(0, 3));
+
+function track(path: string, more: object = {}) {
+	return {
+		trackPath: path, name: path, color: 0, mute: false, solo: false, arm: true, hasMidiInput: true, hasAudioInput: false,
+		hasArrangementClips: false, isFoldable: false, foldState: false, groupTrackIndex: -1, role: '', panning: 0, volume: 0.5,
+		devices: new Map(), slots: new Map([[`${path}/slots/0`, { slotPath: `${path}/slots/0`, state: 'empty' }]]), ...more
+	};
+}
 
 async function mount() {
 	const view = render(DrillDownBrowser);
-	const button = (name: string) => view.container.querySelectorAll('.places-rail .category-button')[name === 'Drum' ? 1 : 2]!;
-	await vi.waitFor(() => expect(button('Bass')?.textContent).toContain('Bass'));
-	return { ...view, button, isOpen: () => !!view.container.querySelector('.pane') };
+	const button = (name: string) =>
+		[...view.container.querySelectorAll('.places-rail .category-button:not([data-audio-button])')].find((b) => b.textContent?.trim() === name)!;
+	await vi.waitFor(() => expect(button('Bass')).toBeTruthy());
+	await vi.waitFor(() => expect(sidebarStore.defaultOf('place:bass')?.name).toBe((saved.defaults['place:bass'] as typeof SUB)?.name));
+	const tile = (name: string) => [...view.container.querySelectorAll('.preset-tile')].find((t) => t.textContent?.includes(name));
+	return { ...view, button, tile, isOpen: () => !!view.container.querySelector('.pane') };
 }
-const down = (node: Element) => fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'touch' });
-const up = (node: Element) => fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'touch' });
 async function hold(node: Element) {
-	await down(node);
+	await fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'touch' });
 	await new Promise((resolve) => setTimeout(resolve, HOLD_MS + 60));
-	await up(node);
+	await fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'touch' });
 	await tick();
 }
 
 beforeEach(() => {
 	clearPlacesIndexCache();
 	recentInstrumentsStore.clear();
-	quickSoundsStore._resetForTests();
-	starred = { 'place:bass': [bass('Sub')] };
+	sidebarStore._resetForTests();
+	triggeredSlotsStore.clear();
+	browserModeStore.setBrowseMode('midi');
+	browserNavigationStore.rememberPath('place:bass', []);
+	replaceTree(1, [track('tracks/1'), track('tracks/2')] as never);
+	session.selectTrackOptimistically(2);
+	saved = { defaults: { 'place:bass': SUB }, inputs: {} };
 	prepare.mockReset().mockResolvedValue({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: true });
 	vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
 		const path = String(url).split('?')[0];
 		if (path.endsWith('index.json')) return Response.json(INDEX);
 		if (path.endsWith('bass.json')) return Response.json(BASS);
-		if (path.endsWith('/api/quick-sounds')) {
+		if (path.endsWith('/api/sidebar')) {
 			if (init?.method === 'PUT') {
-				const { place: id, sound, starred: on } = JSON.parse(String(init.body));
-				starred = { ...starred, [id]: on ? [...(starred[id] ?? []), sound] : [] };
+				const { place: id, patch } = JSON.parse(String(init.body));
+				saved = { ...saved, defaults: patch ? { [id]: patch } : {} };
 			}
-			return Response.json({ places: starred });
+			return Response.json(saved);
 		}
 		return new Response('', { status: 404 });
 	});
 });
 afterEach(() => {
 	cleanup();
+	browserModeStore.isLocked = false;
 	browserModeStore.isPersistent = false;
+	browserModeStore.pickingDefault = false;
+	settingsStore.closeSettings();
 	vi.unstubAllGlobals();
 });
 
-describe('a Place button with a sound to load', () => {
-	it('loads it on a tap, wears its name, and leaves the browser shut', async () => {
-		const { button, isOpen } = await mount();
-		await pressTap(button('Bass'));
-		await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
-		expect(prepare.mock.calls[0].slice(0, 3)).toEqual(['midi', '/lib/Bass/Sub.adg', 'new']);
-		expect(button('Bass').textContent).toContain('Sub');
+describe('a tap on a Place with a default', () => {
+	it('loads the default and opens the browser on its folder, preparing no other track', async () => {
+		const { button, tile, isOpen } = await mount();
+		await fireEvent.pointerDown(button('Bass'));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		expect(isOpen()).toBe(true);
+		expect(tile('Sub')?.classList.contains('loaded')).toBe(true);
+		expect(tile('Moog')).toBeUndefined();
+		expect(loads()).toEqual([['midi', '/lib/Bass/Warm/Sub.adg', 'tracks/2']]);
+	});
+
+	it('then a pick loads and closes the browser, unless it is locked', async () => {
+		const { button, tile, isOpen } = await mount();
+		await fireEvent.pointerDown(button('Bass'));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		browserModeStore.isLocked = true;
+		await pressTap(tile('Round')!);
+		await vi.waitFor(() => expect(loads().at(-1)?.[1]).toBe('/lib/Bass/Warm/Round.adg'));
+		expect(isOpen()).toBe(true);
+		browserModeStore.isLocked = false;
+		await pressTap(tile('Sub')!);
 		expect(isOpen()).toBe(false);
 	});
 
-	it('opens the browser on a hold and loads nothing', async () => {
-		const { button, isOpen } = await mount();
-		await down(button('Bass'));
-		expect(button('Bass').querySelector('.hold-fill')).not.toBeNull();
-		await up(button('Bass'));
-		prepare.mockClear();
-		await hold(button('Bass'));
-		expect(isOpen()).toBe(true);
-		expect(button('Bass').querySelector('.hold-fill')).toBeNull();
-		expect(prepare).not.toHaveBeenCalledWith('midi', '/lib/Bass/Sub.adg', expect.anything());
-	});
-});
-
-describe('a Place button that opens', () => {
-	it('opens at finger-down on a Place with no sound yet', async () => {
-		const { button, isOpen } = await mount();
-		await down(button('Drum'));
-		await tick();
-		expect(isOpen()).toBe(true);
+	it('goes to the top on a second tap, loading nothing again', async () => {
+		const { button, tile } = await mount();
+		await fireEvent.pointerDown(button('Bass'));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		await fireEvent.pointerDown(button('Bass'));
+		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
+		expect(loads()).toHaveLength(1);
 	});
 
-	it('switches Place at finger-down while the browser is open', async () => {
+	it('loads nothing while an instrument is being replaced', async () => {
 		const { button } = await mount();
-		await pressTap(button('Drum'));
-		await down(button('Bass'));
+		browserModeStore.openForReplace('tracks/1', '');
 		await tick();
-		expect(button('Bass').classList.contains('selected')).toBe(true);
-		expect(prepare).not.toHaveBeenCalledWith('midi', '/lib/Bass/Sub.adg', expect.anything(), expect.anything(), expect.anything());
+		await fireEvent.pointerDown(button('Bass'));
+		await tick();
+		expect(loads()).toEqual([]);
 	});
 });
 
-describe('a preset tile', () => {
-	it('takes a star on a hold and still loads on a tap', async () => {
-		starred = {};
-		const { button, container, isOpen } = await mount();
-		await pressTap(button('Bass'));
-		const tile = () => [...container.querySelectorAll('.preset-tile')].find((t) => t.textContent?.includes('Moog'))!;
-		await vi.waitFor(() => expect(tile()).toBeTruthy());
-		await hold(tile());
-		expect(tile().querySelector('.tile-star')).not.toBeNull();
-		expect(quickSoundsStore.sounds('place:bass').map((s) => s.name)).toEqual(['Moog']);
-		expect(isOpen()).toBe(true);
-		await hold(tile());
-		expect(tile().querySelector('.tile-star')).toBeNull();
-		await pressTap(tile());
-		await vi.waitFor(() => expect(prepare.mock.calls.some((c) => c[1] === '/lib/Bass/Moog.adg')).toBe(true));
+it('a tap on a Place without a default only opens it', async () => {
+	saved = { defaults: {}, inputs: {} };
+	const { button, isOpen } = await mount();
+	await fireEvent.pointerDown(button('Bass'));
+	expect(isOpen()).toBe(true);
+	expect(loads()).toEqual([]);
+});
+
+describe('a take on the selected track', () => {
+	async function opened() {
+		const view = await mount();
+		await fireEvent.pointerDown(view.button('Bass'));
+		await vi.waitFor(() => expect(view.isOpen()).toBe(true));
+		return view;
+	}
+
+	it('closes the browser as soon as it is queued', async () => {
+		const { isOpen } = await opened();
+		triggeredSlotsStore.set('tracks/2/slots/0', true);
+		await tick();
 		expect(isOpen()).toBe(false);
 	});
+
+	it('leaves a locked browser open', async () => {
+		const { isOpen } = await opened();
+		browserModeStore.isLocked = true;
+		triggeredSlotsStore.set('tracks/2/slots/0', true);
+		await tick();
+		expect(isOpen()).toBe(true);
+	});
+
+	it('does not close it from another track, nor when that track is selected afterwards', async () => {
+		const { isOpen } = await opened();
+		triggeredSlotsStore.set('tracks/1/slots/0', true);
+		await tick();
+		session.selectTrackOptimistically(1);
+		await tick();
+		expect(isOpen()).toBe(true);
+	});
+});
+
+describe('choosing a default', () => {
+	it('by holding a tile, and holding it again takes it off; neither loads', async () => {
+		saved = { defaults: {}, inputs: {} };
+		const { button, tile, isOpen } = await mount();
+		await fireEvent.pointerDown(button('Bass'));
+		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
+		await hold(tile('Moog')!);
+		expect(tile('Moog')!.querySelector('.tile-star')).not.toBeNull();
+		expect(sidebarStore.defaultOf('place:bass')).toMatchObject({ name: 'Moog', folder: [] });
+		await hold(tile('Moog')!);
+		expect(tile('Moog')!.querySelector('.tile-star')).toBeNull();
+		expect(isOpen()).toBe(true);
+		expect(loads()).toEqual([]);
+	});
+
+	it('from Settings: the next tile tapped is it, nothing loads, and Settings comes back', async () => {
+		const { tile, isOpen, container } = await mount();
+		browserModeStore.openToPickDefault('place:bass');
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		expect(container.textContent).toContain('Pick default');
+		await pressTap(tile('Round')!);
+		await vi.waitFor(() => expect(settingsStore.open).toBe(true));
+		expect(settingsStore.section).toBe('places');
+		expect(sidebarStore.defaultOf('place:bass')).toMatchObject({ name: 'Round', folder: ['Warm'] });
+		expect(isOpen()).toBe(false);
+		expect(browserModeStore.pickingDefault).toBe(false);
+		expect(loads()).toEqual([]);
+	});
+});
+
+it('Mic makes an audio track and closes the browser', async () => {
+	const { button, container, isOpen } = await mount();
+	await fireEvent.pointerDown(button('Bass'));
+	await vi.waitFor(() => expect(isOpen()).toBe(true));
+	await pressTap(container.querySelector('[data-audio-button="mic"]')!);
+	expect(loads().at(-1)).toEqual(['audio', '', 'new']);
+	expect(isOpen()).toBe(false);
 });

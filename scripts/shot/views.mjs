@@ -46,13 +46,12 @@ const phoneTab = (tab) => ({ click: `[data-phone-tab="${tab}"]` });
 /** A Place's button on the browser rail. */
 const railPlace = (name) => `.places-rail .category-button:has(:text-is("${name}"))`;
 const presetTile = (name) => `.preset-tile:has-text("${name}")`;
-/** The browser open on two of the fixture Synth Place's sounds, both starred by a hold. */
-const STAR_TWO = [
+/** One of the fixture Synth Place's patches made its default by a hold, the browser open on it. */
+const SET_DEFAULT = [
 	{ click: railPlace('Synth') },
 	{ click: '.folder-tile:has-text("Lead")' },
 	{ click: '.folder-tile:has-text("Bright")' },
-	{ press: presetTile('Crystal Fifths'), ms: 700 },
-	{ press: presetTile('Aurora Lead'), ms: 700 }
+	{ press: presetTile('Crystal Fifths'), ms: 700 }
 ];
 
 const P = {
@@ -141,22 +140,22 @@ export const VIEWS = {
 		prefs: { [P.transport]: '1' },
 		features: { totalmix: { enabled: true, available: false, reason: 'TotalMix not answering' } }
 	},
-	// A tap on a Place's button loads its sound (ADR-577). All three need
-	// --fixture-data, whose Synth holds the two sounds starred here.
-	'quick-stars': {
-		description: 'Two Synth sounds held until they are starred, numbered in the order a tap loads them.',
+	// A Place's default patch (ADR-577). Both need --fixture-data, whose Synth
+	// holds the patch.
+	'place-default': {
+		description: 'Synth tapped with the browser closed: its default loaded and outlined, the browser open on its folder.',
 		prefs: {},
-		steps: STAR_TWO
+		steps: [...SET_DEFAULT, { click: '.close-x' }, { click: railPlace('Synth') }]
 	},
-	'quick-tap': {
-		description: 'Synth tapped with the browser closed: its first starred sound on a new track, its name on the button.',
+	'place-default-settings': {
+		description: 'Settings → Library: the default patches (Synth has one) and the inputs of Guitar, Bass and Mic.',
 		prefs: {},
-		steps: [...STAR_TWO, { click: '.close-x' }, { click: railPlace('Synth') }]
+		steps: [...SET_DEFAULT, { click: '.close-x' }, { hash: '#settings/places' }]
 	},
-	'quick-hold': {
-		description: 'Synth part way through the hold that opens the browser.',
+	'place-default-pick': {
+		description: 'The browser opened from Settings to pick Synth\'s default.',
 		prefs: {},
-		steps: [...STAR_TWO, { click: '.close-x' }, { hold: railPlace('Synth'), ms: 300 }]
+		steps: [{ hash: '#settings/places' }, { click: '[data-default-place="place:synth"] .set-btn:last-child' }]
 	},
 	// The phone layout (ADR-503), at an iPhone 16 Pro's 393 x 852 points. A
 	// view's `viewport` is its size unless --viewport names another; its
@@ -186,7 +185,7 @@ export const VIEWS = {
 		steps: [phoneTab('track'), { click: '[data-debug="chain-add"]' }]
 	},
 	'phone-browse': {
-		description: 'The phone layout, Browse tab: the browser\'s rail, a tap or a hold from opening full screen.',
+		description: 'The phone layout, Browse tab: the browser\'s rail, a tap from opening full screen.',
 		prefs: {},
 		viewport: PHONE_VIEWPORT,
 		steps: [phoneTab('browse')]

@@ -97,6 +97,23 @@ export async function addEffectToChain(effect: ChainEffect): Promise<void> {
 	}
 }
 
+/**
+ * One of the user's effects by type onto a named track, whatever is selected:
+ * the sidebar's Guitar and Bass, whose track Live has only just made
+ * (ADR-578). Rejects when the effects folder has no such file.
+ */
+export async function addTypeToTrack(trackPath: string, type: DeviceTypeKey): Promise<void> {
+	const found = effectSource(DEVICE_PRESETS[type]);
+	if (!found) throw new Error('Not in your effects folder');
+	const landing = landingEffects.start({ trackPath, target: '', type, loadKey: found.presetPath || found.source });
+	try {
+		await addPresetToChain(trackPath, '', found.presetPath, found.source, found.rel);
+	} catch (err) {
+		landingEffects.cancel(landing);
+		throw err;
+	}
+}
+
 /** The track name a Guitar or Bass chip gives an audio track. */
 const AMP_TRACK_NAMES: Record<string, string> = { guitar: 'Guitar', bass: 'Bass' };
 

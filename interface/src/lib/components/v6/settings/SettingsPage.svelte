@@ -49,6 +49,7 @@
 	import RecordingSection from './RecordingSection.svelte';
 	import ControllersSection from './ControllersSection.svelte';
 	import PlacesCard from './PlacesCard.svelte';
+	import SidebarButtonsCard from './SidebarButtonsCard.svelte';
 	import GroovesSection from './GroovesSection.svelte';
 	import { groovesStore } from '$lib/stores/v6/groovesStore.svelte';
 	import ConnectionSection from './ConnectionSection.svelte';
@@ -306,6 +307,7 @@
 		<ControllersSection />
 	</div>
 	<div class="set-panel set-panel-wide" role="tabpanel" id="set-panel-places" aria-labelledby="set-tab-places" hidden={current !== 'places'} data-debug="settings-places">
+		<SidebarButtonsCard />
 		<PlacesCard {places} />
 	</div>
 	<div class="set-panel set-panel-wide" role="tabpanel" id="set-panel-grooves" aria-labelledby="set-tab-grooves" hidden={current !== 'grooves'} data-debug="settings-grooves">

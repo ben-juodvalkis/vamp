@@ -136,6 +136,13 @@ export function setTrackName(trackPath: string, name: string): void {
 	send(V3_TRACK_NAME_ADDRESS, [trackPath, name]);
 }
 
+const V3_TRACK_INPUT_CHANNEL_ADDRESS = '/looping/v3/track/input_routing_channel';
+
+/** Record an audio track from the Live input of this name (`3/4`). One Live does not have comes back as a write error. */
+export function setTrackInput(trackPath: string, input: string): void {
+	send(V3_TRACK_INPUT_CHANNEL_ADDRESS, [trackPath, input]);
+}
+
 // ---------------------------------------------------------------------------
 // Mute / Solo
 // ---------------------------------------------------------------------------

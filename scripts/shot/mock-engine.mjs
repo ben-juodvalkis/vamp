@@ -587,6 +587,10 @@ export function createMockEngine({ scene, log = () => {}, onInbound = null, live
 					return;
 				}
 
+				// Live's input names, for Settings' Guitar, Bass and Mic (ADR-578).
+				case '/looping/v3/session/audio_inputs':
+					send(ws, '/looping/v3/session/audio_inputs/reply', [args[0], '1/2', '3/4', '1', '2', '3', '4']);
+					return;
 				case '/looping/v3/state/resync':
 					sendStateFull(ws, 'resync');
 					sendPlayingSlots(ws);

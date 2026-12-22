@@ -12,23 +12,28 @@ Touch-first (iPad Safari).
   with coloured outline + ink label (see *The Places* below). `railBands` splits
   them over three bands — as evenly as they go, the later bands taking the
   extra — so the bands keep dividing the column into equal thirds, each level
-  with a main content row; with today's seven Places that is Recent · Drum /
-  Perc · Bass · FX / Inst · Key · Synth, the old type rail button for button.
+  with a main content row; with today's seven Places that is Record · Recent ·
+  Drum · Perc / Bass · FX · Inst · Key / Synth · Guitar · Bass · Mic.
   Record is a rounded **rectangle** here (`shape="rect"`), not the shared
   component's default circle: in a band slot the circle rule sizes off the short
   axis and throws away most of the 120px width. While open, the Record slot swaps to a red **X** that closes and the
   **Lock** beside it, two equal fields level with the top bar's controls.
-- **Browser closed: tap a Place for its sound, hold it (`HOLD_MS`) for the
-  browser** (ADR-577). `railPress` picks the gesture per button and
-  `quickPlace.svelte.ts` does the tap: the next sound of
-  `quickSoundsStore.sounds(place)` (the starred ones, else the last one loaded
-  from that Place) on the *selected* track while it has no clip, else on a new
-  one. With no sound to load, or the browser open, the press opens the Place at
-  finger-down through `tapRailCategory`, which is all it did before. Recent only
-  ever opens.
-- **Hold an instrument or kit tile to star it** (`starPress`): a Place's stars
-  are its list, in the order they were starred. Those tiles are on `use:press`;
-  the other tiles keep their `onclick`.
+- **A tap on a Place loads its default patch and opens on the patch's folder**
+  (ADR-577). `tapRailCategory` asks `placeDefault.tap(place)`
+  (`placeDefault.ts`: onto the *selected* track while it has no clip, else a new
+  one; null when there is no default or the track already holds a pick from
+  the Place), then `openOnPatch`, which prepares no track of its own
+  (`prep: false`): an auto-target prepare could land on some other empty track.
+  `tapLoadsDefault()` says when a tap may load at all.
+- **A take starting on the selected track closes the browser** unless it is
+  locked (the `take` effect): from the queued slot, not the bar line.
+- **Hold an instrument or kit tile to make it the Place's default**
+  (`defaultPress`); the star marks it. Those tiles are on `use:press`; the
+  other tiles keep their `onclick`. Settings picks one through
+  `browserModeStore.openToPickDefault(place)`: while `pickingDefault` is on, a
+  tap saves instead of loading and nothing else loads or prepares.
+- **Guitar, Bass and Mic end the rail** (ADR-578): `services/audioPart.svelte.ts`
+  makes the audio track, names and routes it and loads the amp.
 - **Opening a Place resumes its button's last location; tapping the Place that's
   already open on screen restarts at its root.** The reset gesture is unchanged
   (it's how you get back to the top from deep inside — and tapping the open Place
@@ -379,7 +384,7 @@ source and the Phase 4 switch that chose between them.
   **Today's seven Places draw the old type rail exactly: `shot places` vs `shot
   default` from `origin/main`, 0 of 5,595,136 px, max delta 0 (2026-09-24, before
   the cutover).** A band scrolls only past the 44px touch floor (`.places-rail`),
-  which eight buttons never reach. A Place's button is colored by its role
+  which twelve buttons never reach on an iPad. A Place's button is colored by its role
   (`vendors.types[role]`). No Places catalog on the machine → Recent alone.
 - **Place buttons are `place:<id>` vendorIds** (`placeVendorId`), the same id for
   the rail button and the adapter, so `selectedVendorId` and `currentVendorId`
@@ -477,7 +482,7 @@ source and the Phase 4 switch that chose between them.
 
 | File | Role |
 |------|------|
-| `quickPlace.svelte.ts` | A tap on a Place's button with the browser closed (ADR-577): which sound, onto which track, one load at a time, and the name the button shows meanwhile. The step through the list is `utils/quickPlaceModel.ts` (pure). |
+| `placeDefault.ts` | A Place's default patch loaded by the tap that opens it (ADR-577): onto which track, when not at all, and one load at a time with the last Place tapped next. |
 | `DrillDownBrowser.v6.svelte` | The whole browser. Rail + breadcrumb bar + stage; category/folder/preset/scale rendering; load/random/close handlers (`loadPreset` and `loadRandomFromFolder` share one `commitPresetLoad` tail, so the replace-mode pin applies to both); the adaptive-grid `ResizeObserver`. Renders `controls/RecordButton.svelte` in the rail. **Preset grids are row-windowed (ADR-404):** only the viewport's rows (±3 overscan) are in the DOM — rAF-gated `onscroll` + `computeVisibleWindow`/`computeGroupedVisibleWindow`, padding spacers keep scroll geometry pixel-identical, `overflow-anchor: none` on both scrollers. Leaf listings are fetched **uncapped** (`getPresets(…, Infinity)` — the old default limit silently hid audio files past 200). Folder grids stay unwindowed (counts bounded by catalog structure). |
 | `BrowserPresetWaveform.svelte` | **Audio sample tile waveform (ADR-401).** Presentational canvas behind a preset tile's label (`z-index:0`, `pointer-events:none`). Prefers the **baked thumbnail** on the preset (`preset.peaks`, decoded via `$lib/utils/waveformThumbnail`, zero network), else lazily live-fetches full peaks from `clipWaveformService`. Both paths are **IntersectionObserver-gated** so a folder of hundreds of tiles only decodes/fetches the handful on screen — the browser is the one surface rendering *many* waveforms at once. Renders **unipolar** (bottom-anchored, 256 bins, gentler 0.85 curve, pixel-snapped columns — no seams), unlike the bipolar-with-playhead strip/Simpler; decoded-PCM thumbnails carry RMS rather than min/max (ADR-401 Revised). Rendered per-tile in `DrillDownBrowser` only when `ui.browser.audioWaveforms` is on **and** the tile is an audio file type (so instrument tiles never draw). |
 
@@ -508,10 +513,9 @@ projection (`get browseMode` / `setBrowseMode`): `midi`↔instruments,
 `simpler`↔audio+simpler, `audio`↔audio+clip, `effects`↔instruments+`browseEffects`
 (persisted too; a replace clears it) — one control over the orthogonal fields
 (ADR-397).
-`quickSoundsStore` holds each Place's starred sounds (ADR-577), read from the Mac
-(`/api/quick-sounds`, saved in `logs/quick-sounds.json`) on mount and on every
-`bridge-resync`; `recentInstrumentsStore.lastFrom(place)` answers for a Place
-with none.
+`sidebarStore` holds each Place's default patch (ADR-577) and the audio buttons'
+inputs (ADR-578), read from the Mac (`/api/sidebar`, saved in
+`logs/sidebar.json`) on mount and on every `bridge-resync`.
 (`browserGestureStore` was gesture-only and was deleted with the old browser.)
 
 ## Grid layout
@@ -539,9 +543,8 @@ order as-is, no runtime sort. The Places themselves are in Live's sidebar order.
 
 ## Rules
 
-- **Touch-first.** A rail press that opens the browser fires on `pointerdown` +
-  `touch-action: manipulation` (kills the iPad tap delay); one that loads a sound
-  fires on the lift, because a hold means something else (ADR-577). The close X closes on `onclick` (after the full tap)
+- **Touch-first.** Rail taps fire on `pointerdown` + `touch-action: manipulation`
+  (kills the iPad tap delay). The close X closes on `onclick` (after the full tap)
   and consumes its own pointer events so it can never fall through and start a
   recording.
 - Config/timings come from `$config/constants.json` and the module consts; don't

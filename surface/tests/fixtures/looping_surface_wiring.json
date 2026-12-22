@@ -466,6 +466,10 @@
    "TrackTransposeComponent.handle_transpose"
   ],
   [
+   "/looping/v3/session/audio_inputs",
+   "AudioInputsComponent.handle_list"
+  ],
+  [
    "/looping/v3/clip/notes/get",
    "ClipNotesComponent.handle_notes_get"
   ],
