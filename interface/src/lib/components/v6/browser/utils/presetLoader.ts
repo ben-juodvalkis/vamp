@@ -321,7 +321,11 @@ async function loadAudioClipFromPath(
  * ``replaceTrackPath`` (replace-instrument mode) pins the load to an
  * exact track, bypassing Python's reuse-vs-create decision. Live
  * swaps the instrument in the track's instrument slot in place,
- * leaving clips / Permute / FX untouched.
+ * leaving clips / Permute / FX untouched. ``NEW_TRACK_TARGET`` instead
+ * always makes a new one.
+ *
+ * Resolves to the track an instrument landed on; a sample or a clip
+ * resolves to nothing.
  */
 export async function loadPresetWithVariant(
     preset: Preset,
@@ -329,7 +333,7 @@ export async function loadPresetWithVariant(
     trackIndex?: number,
     replaceTrackPath?: string,
     loadTarget: 'clip' | 'simpler' = 'clip'
-): Promise<void> {
+): Promise<string | undefined> {
     // Sample-backed Recent entries re-load against the stored absolute
     // filesystem path (no prepare_for_preset — there's no preset on disk,
     // only a file). `loadTarget` records how the sample was originally
@@ -455,6 +459,7 @@ export async function loadPresetWithVariant(
         recentInstrumentsStore.addInstrument(preset, vendorId);
         logger.debug('Added to recent instruments', { component: 'presetLoader' });
     }
+    return result.trackPath;
 }
 
 /**

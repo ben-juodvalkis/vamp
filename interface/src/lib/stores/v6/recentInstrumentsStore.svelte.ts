@@ -55,6 +55,19 @@ export interface RecentSampleItem {
 
 export type RecentItem = RecentPresetItem | RecentSampleItem;
 
+function presetOf(item: RecentPresetItem): Preset {
+	return {
+		name: item.name,
+		path: item.fullPath,
+		fullPath: item.fullPath,
+		type: '.adg',
+		...(item.color ? { vendorColor: item.color } : {}),
+		...(item.role !== undefined ? { role: item.role } : {}),
+		// One of Live's own devices has no file: its class is its source.
+		...(item.fullPath.startsWith('native:') ? { source: item.fullPath } : {})
+	};
+}
+
 class RecentInstrumentsStore {
 	private _items = $state<RecentItem[]>([]);
 
@@ -204,20 +217,31 @@ class RecentInstrumentsStore {
 					...(item.loadTarget ? { loadTarget: item.loadTarget } : {})
 				} as Preset;
 			}
-			return {
-				name: item.name,
-				path: item.fullPath,
-				fullPath: item.fullPath,
-				type: '.adg',
-				...(item.color ? { vendorColor: item.color } : {}),
-				...(item.role !== undefined ? { role: item.role } : {})
-			};
+			return presetOf(item);
 		});
+	}
+
+	/**
+	 * The last instrument or kit loaded from a Place (its rail id), or null.
+	 * A tap on the Place's rail button loads it while nothing is starred
+	 * (ADR-577).
+	 */
+	lastFrom(vendorId: string): Preset | null {
+		const item = this._items.find((i): i is RecentPresetItem => i.kind === 'preset' && i.vendorId === vendorId);
+		return item ? presetOf(item) : null;
 	}
 
 	private trimAndSave() {
 		if (this._items.length > MAX_RECENT_ITEMS) {
-			this._items = this._items.slice(0, MAX_RECENT_ITEMS);
+			// A Place's newest preset outlives the cap, or `lastFrom` would
+			// forget a Place after an evening spent in another.
+			const seen = new Set<string>();
+			this._items = this._items.filter((item, i) => {
+				if (item.kind !== 'preset') return i < MAX_RECENT_ITEMS;
+				const newest = !seen.has(item.vendorId);
+				seen.add(item.vendorId);
+				return newest || i < MAX_RECENT_ITEMS;
+			});
 		}
 		this.saveToStorage();
 	}

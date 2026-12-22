@@ -148,6 +148,17 @@ export async function installCatalogFixtures(context, { force = false, firstRun 
 			: route.continue()
 	);
 	await context.route('**/api/places/events', (route) => (force ? route.fulfill({ status: 204 }) : route.continue()));
+	// The starred sounds (ADR-577), kept for the capture alone: it starts with
+	// none and never writes this machine's list.
+	const starred = {};
+	await context.route('**/api/quick-sounds', (route, request) => {
+		if (!force) return route.continue();
+		if (request.method() === 'PUT') {
+			const { place, sound, starred: on } = request.postDataJSON();
+			starred[place] = [...(starred[place] ?? []).filter((s) => s.fullPath !== sound.fullPath), ...(on ? [sound] : [])];
+		}
+		return route.fulfill({ json: { places: starred } });
+	});
 	await context.route('**/api/places/*.json', async (route, request) => {
 		const name = new URL(request.url()).pathname.split('/').pop();
 		const fixture = join(FIXTURE_DATA_DIR, 'places', name);

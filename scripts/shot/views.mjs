@@ -43,6 +43,18 @@ const PHONE_VIEWPORT = { width: 393, height: 852 };
 /** A tap on one of the phone layout's tabs. */
 const phoneTab = (tab) => ({ click: `[data-phone-tab="${tab}"]` });
 
+/** A Place's button on the browser rail. */
+const railPlace = (name) => `.places-rail .category-button:has(:text-is("${name}"))`;
+const presetTile = (name) => `.preset-tile:has-text("${name}")`;
+/** The browser open on two of the fixture Synth Place's sounds, both starred by a hold. */
+const STAR_TWO = [
+	{ click: railPlace('Synth') },
+	{ click: '.folder-tile:has-text("Lead")' },
+	{ click: '.folder-tile:has-text("Bright")' },
+	{ press: presetTile('Crystal Fifths'), ms: 700 },
+	{ press: presetTile('Aurora Lead'), ms: 700 }
+];
+
 const P = {
 	session: 'uiPrefsStore.sessionMode',
 	fx: 'uiPrefsStore.showFxGrid',
@@ -129,6 +141,23 @@ export const VIEWS = {
 		prefs: { [P.transport]: '1' },
 		features: { totalmix: { enabled: true, available: false, reason: 'TotalMix not answering' } }
 	},
+	// A tap on a Place's button loads its sound (ADR-577). All three need
+	// --fixture-data, whose Synth holds the two sounds starred here.
+	'quick-stars': {
+		description: 'Two Synth sounds held until they are starred, numbered in the order a tap loads them.',
+		prefs: {},
+		steps: STAR_TWO
+	},
+	'quick-tap': {
+		description: 'Synth tapped with the browser closed: its first starred sound on a new track, its name on the button.',
+		prefs: {},
+		steps: [...STAR_TWO, { click: '.close-x' }, { click: railPlace('Synth') }]
+	},
+	'quick-hold': {
+		description: 'Synth part way through the hold that opens the browser.',
+		prefs: {},
+		steps: [...STAR_TWO, { click: '.close-x' }, { hold: railPlace('Synth'), ms: 300 }]
+	},
 	// The phone layout (ADR-503), at an iPhone 16 Pro's 393 x 852 points. A
 	// view's `viewport` is its size unless --viewport names another; its
 	// `steps` run before the flags' clicks.
@@ -157,7 +186,7 @@ export const VIEWS = {
 		steps: [phoneTab('track'), { click: '[data-debug="chain-add"]' }]
 	},
 	'phone-browse': {
-		description: 'The phone layout, Browse tab: the browser\'s rail, a tap from opening full screen.',
+		description: 'The phone layout, Browse tab: the browser\'s rail, a tap or a hold from opening full screen.',
 		prefs: {},
 		viewport: PHONE_VIEWPORT,
 		steps: [phoneTab('browse')]

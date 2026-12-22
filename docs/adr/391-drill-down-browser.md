@@ -1,7 +1,8 @@
 # ADR-391: Drill-Down Instrument/Preset Browser
 
 ## Status
-**Accepted**
+**Accepted**. Amended by ADR-577: with the browser closed, a tap on a
+Place's rail button loads its sound, and a hold opens the browser.
 
 ## Context
 

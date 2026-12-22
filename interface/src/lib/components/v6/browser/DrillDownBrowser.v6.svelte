@@ -19,6 +19,12 @@
       (500ms, `HOLD_MS`, under the house rising fill — `useHoldPick`), and a
       grouped screen's section headers take the same hold for a random preset
       from their own section.
+    - A Place's rail button is a tap or a hold while the browser is closed
+      (ADR-577): a tap loads the Place's next sound and the browser stays shut
+      (`quickPlace`), a hold opens it. With nothing to load, or the browser
+      already open, the button opens the Place at finger-down.
+    - Hold an instrument or kit tile to star it: the stars are what a tap on
+      its Place's button loads.
     - Key/scale mode is `ScalePicker` + `ScaleKeyControls`.
 -->
 <script lang="ts">
@@ -28,6 +34,7 @@
 	import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 	import IconNodeGlyph from '../tracks/TrackStrip/components/IconNodeGlyph.svelte';
 	import { KEYBOARD, SIMPLER } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
+	import Star from '@lucide/svelte/icons/star';
 	import X from '@lucide/svelte/icons/x';
 
 	import {
@@ -55,6 +62,7 @@
 	} from '$lib/stores/v6/browserNavigationStore.svelte';
 	import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
 	import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
+	import { quickSoundsStore } from '$lib/stores/v6/quickSoundsStore.svelte';
 	import { logger } from '$lib/utils/logger';
 	import { PLACES_CHANGED_EVENT, warmPlacesCache, placeArgs } from '$lib/services/placesLive';
 	import { activeDrumRackScope } from '$lib/services/deviceViewRouter.svelte';
@@ -70,7 +78,7 @@
 	import { sectionInks } from './utils/sectionInks';
 	import { trackInk } from '$lib/utils/formatters/trackFormatters';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
-	import { press } from '$lib/actions';
+	import { press, type PressOptions } from '$lib/actions';
 	import { fitText } from '$lib/utils/fitText';
 	import { clampLines } from '$lib/utils/clampLines';
 	import RecordButton from '$lib/components/v6/controls/RecordButton.svelte';
@@ -100,6 +108,7 @@
 	import ScaleKeyControls from './ScaleKeyControls.svelte';
 	import { KeyDetect } from './keyDetect.svelte';
 	import { HoldPick, HOLD_MS } from './useHoldPick.svelte';
+	import { QuickPlace } from './quickPlace.svelte';
 	import { VirtualWindows, type WindowInput } from './useVirtualWindows.svelte';
 	import { isAudioThumbnailType } from '$lib/utils/waveformThumbnail';
 
@@ -1092,6 +1101,15 @@
 		return () => window.removeEventListener(PLACES_CHANGED_EVENT, onChanged);
 	});
 
+	// The stars, read again whenever the link to the Mac opens or the page comes
+	// back: another device may have starred a sound meanwhile.
+	onMount(() => {
+		const refresh = () => void quickSoundsStore.refresh();
+		refresh();
+		window.addEventListener('bridge-resync', refresh);
+		return () => window.removeEventListener('bridge-resync', refresh);
+	});
+
 	// External open triggers via browserModeStore (BottomControls / SystemCentralView).
 	let wasPersistent = false;
 	$effect(() => {
@@ -1234,6 +1252,7 @@
 
 	onDestroy(() => {
 		hold.destroy();
+		quickPlace.destroy();
 		keyDetect.clearPending();
 		clearPostLoadClose();
 		windows.destroy();
@@ -1267,6 +1286,65 @@
 		isExpanded = true;
 		browserModeStore.isPersistent = true;
 		selectCategory(vendor, { restore });
+	}
+
+	// ── Tap a Place's button for its sound, hold it for the browser (ADR-577) ──
+	const quickPlace = new QuickPlace({
+		open: (place) => {
+			const vendor = findVendorById(placeVendors, place);
+			if (vendor) tapRailCategory(vendor);
+		},
+		failed: reportLoadFailure,
+		revealMs: PRESET_REVEAL_MS
+	});
+	/** The rail button a finger is holding toward opening the browser. */
+	let railCharge = $state<string | null>(null);
+
+	function railPress(v: BrowserVendor): PressOptions {
+		// Nothing to tell apart: the press opens (or steers) the browser at
+		// finger-down, with no wait for the finger to lift.
+		const quick = !isExpanded && quickSoundsStore.sounds(v.id).length > 0;
+		return {
+			fireOn: quick ? 'up' : 'down',
+			holdMs: quick ? HOLD_MS : undefined,
+			onDown: () => (railCharge = quick ? v.id : null),
+			onPress: () => (quick ? quickPlace.tap(v.id) : tapRailCategory(v)),
+			onHold: () => tapRailCategory(v),
+			onRelease: () => (railCharge = null)
+		};
+	}
+
+	// ── Hold an instrument or kit tile to star it ──
+	/** The tile a finger is holding toward a star. */
+	let starCharge = $state<string | null>(null);
+
+	/** Only what a tap on a Place's button can load takes a star. */
+	function canStar(p: Preset): boolean {
+		return currentIsPlace && loadsAsInstrument(p.kind) && p.installed !== false;
+	}
+
+	function starPress(p: Preset): PressOptions {
+		if (!canStar(p)) return { disabled: true };
+		return {
+			holdMs: HOLD_MS,
+			onDown: () => (starCharge = p.path),
+			onPress: () => void loadPreset(p),
+			onHold: () => {
+				starCharge = null;
+				void toggleStar(p);
+			},
+			onRelease: () => (starCharge = null)
+		};
+	}
+
+	async function toggleStar(p: Preset) {
+		if (!selectedVendorId) return;
+		try {
+			await quickSoundsStore.toggle(selectedVendorId, p);
+		} catch (err) {
+			logger.warn('Star not saved', { component: 'DrillDownBrowser', err: String(err) });
+			v3ErrorBannerStore.show('star-not-saved', p.name, 'The Mac did not save the star.');
+		}
 	}
 
 	// Top-bar three-way switch — MIDI (instrument presets), Simpler (a sample onto
@@ -1343,6 +1421,8 @@
 	{@const subLabel = notInstalled ? 'Not installed' : midiOnly ? 'MIDI tracks only' : null}
 	<!-- What the sound is like (Live's Character, Timbre, Mood tags), on a tile
 	     with room: not one whose face fills it. -->
+	{@const starrable = canStar(p)}
+	{@const star = starrable && selectedVendorId ? quickSoundsStore.starIndex(selectedVendorId, p) : -1}
 	{@const tags = faced || inactive || !tagRows ? [] : (p.tags ?? []).filter((t) => !pathWords.has(t.toLowerCase())).slice(0, CARD_TAGS)}
 	<button
 		class="card preset-tile"
@@ -1353,8 +1433,20 @@
 		style="--k: {inkFor(p)};"
 		disabled={inactive}
 		title={notInstalled ? `${p.plugin ?? 'This plug-in'} is not installed` : midiOnly ? 'A MIDI effect goes on a MIDI track' : undefined}
-		onclick={() => loadPreset(p)}
+		onclick={starrable ? undefined : () => loadPreset(p)}
+		use:press={starPress(p)}
 	>
+		{#if starCharge === p.path}
+			<div class="hold-fill" aria-hidden="true" style="animation-duration: {HOLD_MS}ms;"></div>
+		{/if}
+		{#if star >= 0 && selectedVendorId}
+			<!-- Numbered once there is an order to know: 1 is what a tap on the
+			     Place's button loads on a new track. -->
+			<span class="tile-star" aria-label="Starred">
+				{#if quickSoundsStore.starCount(selectedVendorId) > 1}{star + 1}{/if}
+				<Star size={20} fill="currentColor" strokeWidth={0} />
+			</span>
+		{/if}
 		{#if audioWaveformsEnabled && isAudioThumbnailType(p.type)}
 			<BrowserPresetWaveform preset={p} />
 		{/if}
@@ -1411,15 +1503,24 @@
 	</div>
 {/snippet}
 
-<!-- One rail button (a Place, or Recent). -->
+<!-- One Place's rail button: its name, or for a moment the sound a tap on it
+     is loading. -->
 {#snippet railButton(v: BrowserVendor)}
+	{@const sound = quickPlace.showing?.place === v.id ? quickPlace.showing.name : null}
 	<button
 		class="selection-button category-button"
 		class:selected={isExpanded && !isScale && selectedVendorId === v.id}
 		style="--category-color: {trackInk(v.color, paintModeReactive())};"
-		onpointerdown={() => tapRailCategory(v)}
+		use:press={railPress(v)}
 	>
-		<span class="category-name">{v.name}</span>
+		{#if railCharge === v.id && !isExpanded}
+			<div class="hold-fill" aria-hidden="true" style="animation-duration: {HOLD_MS}ms;"></div>
+		{/if}
+		{#if sound}
+			<span class="category-sound">{sound}</span>
+		{:else}
+			<span class="category-name">{v.name}</span>
+		{/if}
 	</button>
 {/snippet}
 
@@ -1933,6 +2034,33 @@
 		text-transform: uppercase;
 		letter-spacing: 0.02em;
 		pointer-events: none;
+	}
+	/* The sound a tap is loading, in the name's place: a preset's name is longer
+	   than a Place's, so it is smaller and takes up to three lines. */
+	.category-sound {
+		z-index: 1;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		line-clamp: 3;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		color: var(--foreground);
+		font-size: var(--text-sm);
+		font-weight: var(--font-weight-medium);
+		pointer-events: none;
+	}
+	/* HOLD → the browser opens: the folder tile's rising fill. */
+	.category-button .hold-fill {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 0%;
+		z-index: 0;
+		pointer-events: none;
+		background: color-mix(in oklab, var(--category-color, var(--line)) 45%, transparent);
+		animation: folderHoldProgress linear forwards;
 	}
 	.selection-button:hover { border-color: var(--category-color); }
 	/* Selected = 2px vendor-ink outline + ring + glow over a near-transparent
@@ -2616,6 +2744,12 @@
 			height: 100%;
 			background: color-mix(in oklab, var(--k) 30%, transparent);
 		}
+		.category-button .hold-fill,
+		.preset-tile .hold-fill {
+			animation: none;
+			height: 100%;
+			opacity: 0.6;
+		}
 		.folder-tile.picked { animation: none; }
 	}
 
@@ -2636,6 +2770,32 @@
 	.preset-tile.loaded {
 		box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--k) 30%, white),
 			0 0 16px color-mix(in oklab, var(--k) 65%, transparent);
+	}
+	/* HOLD → a star: the same rising fill, light, on a tile that is already
+	   solid with its own color. */
+	.preset-tile .hold-fill {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 0%;
+		z-index: 0;
+		pointer-events: none;
+		background: color-mix(in oklab, var(--k) 55%, white);
+		animation: folderHoldProgress linear forwards;
+	}
+	.tile-star {
+		position: absolute;
+		top: 4px;
+		right: 5px;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		font-size: 0.875rem;
+		font-weight: var(--font-weight-semibold);
+		line-height: 1;
+		pointer-events: none;
 	}
 	/* ADR-401: the waveform thumbnail (BrowserPresetWaveform) sits at z-index:0
 	   behind the tile content; lift the labels above it. */
