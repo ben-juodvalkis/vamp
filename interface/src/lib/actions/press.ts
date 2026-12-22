@@ -244,9 +244,13 @@ export function press(node: HTMLElement, options: PressOptions = {}) {
 		// `multiPointer` two fingers on the same node are two captures.
 		if ((opts.binding ?? 'window') === 'capture') capturePointer(e);
 		if (opts.holdMs !== undefined && holdTimer === null) {
+			// A timer can fire a fraction of a millisecond before its time by this
+			// clock (Node: a third of them). It is the only one the press gets, so
+			// an early one must still count, or the hold is lost and lifts as a tap.
+			const due = performance.now() + opts.holdMs;
 			holdTimer = setTimeout(() => {
 				holdTimer = null;
-				drain(machine.tick(performance.now()));
+				drain(machine.tick(Math.max(performance.now(), due)));
 			}, opts.holdMs);
 		}
 		drain(events);
