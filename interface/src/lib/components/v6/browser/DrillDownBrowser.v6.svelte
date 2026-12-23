@@ -36,6 +36,8 @@
 	import { KEYBOARD, SIMPLER } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
 	import Star from '@lucide/svelte/icons/star';
 	import History from '@lucide/svelte/icons/history';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	import {
 		getPlacesIndex,
@@ -1671,17 +1673,24 @@
 				{/if}
 				<div class="crumbs">
 					{#if onRecent && !isScale && recentReturn}
-						<button class="crumb" onclick={toggleRecent}>{recentReturn.name}</button>
-					{/if}
-					{#each onRecent ? [] : crumbs as c (c.index)}
-						<button
-							class="crumb"
-							class:root={c.index === -1}
-							class:here={c.index === currentPath.length - 1}
-							onclick={() => goToCrumb(c.index)}
-						>
-							{c.label}
+						<button class="crumb" onclick={toggleRecent}>
+							<ChevronLeft class="crumb-arrow" size={22} aria-hidden="true" />
+							<span class="crumb-name">{recentReturn.name}</span>
 						</button>
+					{/if}
+					<!-- A folder above is underlined, and a tap goes back up to it; the one you are in is not. -->
+					{#each onRecent ? [] : crumbs as c, i (c.index)}
+						{#if i > 0}<ChevronRight class="crumb-arrow between" size={20} aria-hidden="true" />{/if}
+						{#if c.index === currentPath.length - 1}
+							<span class="crumb here" class:nested={i > 0} class:root={c.index === -1} aria-current="location">
+								<span class="crumb-name">{c.label}</span>
+							</span>
+						{:else}
+							<button class="crumb" class:above={i === crumbs.length - 2} class:root={c.index === -1} onclick={() => goToCrumb(c.index)}>
+								<ChevronLeft class="crumb-arrow back" size={22} aria-hidden="true" />
+								<span class="crumb-name">{c.label}</span>
+							</button>
+						{/if}
 					{/each}
 					{#if isScale}
 						<span class="crumb root here">Key</span>
@@ -2087,7 +2096,6 @@
 			height: var(--height-touch, 44px);
 		}
 		:global([data-phone-layout]) .drill-browser.expanded .crumb {
-			line-height: calc(var(--height-touch, 44px) - 2px);
 			font-size: var(--text-sm);
 		}
 	}
@@ -2116,9 +2124,6 @@
 		letter-spacing: 0.03em;
 	}
 
-	/* The path is a row of buttons at the bar's control height, each a field
-	   like the lock beside the switch: a tap jumps back up to that level.
-	   Left to right is the order, so no separator is drawn between them. */
 	.recent {
 		flex: none;
 		height: var(--height-comfortable);
@@ -2147,6 +2152,9 @@
 		gap: 0;
 		font-size: 0;
 	}
+	/* The path reads as text, an arrow between its folders (Ben, 2026-12-22;
+	   a row of boxes before). A folder above the one you are in is underlined:
+	   a tap goes back up to it, anywhere in the bar's height. */
 	.crumbs {
 		flex: 1 1 auto;
 		height: var(--height-comfortable);
@@ -2162,28 +2170,51 @@
 		border-right: 1px solid var(--line-strong);
 	}
 	.crumb {
-		/* The crumbs share the bar's left half, as the switch's segments share
-		   its right: each as wide as it can be, a long one ellipsized. */
-		flex: 1 1 0;
+		flex: 0 1 auto;
 		min-width: 0;
-		display: block;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		line-height: calc(var(--height-comfortable) - 2px);
-		text-align: center;
-		border: 1px solid var(--browser-border, #2a2e37);
-		border-radius: 12px;
-		background: var(--browser-bg-primary, #16181d);
-		color: var(--muted-foreground, #8a8f9c);
+		display: flex;
+		align-items: center;
+		border: 0;
+		background: none;
+		color: var(--foreground);
 		font-size: var(--text-lg);
-		font-weight: 550;
-		padding: 0 var(--spacing-md);
+		font-weight: var(--font-weight-medium);
+		padding: 0 var(--spacing-xs);
 		white-space: nowrap;
+	}
+	button.crumb {
+		min-width: var(--height-touch, 44px);
+		justify-content: center;
 		cursor: pointer;
 	}
-	.crumb.root { color: var(--accent); font-weight: 700; }
-	.crumb.here { color: var(--foreground, #eef0f4); }
-	.crumb:active { transform: scale(0.96); color: var(--foreground, #eef0f4); }
+	.crumb-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		line-height: 1.6;
+	}
+	button.crumb .crumb-name {
+		text-decoration: underline;
+		text-decoration-thickness: 2px;
+		text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+		text-underline-offset: 5px;
+	}
+	.crumbs :global(.crumb-arrow) {
+		flex: none;
+		align-self: center;
+		color: var(--muted-foreground);
+	}
+	/* A phone's bar fits one name: the folder above, with an arrow back to it. */
+	.crumbs :global(.crumb-arrow.back) { display: none; }
+	:global([data-phone-layout]) .crumbs { padding-right: var(--spacing-xs); margin-right: 0; }
+	:global([data-phone-layout]) .crumbs :global(.crumb-arrow.back) { display: block; }
+	:global([data-phone-layout]) .crumbs :global(.crumb-arrow.between),
+	:global([data-phone-layout]) .crumb.nested,
+	:global([data-phone-layout]) button.crumb:has(:global(.back)):not(.above) { display: none; }
+	:global([data-phone-layout]) .crumb { font-size: var(--text-base); padding: 0; }
+	.crumb.root { color: var(--accent); }
+	.crumb.here { font-weight: var(--font-weight-bold); }
+	button.crumb:active { transform: scale(0.96); }
 
 	/* ── Stage + layers ───────────────────────────────────────── */
 	.stage { flex: 1 1 auto; position: relative; overflow: hidden; }
@@ -2840,18 +2871,6 @@
 		font-weight: var(--font-weight-medium);
 		text-transform: none;
 		letter-spacing: 0;
-	}
-
-	/* Breadcrumb: flat fields like the lock's; the root crumb keeps its
-	   emphasis at the flat grammar's bold (600, from the token — never the
-	   700 literal). */
-	:global([data-grammar="flat"]) .crumb {
-		border-radius: 2px;
-		border-color: var(--line-strong);
-		background: var(--surface-well);
-	}
-	:global([data-grammar="flat"]) .crumb.root {
-		font-weight: var(--font-weight-bold);
 	}
 
 	/* Section (column) heads: SurfaceHighlight band, plain foreground name,

@@ -282,3 +282,18 @@ describe("Recent, in the browser's bar (ADR-584)", () => {
 		expect(loads()).toHaveLength(before);
 	});
 });
+
+describe("the path in the browser's bar", () => {
+	it('makes a button of each folder above, and none of the one you are in', async () => {
+		const { container, button, tile } = await mount();
+		await pressTap(button('Bass'));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		const names = (selector: string) => [...container.querySelectorAll(selector)].map((c) => c.textContent?.trim());
+		expect(names('button.crumb')).toEqual(['Bass']);
+		expect(names('.crumb[aria-current]')).toEqual(['Warm']);
+		await fireEvent.click(container.querySelector('button.crumb')!);
+		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
+		expect(names('button.crumb')).toEqual([]);
+		expect(names('.crumb[aria-current]')).toEqual(['Bass']);
+	});
+});

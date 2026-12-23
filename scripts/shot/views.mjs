@@ -58,6 +58,15 @@ const SET_DEFAULT = [
 	{ press: presetTile('Crystal Fifths'), ms: 700 }
 ];
 
+/** What was loaded lately, for the browser's Recent. */
+const RECENTS = {
+	'looping:recentInstruments:v3': JSON.stringify(
+		['Crystal Fifths', 'Warm Tape Keys', 'Sub Round', 'Dusty Kit', 'Glass Pad'].map((name, i) => ({
+			kind: 'preset', name, fullPath: `/fixture/${name}.adg`, vendorId: 'place:synth', timestamp: 1e12 - i
+		}))
+	)
+};
+
 const P = {
 	session: 'uiPrefsStore.sessionMode',
 	fx: 'uiPrefsStore.showFxGrid',
@@ -148,17 +157,13 @@ export const VIEWS = {
 	// the patch.
 	'place-default': {
 		description: 'Synth tapped with the browser closed: its patch loaded and outlined, the browser open on its folder.',
-		prefs: {},
+		prefs: { ...RECENTS },
 		steps: [...SET_DEFAULT, { click: '.close-x' }, { click: railPlace('Synth') }]
 	},
 	'browser-recent': {
 		description: 'Recent tapped in the browser\'s bar: what was loaded lately, the folder it came from beside it (ADR-584). Needs --fixture-data.',
 		prefs: {
-			'looping:recentInstruments:v3': JSON.stringify(
-				['Crystal Fifths', 'Warm Tape Keys', 'Sub Round', 'Dusty Kit', 'Glass Pad'].map((name, i) => ({
-					kind: 'preset', name, fullPath: `/fixture/${name}.adg`, vendorId: 'place:synth', timestamp: 1e12 - i
-				}))
-			)
+...RECENTS
 		},
 		steps: [{ click: railPlace('Synth') }, { click: '.bar .recent' }, { wait: 300 }]
 	},
@@ -235,6 +240,12 @@ export const VIEWS = {
 		prefs: {},
 		viewport: PHONE_VIEWPORT,
 		steps: [phoneTab('browse')]
+	},
+	'phone-browse-folder': {
+		description: 'The phone layout, two folders into Synth: the path in what is left of the bar. Needs --fixture-data.',
+		prefs: { ...RECENTS },
+		viewport: PHONE_VIEWPORT,
+		steps: [phoneTab('browse'), { click: railPlace('Synth') }, { click: '.folder-tile:has-text("Lead")' }, { click: '.folder-tile:has-text("Bright")' }, { wait: 300 }]
 	},
 	'phone-sidebar-add': {
 		description: 'The phone layout: Settings → Sidebar, what a new button can be.',
