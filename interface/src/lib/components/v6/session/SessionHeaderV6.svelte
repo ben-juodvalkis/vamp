@@ -313,7 +313,7 @@
   .hdr-row {
     height: 100%;
     display: grid;
-    grid-template-columns: var(--browser-sidebar-width) minmax(0, 1fr) var(--sidebar-width);
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--sidebar-width);
     align-items: stretch;
     gap: var(--spacing-lg);
   }

@@ -11,8 +11,10 @@ Touch-first (iPad Safari).
   of the open browser's bar (ADR-584); a second tap goes back to the folder. A button is a folder
   or an audio track (`types/sidebar.ts`); the list is the Mac's
   (`sidebarStore`, `/api/sidebar`), and every button is known by its `id`.
-  Playing, a button answers at touch-down (on release only where the sidebar is
-  too long for the screen and scrolls). While open, the Record slot swaps to a
+  Playing, a folder button answers when the finger lifts, because holding it or
+  sliding from it brings out the folders inside it (`slideOut.svelte.ts`,
+  ADR-585; not on the phone); an audio button answers at touch-down (on release
+  only where the sidebar is too long for the screen and scrolls). While open, the Record slot swaps to a
   red **X** that closes and the **Lock** beside it, two equal fields level with
   the top bar's controls.
 - **The buttons are set up in Settings → Sidebar** (ADR-580,
@@ -481,6 +483,7 @@ source and the Phase 4 switch that chose between them.
 
 | File | Role |
 |------|------|
+| `slideOut.svelte.ts` | The folders a sidebar button slides out (ADR-585): the finger's state, and where the squares go. |
 | `SidebarRail.svelte` | The sidebar (ADR-579): Record or the X and Lock, the player's buttons. |
 | `SidebarButtonIcon.svelte` | An audio button's icon, here and in Settings → Sidebar. |
 | `placeDefault.ts` | A button's patch loaded by the tap that opens it (ADR-577): onto which track, when not at all, and one load at a time with the last button tapped next. |

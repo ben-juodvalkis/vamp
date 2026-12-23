@@ -311,6 +311,14 @@ export class PlacesAdapter implements BrowserAdapter {
 			.map(([name]) => name);
 	}
 
+	/** The folders at `path` holding something of `groups`, whatever the header's switch shows. */
+	async foldersHolding(path: string[], groups: Iterable<KindGroup>): Promise<string[]> {
+		const wanted = new Set(groups);
+		return Object.entries((await this.nodeAt(path))?.folders ?? {})
+			.filter(([, f]) => kindsMatch(f.kinds, wanted))
+			.map(([name]) => name);
+	}
+
 	/** Every folder at `path`, whatever the header's switch would show. */
 	async allFolders(path: string[]): Promise<string[]> {
 		return Object.keys((await this.nodeAt(path))?.folders ?? {});

@@ -397,8 +397,6 @@
      narrower screens take 8.8% of the width, down to 72px, so the middle
      column keeps its share. 8.8vw is 120.2px at 1366, so the cap binds there. */
   --sidebar-width: clamp(72px, 8.8vw, 120px);
-  /* The left one, the browser's, is wider: two square buttons to a row. */
-  --browser-sidebar-width: clamp(106px, 12.9vw, 176px);
 
   /* The margin a section's panel keeps round its pieces (Layout.svelte's
      .section-panel): the strips, the chain, the right column's controls. */

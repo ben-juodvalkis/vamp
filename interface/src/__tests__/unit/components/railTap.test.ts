@@ -14,6 +14,7 @@ vi.mock('$lib/utils/logger', () => ({
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import DrillDownBrowser from '$lib/components/v6/browser/DrillDownBrowser.v6.svelte';
+import { slideIndexAt, slideLayout } from '$lib/components/v6/browser/slideOut.svelte';
 import { HOLD_MS } from '$lib/actions/pressMachine';
 import { prepareForPreset } from '$lib/services/trackPreparation';
 import { clearPlacesIndexCache } from '$lib/services/adapters/placesAdapter';
@@ -296,4 +297,62 @@ describe("the path in the browser's bar", () => {
 		expect(names('button.crumb')).toEqual([]);
 		expect(names('.crumb[aria-current]')).toEqual(['Bass']);
 	});
+});
+
+describe('the folders a button slides out (ADR-585)', () => {
+	const at = (_: Element, x: number, y = 50) => ({ pointerId: 1, pointerType: 'touch', clientX: x, clientY: y });
+	const squares = (view: HTMLElement) => [...view.querySelectorAll('.slide-tile')].map((t) => t.textContent?.trim());
+	/** Down on Bass, laid out where a real sidebar would have it, and slid right until its folders are out. */
+	async function slidOut() {
+		const view = await mount();
+		const bassButton = view.button('Bass');
+		bassButton.getBoundingClientRect = () => new DOMRect(16, 0, 120, 100);
+		await fireEvent.pointerDown(bassButton, at(bassButton, 60));
+		await fireEvent.pointerMove(window, at(bassButton, 100));
+		await vi.waitFor(() => expect(squares(view.container)).toEqual(['Warm', 'Hard']));
+		return { ...view, bassButton };
+	}
+
+	it('opens the one the finger lifts on, without loading the patch', async () => {
+		const { container, bassButton, tile } = await slidOut();
+		await fireEvent.pointerMove(window, at(bassButton, 300));
+		expect(container.querySelector('.slide-tile.over')?.textContent?.trim()).toBe('Hard');
+		await fireEvent.pointerUp(window, at(bassButton, 300));
+		await vi.waitFor(() => expect(tile('Acid')).toBeTruthy());
+		expect(squares(container)).toEqual([]);
+		expect(loads().map((c) => c[1])).not.toContain('/lib/Bass/Warm/Sub.adg');
+	});
+
+	it('does nothing when the finger lifts away from them', async () => {
+		const { container, bassButton, isOpen } = await slidOut();
+		await fireEvent.pointerUp(window, at(bassButton, 700, 700));
+		await tick();
+		expect(squares(container)).toEqual([]);
+		expect(isOpen()).toBe(false);
+		expect(loads()).toEqual([]);
+	});
+
+	it('is still a tap when the finger comes back to the button', async () => {
+		const { bassButton, tile } = await slidOut();
+		await fireEvent.pointerUp(window, at(bassButton, 60));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		expect(loads().map((c) => c[1])).toEqual(['/lib/Bass/Warm/Sub.adg']);
+	});
+
+	it('goes away with a cancelled touch', async () => {
+		const { container, bassButton, isOpen } = await slidOut();
+		await fireEvent.pointerCancel(window, at(bassButton, 300));
+		await tick();
+		expect(squares(container)).toEqual([]);
+		expect(isOpen()).toBe(false);
+	});
+});
+
+it('the slide-out wraps to the screen and stays above its foot', () => {
+	const low = { left: 16, right: 136, top: 900, bottom: 1000 };
+	const layout = slideLayout(low, 14, { width: 1366, height: 1024 });
+	expect(layout).toEqual({ left: 142, top: 802, columns: 11, fits: 14 });
+	expect(slideIndexAt(layout, 150, 850)).toBe(0);
+	expect(slideIndexAt(layout, 150, 950)).toBe(11);
+	expect(slideIndexAt(layout, 1000, 950)).toBe(-1);
 });

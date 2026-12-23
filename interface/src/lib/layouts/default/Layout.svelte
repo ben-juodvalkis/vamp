@@ -143,7 +143,7 @@
 	     header off this is geometrically identical to the old root. -->
 	<div class="flex-1 min-h-0 flex" style="gap: var(--spacing-lg);">
 		<!-- Left: Browser Sidebar (full height, spans all 3 rows) -->
-		<div class="w-[var(--browser-sidebar-width)] flex-shrink-0 h-full" data-debug="unified-browser-sidebar">
+		<div class="w-[var(--sidebar-width)] flex-shrink-0 h-full" data-debug="unified-browser-sidebar">
 			<DrillDownBrowser />
 		</div>
 
@@ -337,7 +337,7 @@
 		   below. */
 		align-items: stretch;
 		padding-block: 2px;
-		padding-inline: calc(16px + var(--browser-sidebar-width) + var(--spacing-lg)) calc(16px + var(--sidebar-width) + var(--spacing-lg));
+		padding-inline: calc(16px + var(--sidebar-width) + var(--spacing-lg));
 	}
 
 	/* Channel → FX tile. Addressed by name, not position: the mapping is
@@ -368,7 +368,7 @@
 		top: 2px;
 		bottom: 2px;
 		left: 16px;
-		width: var(--browser-sidebar-width);
+		width: var(--sidebar-width);
 	}
 
 	.status-strip :global([data-channel='room']) {

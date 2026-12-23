@@ -226,7 +226,7 @@ try {
 	const context = await browser.newContext({ viewport, deviceScaleFactor: scale });
 	// Before the page exists, so its very first socket is already intercepted.
 	if (mock) await mock.routePage(context);
-	const fixtured = await installCatalogFixtures(context, { force: forceFixtureData, sidebar: view.sidebar });
+	const fixtured = await installCatalogFixtures(context, { force: forceFixtureData });
 	log(
 		`Places catalog: ${forceFixtureData ? 'fixtures forced' : 'real, fixtures on 404'} ` +
 			`(${fixtured.length} fixture file(s))`

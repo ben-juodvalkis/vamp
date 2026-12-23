@@ -117,6 +117,7 @@
 	import { HoldPick, HOLD_MS } from './useHoldPick.svelte';
 	import { PlaceDefault } from './placeDefault';
 	import SidebarRail from './SidebarRail.svelte';
+	import type { SlideChoice } from './slideOut.svelte';
 	import { sidebarSetup } from '../settings/sidebarActions.svelte';
 	import { VirtualWindows, type WindowInput } from './useVirtualWindows.svelte';
 	import { isAudioThumbnailType } from '$lib/utils/waveformThumbnail';
@@ -611,6 +612,14 @@
 		browserNavigationStore.rememberPath(pathMemoryKey(selectedVendorId), vendorState.currentPath);
 	}
 
+	// The last few Places stay in memory, so a return to one draws at once; the
+	// one that falls out is dropped.
+	function keepInMemory(vendorId: string) {
+		const kept = keepRecent(keptVendors, vendorId, PLACES_KEPT_IN_MEMORY);
+		keptVendors = kept.list;
+		for (const id of kept.evicted) browserNavigationStore.clearVendorCache(id);
+	}
+
 	// `restore: true` resumes this button's remembered location instead of
 	// starting at the button's own folder. `tapRailCategory` passes it for every tap
 	// except the one on the Place that's already open on screen — that tap is the
@@ -628,11 +637,7 @@
 		vendor: BrowserVendor,
 		{ restore = false, at = null, verify = false, prep = true }: { restore?: boolean; at?: string[] | null; verify?: boolean; prep?: boolean } = {}
 	) {
-		// The last few Places stay in memory, so a return to one draws at once;
-		// the one that falls out is dropped.
-		const kept = keepRecent(keptVendors, vendor.vendorId, PLACES_KEPT_IN_MEMORY);
-		keptVendors = kept.list;
-		for (const id of kept.evicted) browserNavigationStore.clearVendorCache(id);
+		keepInMemory(vendor.vendorId);
 		// The switch carries across Places, so samples can be swept from one to
 		// the next — unless this Place has nothing for the current segment, where
 		// it would show an empty screen. Then it flips to one it can fill:
@@ -1357,6 +1362,38 @@
 		openOnPatch(vendor, patch);
 	}
 
+	// ── The folders a button slides out (ADR-585) ──
+	/** The folders where the button opens, of what the switch shows; of its instruments where it has none of that. */
+	async function foldersIn(id: string): Promise<SlideChoice[]> {
+		const vendor = findVendorById(placeVendors, id);
+		if (!vendor || !isPlaceVendor(vendor)) return [];
+		const replacing = browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip();
+		const chosen = groupsForMode(browserModeStore.browseMode);
+		const groups = placeHas(vendor.vendorId, chosen) ? chosen : replacing ? [] : PRESET_GROUPS;
+		if (!groups.length) return [];
+		// The Place on screen is never the one dropped to make room.
+		if (isExpanded && selectedVendor) keepInMemory(selectedVendor);
+		keepInMemory(vendor.vendorId);
+		const adapter = browserNavigationStore.getOrCreateVendorState(vendor.vendorId).adapter as PlacesAdapter;
+		let path = topOf(vendor);
+		let names = await adapter.foldersHolding(path, groups);
+		// Among samples a Place's root holds just its Samples folder, as in `loadCurrentLevel`.
+		if (groups === chosen && amongSamplesIn(browserModeStore.browseMode) && path.length === 0 && names.length === 1) {
+			path = [names[0]];
+			names = await adapter.foldersHolding(path, groups);
+		}
+		return names.map((name) => ({ name, path: [...path, name] }));
+	}
+
+	/** One of them chosen: the browser opens there, as if walked to. The button's patch is not loaded. */
+	function openFolder(id: string, path: string[]) {
+		const vendor = findVendorById(placeVendors, id);
+		if (!vendor) return;
+		isExpanded = true;
+		browserModeStore.isPersistent = true;
+		selectCategory(vendor, { at: path, verify: true });
+	}
+
 	// ── What a folder button's tap loads (ADR-577) ──
 	const placeDefault = new PlaceDefault(reportLoadFailure);
 
@@ -1657,6 +1694,8 @@
 		openId={isExpanded && !isScale ? selectedVendorId : null}
 		{unavailable}
 		onTap={tapButton}
+		{foldersIn}
+		onFolder={openFolder}
 		onClose={leaveBrowser}
 		onLockToggle={handleLockToggle}
 	/>

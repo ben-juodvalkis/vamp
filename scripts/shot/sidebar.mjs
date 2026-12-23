@@ -10,15 +10,6 @@ import BUTTONS from './fixtures/sidebar.json' with { type: 'json' };
 /** The rig's: its seven Places, then Guitar and Mic. */
 export const RIG_SIDEBAR = BUTTONS;
 
-/** Eighteen buttons: the rig's, then nine more folders. */
-export const FULL_SIDEBAR = [
-	...BUTTONS,
-	...[
-		['Kicks', 'pink'], ['Loops', 'orange'], ['Sub', 'blue'], ['Risers', 'magenta'], ['Strings', 'teal'],
-		['Organ', 'yellow'], ['Pads', 'violet'], ['Vocal', 'green'], ['Texture', 'grey']
-	].map(([name, color]) => ({ ...BUTTONS[0], id: name.toLowerCase(), name, color }))
-];
-
 /** A Mac nobody has set up: Live's own Sounds, with a patch that already plays. */
 export const FIRST_SIDEBAR = [
 	{
