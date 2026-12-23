@@ -327,6 +327,16 @@ describe('one press on the sidebar (ADR-585)', () => {
 		return view;
 	}
 
+	it('lights the button at the touch, and brings its folders out without waiting for a move', async () => {
+		const { container, button: named } = await down('Bass');
+		expect(named('Bass').classList.contains('sliding')).toBe(true);
+		await vi.waitFor(() => expect(squares(container)).toEqual(['Warm', 'Hard']), { timeout: 100, interval: 5 });
+		await fireEvent.pointerUp(window, at(60, 150));
+		await tick();
+		expect(named('Bass').classList.contains('sliding')).toBe(false);
+		expect(squares(container)).toEqual([]);
+	});
+
 	it('opens the folder the finger lifts on, without loading the button\'s patch', async () => {
 		const { container, tile } = await slidOut();
 		await fireEvent.pointerMove(window, at(300, 150));

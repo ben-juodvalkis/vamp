@@ -30,10 +30,8 @@ export const SLIDE_TILE = 100;
 export const SLIDE_GAP = 6;
 const STEP = SLIDE_TILE + SLIDE_GAP;
 const MARGIN = 16;
-/** How long a finger rests before the row shows, so a quick tap never flashes it. */
-export const SLIDE_DELAY_MS = 150;
-/** How long a sliding finger is on a button before its folders are read: passing over one costs nothing. */
-const READ_DELAY_MS = 50;
+/** How long a finger rests before the row shows on a sidebar that scrolls, so a scroll never flashes it. Elsewhere it shows at the touch. */
+const SCROLL_DELAY_MS = 150;
 /** How far toward the row a finger goes to show it at once. */
 const SLIDE_TRAVEL = 8;
 /** How far above or below the row a finger may drift and still be on it. */
@@ -90,7 +88,6 @@ export class SlideOut {
 	private startX = 0;
 	private buttons: readonly ButtonBox[] = [];
 	private timer: ReturnType<typeof setTimeout> | undefined;
-	private reading: ReturnType<typeof setTimeout> | undefined;
 
 	readonly layout = $derived(
 		this.asked && this.box && this.choices.length > 0
@@ -104,8 +101,8 @@ export class SlideOut {
 		private entered: (id: string) => void = () => {}
 	) {}
 
-	/** A finger came down on `id`, one of `buttons`. */
-	down(id: string, buttons: readonly ButtonBox[], x: number): void {
+	/** A finger came down on `id`, one of `buttons`; `scrolls` when it may be about to scroll them. */
+	down(id: string, buttons: readonly ButtonBox[], x: number, scrolls = false): void {
 		this.close();
 		const on = buttons.find((b) => b.id === id);
 		if (!on) return;
@@ -113,7 +110,8 @@ export class SlideOut {
 		this.startX = x;
 		this.id = id;
 		this.box = on.box;
-		this.timer = setTimeout(() => (this.asked = true), SLIDE_DELAY_MS);
+		if (scrolls) this.timer = setTimeout(() => (this.asked = true), SCROLL_DELAY_MS);
+		else this.asked = true;
 		this.readFolders();
 	}
 
@@ -138,7 +136,6 @@ export class SlideOut {
 
 	close(): void {
 		clearTimeout(this.timer);
-		clearTimeout(this.reading);
 		this.id = null;
 		this.box = null;
 		this.asked = false;
@@ -147,12 +144,11 @@ export class SlideOut {
 	}
 
 	private enter({ id, box }: ButtonBox): void {
-		clearTimeout(this.reading);
 		this.id = id;
 		this.box = box;
 		this.choices = [];
 		this.asked = true;
-		this.reading = setTimeout(() => this.readFolders(), READ_DELAY_MS);
+		this.readFolders();
 		this.entered(id);
 	}
 

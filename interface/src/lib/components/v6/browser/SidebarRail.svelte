@@ -123,7 +123,7 @@
 			onDown: ({ pointerId, x }) => {
 				if (finger !== null) return;
 				finger = pointerId;
-				slide.down(id, buttonBoxes(), x);
+				slide.down(id, buttonBoxes(), x, scrolls);
 				if (scrolls) return;
 				onAudio = button.kind === 'audio';
 				onTouch(id);
@@ -182,7 +182,7 @@
 			class="selection-button category-button"
 			class:audio-button={button.kind === 'audio'}
 			class:selected={openId === button.id}
-			class:sliding={slide.asked && slide.id === button.id}
+			class:sliding={slide.id === button.id}
 			class:unavailable={unavailable(button)}
 			class:is-pending={audioPart.pending === button.id}
 			style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}

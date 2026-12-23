@@ -18,8 +18,9 @@ the track there from the touch, and have a folder load a patch of its own.
 ## Decision
 - **Holding a folder button, or sliding right from it, brings out the folders
   inside it** as 100-pixel squares beside it, over a shaded screen. They are the
-  folders where the button opens. They show after 150 ms, or at once when the
-  finger moves toward them, so a quick tap never flashes them.
+  folders where the button opens. The button lights and they show at the touch:
+  a 150 ms wait, there so that a quick tap would not flash them, felt like lag
+  (Ben, the same day). Only a sidebar that scrolls still waits.
 - **The finger can slide along the sidebar.** The button under it counts as if
   the press had begun there, and its folders come out in place of the last ones.
 - **The touch makes the track**: MIDI for a folder button, audio for an audio
