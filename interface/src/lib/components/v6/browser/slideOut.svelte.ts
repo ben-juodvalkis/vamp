@@ -1,18 +1,21 @@
 /**
- * The sidebar's slide-out (ADR-585): the folders inside a folder button, as a
- * row of squares beside it while a finger is down on the button. Lifting on a
- * square opens that folder; lifting on the button is its tap; anywhere else is
+ * The sidebar's slide-out (ADR-585): the folders inside a folder button, or an
+ * audio button's own list of tracks (ADR-586), as a row of squares beside it
+ * while a finger is down on the button. Lifting on a square chooses it; lifting on the button is its tap; anywhere else is
  * nothing. The finger can also slide along the sidebar: the button under it is
  * the one that counts, as if the press had begun there. One finger, one
  * slide-out.
  */
+import type { AudioSetup } from '$lib/types/sidebar';
 
-/** A folder on offer: its name, and its path in the button's Place. */
+/** One square: a folder, by its path in the button's Place, or one of an audio button's tracks, by its place in the list (ADR-586). */
 export interface SlideChoice {
 	name: string;
 	path: string[];
 	/** The patch letting go here loads; none just opens the folder. */
 	loads?: string;
+	/** An audio track's effect, which is its icon; '' for none. */
+	effect?: AudioSetup['effect'];
 }
 
 export interface SlideLayout {

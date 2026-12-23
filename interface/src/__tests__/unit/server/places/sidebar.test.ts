@@ -47,6 +47,13 @@ describe('the file', () => {
 		expect(readSidebar(sidebarFile)).toEqual([]);
 	});
 
+	it('keeps what an audio button slides out, without one that has no name (ADR-586)', () => {
+		const di = { name: 'DI', input: '3/4', effect: 'bass' as const };
+		save(sidebarFile, { version: 2, buttons: [{ ...mic, choices: [di, { input: '1' }, { name: 'Odd', effect: 'nope' }] }] });
+		expect(readSidebar(sidebarFile)).toEqual([{ ...mic, choices: [di, { name: 'Odd', input: '', effect: '' }] }]);
+		expect(parseSidebarChange({ op: 'edit', id: 'b2', set: { choices: [di] } })).toEqual({ op: 'edit', id: 'b2', set: { choices: [di] } });
+	});
+
 	it('never saves that a file was missing', () => {
 		writeSidebar(sidebarFile, [{ ...bass, patch: { ...patch('Sub'), missing: true } }]);
 		expect(readSidebar(sidebarFile)).toEqual([bass]);
@@ -132,10 +139,10 @@ describe('the list while nothing is saved', () => {
 		expect(existsSync(sidebarFile)).toBe(false);
 	});
 
-	it("keeps the rig's Places in Live's order, then Guitar and Mic", () => {
-		expect(names('/lib/Sidebar/')).toEqual(['Drum', 'Bass', 'Guitar', 'Mic']);
+	it("keeps the rig's Places in Live's order, then Audio", () => {
+		expect(names('/lib/Sidebar/')).toEqual(['Drum', 'Bass', 'Audio']);
 		save(ticksFile, { version: 1, ticked: ['place:/Users/me/Desktop', 'place:/lib/Sidebar/Drum'] });
-		expect(names('/lib/Sidebar')).toEqual(['Drum', 'Desktop', 'Guitar', 'Mic']);
+		expect(names('/lib/Sidebar')).toEqual(['Drum', 'Desktop', 'Audio']);
 		expect(seed('/lib/Sidebar').firstRun).toBe(false);
 	});
 
@@ -145,8 +152,16 @@ describe('the list while nothing is saved', () => {
 		expect(seed().buttons).toMatchObject([
 			{ name: 'Drum', color: 'pink', patch: null },
 			{ name: 'Bass', color: 'blue', patch: patch('Sub') },
-			{ name: 'Guitar', input: '3/4', effect: 'guitar' },
-			{ name: 'Mic', input: '', effect: '' }
+			{
+				name: 'Audio',
+				input: '',
+				effect: '',
+				choices: [
+					{ name: 'Guitar', input: '3/4', effect: 'guitar' },
+					{ name: 'Bass', input: '', effect: 'bass' },
+					{ name: 'Mic', input: '', effect: '' }
+				]
+			}
 		]);
 	});
 

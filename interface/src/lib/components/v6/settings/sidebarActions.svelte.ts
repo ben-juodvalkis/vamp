@@ -11,7 +11,7 @@ import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 import { browserNavigationStore } from '$lib/stores/v6/browserNavigationStore.svelte';
 import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
-import type { DefaultPatch, SidebarButton, SidebarEdit } from '$lib/types/sidebar';
+import type { AudioSetup, DefaultPatch, SidebarButton, SidebarEdit } from '$lib/types/sidebar';
 import { isInside, newAudioButton, newButtonId, newFolderButton, withFolderPatch } from '$lib/utils/sidebarButtons';
 
 /** `at` while the page that adds a button shows. No button's id has a +. */
@@ -73,6 +73,16 @@ class SidebarSetup {
 	setFolderPatch(id: string, folder: string[], patch: DefaultPatch | null): void {
 		const button = sidebarStore.byId(id);
 		if (button?.kind === 'folder') this.edit(id, { folderPatches: withFolderPatch(button, folder, patch) });
+	}
+
+	/** Change one of the tracks an audio button slides out (ADR-586); one past the last adds it, null takes it off. */
+	setChoice(id: string, at: number, set: Partial<AudioSetup> | null): void {
+		const button = sidebarStore.byId(id);
+		if (button?.kind !== 'audio') return;
+		const choices = [...(button.choices ?? [])];
+		if (set) choices[at] = { ...(choices[at] ?? { name: 'Audio', input: '', effect: '' }), ...set };
+		else choices.splice(at, 1);
+		this.edit(id, { choices });
 	}
 
 	/** Put the button before `before`, or at the end with null. */

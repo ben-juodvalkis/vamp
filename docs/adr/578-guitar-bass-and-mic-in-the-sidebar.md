@@ -6,6 +6,8 @@ an audio button is one the player adds, edits and removes; these three are only
 what a Mac set up before it starts with. The input menus need one Live restart; the buttons
 themselves work without it. [ADR-581](581-guitar-and-bass-are-one-rack.md) drops the
 Bass button from that start: Guitar loads the merged Guitar/Bass rack.
+[ADR-586](586-one-audio-button-slides-out-guitar-bass-and-mic.md) makes the three one
+button that slides them out, with separate amps again.
 
 ## Context
 Recording a guitar took + Audio, the input chosen in Live, and the Guitar chip

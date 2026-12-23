@@ -134,6 +134,19 @@ it('an audio button takes an effect', async () => {
 	await vi.waitFor(() => expect(mac.at(-1)).toMatchObject({ kind: 'audio', effect: 'reverb', input: '' }));
 });
 
+it('an audio button slides out tracks, each with a name and an effect of its own (ADR-586)', async () => {
+	const { container, row, getByText, getAllByLabelText } = await mount();
+	await pressTap(row('Mic'));
+	await fireEvent.click(getByText('Add a track'));
+	await fireEvent.input(getAllByLabelText('Name')[1], { target: { value: 'Bass DI' } });
+	await fireEvent.click([...container.querySelectorAll('.choice [aria-label="Effect"] .chip')].find((c) => c.textContent === 'Reverb')!);
+	await vi.waitFor(() => expect(mac.at(-1)).toEqual({ ...MIC, choices: [{ name: 'Bass DI', input: '', effect: 'reverb' }] }));
+	expect(container.querySelector('[data-choice="Bass DI"]')?.textContent).toContain('Reverb');
+	await fireEvent.click(getByText('Take Bass DI off'));
+	await vi.waitFor(() => expect(mac.at(-1)).toMatchObject({ choices: [] }));
+	expect(container.querySelector('.choice')).toBeNull();
+});
+
 it('removes a button, and Undo puts it back where it was', async () => {
 	const { container, row, rows, page, getByText, queryByText } = await mount();
 	await pressTap(row('Bass'));

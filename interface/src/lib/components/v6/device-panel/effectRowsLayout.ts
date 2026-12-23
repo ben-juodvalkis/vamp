@@ -22,7 +22,8 @@ export const ROW_UNITS = 11;
 
 
 export const LABELS: Partial<Record<DeviceTypeKey, string>> = {
-	guitar: 'Guitar/Bass',
+	guitar: 'Guitar',
+	bass: 'Bass',
 	random: 'Rand',
 	arpeggiator: 'Arp',
 	ott: 'Multi',
@@ -56,7 +57,7 @@ function row(r: number, from: number, items: [DeviceTypeKey, number][]): RowPlac
 	});
 }
 
-/** The top row's first two units follow the track: Pedal and the amps on audio, a pair of MIDI effects on MIDI. */
+/** The top row's first two units follow the track: Pedal and the amp (`ampPlace`) on audio, a pair of MIDI effects on MIDI. */
 export const LEAD: { audio: RowPlace[]; midi: RowPlace[] } = {
 	audio: row(1, 1, [
 		['pedal', 1],
@@ -91,7 +92,12 @@ export const EFFECT_ROWS: RowPlace[] = [
 	])
 ];
 
-/** The Guitar/Bass place's name and ink while a rack is loaded: the amp its switch is on (ADR-583). */
+/** The audio track's amp place: the Bass Amp on a chain that has one and no Guitar, else the Guitar (ADR-586). */
+export function ampPlace(place: RowPlace, has: (type: DeviceTypeKey) => boolean): RowPlace {
+	return place.type === 'guitar' && has('bass') && !has('guitar') ? { ...place, type: 'bass', label: LABELS.bass } : place;
+}
+
+/** A loaded amp's name and ink (ADR-583): a Guitar/Bass rack's by its switch, which the Guitar alone leaves at 0. */
 export function ampFace(chain: number | undefined): { label: string; ink: string } {
 	return isBassChain(chain)
 		? { label: 'Bass', ink: constants.vendors.amps.bass.color }

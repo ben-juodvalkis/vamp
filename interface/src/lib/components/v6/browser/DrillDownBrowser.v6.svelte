@@ -26,7 +26,7 @@
       A take starting on the selected track closes the browser.
     - Hold an instrument or kit tile to make it what the button loads; the star
       marks it.
-    - Tapping an audio button makes an audio track (ADR-578, `audioPart`).
+    - An audio button makes an audio track (ADR-578, ADR-586, `audioPart`).
     - Key/scale mode is `ScalePicker` + `ScaleKeyControls`.
 -->
 <script lang="ts">
@@ -1314,7 +1314,7 @@
 	/** A tap on the sidebar while playing: one of the player's buttons. */
 	function tapButton(id: string) {
 		const button = sidebarStore.byId(id);
-		if (button?.kind === 'audio') return tapAudioButton(button);
+		if (button?.kind === 'audio') return playAudio(button);
 		const vendor = findVendorById(placeVendors, id);
 		if (vendor) return tapRailCategory(vendor);
 		if (button) {
@@ -1366,8 +1366,10 @@
 	/** Whether a press on this button is about its instruments, as its tap is: wherever a tap would load a patch. */
 	const slidesInstruments = (vendor: BrowserVendor) => tapLoadsDefault() && placeHas(vendor.vendorId, PRESET_GROUPS);
 
-	/** A finger on a folder button: the MIDI track its sound will land on. Not on the button already open, whose tap loads nothing. */
+	/** A finger on a button: its audio track, or the MIDI track a folder button's sound will land on. Not on the button already open, whose tap loads nothing. */
 	function touchButton(id: string) {
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'audio') return audioPart.touch(button);
 		const vendor = findVendorById(placeVendors, id);
 		if (!vendor || !isPlaceVendor(vendor) || !slidesInstruments(vendor)) return;
 		if (isExpanded && !isScale && selectedVendorId === id) return;
@@ -1378,8 +1380,10 @@
 	const audioLeft = () => void (audioLeaving = audioPart.takeBack());
 	const touchEnd = (onFolder: boolean) => (onFolder ? placeDefault.keep() : placeDefault.takeBack());
 
-	/** The folders where the button opens: of its instruments where a tap would load one, else of what the switch shows. */
+	/** What the button slides out: an audio button's tracks, or the folders where it opens: of its instruments where a tap would load one, else of what the switch shows. */
 	async function foldersIn(id: string): Promise<SlideChoice[]> {
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'audio') return (button.choices ?? []).map(({ name, effect }, i) => ({ name, effect, path: [String(i)] }));
 		const vendor = findVendorById(placeVendors, id);
 		if (!vendor || !isPlaceVendor(vendor)) return [];
 		const replacing = browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip();
@@ -1406,6 +1410,8 @@
 
 	/** One of them chosen: its own patch loads and the browser opens on it, or with none the browser opens there, as if walked to. */
 	function openFolder(id: string, path: string[]) {
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'audio') return playAudio(button, button.choices?.[Number(path[0])]);
 		const vendor = findVendorById(placeVendors, id);
 		if (!vendor) return;
 		const instruments = slidesInstruments(vendor);
@@ -1537,8 +1543,8 @@
 	});
 
 	// ── Audio buttons (ADR-578) ──
-	function tapAudioButton(button: Parameters<typeof audioPart.tap>[0]) {
-		void audioPart.tap(button);
+	function playAudio(...chosen: Parameters<typeof audioPart.play>) {
+		void audioPart.play(...chosen);
 		if (isExpanded) handlePostLoad();
 	}
 

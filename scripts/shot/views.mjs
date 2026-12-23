@@ -219,9 +219,14 @@ export const VIEWS = {
 		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Synth') }, { click: '.chip:has-text("Choose a patch")' }]
 	},
 	'sidebar-audio': {
-		description: 'An audio button\'s page: Guitar, its input and its effect.',
+		description: 'An audio button\'s page: what it slides out, Bass open to change (ADR-586).',
 		prefs: {},
-		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Guitar') }]
+		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Audio') }, { click: '[data-choice="Bass"]' }]
+	},
+	'sidebar-slide-audio': {
+		description: 'A finger on Audio, slid onto Bass in its slide-out (ADR-586). Needs --fixture-data.',
+		prefs: {},
+		steps: [{ drag: railPlace('Audio'), by: [230, 0], keep: true }, { wait: 300 }]
 	},
 	'sidebar-moved': {
 		description: 'Synth dragged up over three buttons.',
@@ -346,7 +351,7 @@ const FX_VIEWS = [
 	['Channel EQ', 'eq', 'Channel EQ'],
 	['Auto Filter', 'filter', 'Auto Filter'],
 	['Saturator', 'pedal', 'The Saturator view: Color · Output · Mix'],
-	['GuitarBass', 'guitar', 'The Guitar/Bass rack view: the Amp pair, Gain, Spring/Room, Tremolo, Tone'],
+	['Guitar', 'guitar', 'The Guitar amp view: Gain, Spring/Room, Tremolo, Tone'],
 	['Drum Buss', 'drum-buss', 'Drum Buss: the Drum XY, then its controls'],
 	['Glue Compressor', 'squash', 'Glue: SC Filter, Attack/Release/Ratio, Threshold + Makeup, Clip, as Live lays it out'],
 	['GlitchLoop', 'glitch', 'Glitch: GlitchLoop'],
@@ -435,7 +440,7 @@ const FACE_GROUPS = [
 	// The grid's tiles (ChainOverview's TILE_COMPONENTS).
 	['tiles', CHAIN_DEMO_TRACK, [
 		'Random', 'Channel EQ', 'Auto Filter', 'Saturator', 'Drum Buss', viewOnly('utility'), 'Variation', chainView('chorus'),
-		'Auto Pan Legacy', 'Echo', 'Reverb', 'GuitarBass', viewOnly('bass'), 'Octave', 'GlitchLoop', 'Glue Compressor'
+		'Auto Pan Legacy', 'Echo', 'Reverb', 'Guitar', viewOnly('bass'), 'Octave', 'GlitchLoop', 'Glue Compressor'
 	]],
 	// deviceControls entries with no grid tile (ControlTile).
 	['controls', CHAIN_DEMO_TRACK, [
@@ -1054,21 +1059,21 @@ export const TOURS = {
 				name: 'fx-pedal-general',
 				description: 'Guitar rack view, expression pedal switched off (no Wah in it either way since 2026-10-26)',
 				features: { expressionPedal: { enabled: false, available: false, reason: '' } },
-				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], 'GuitarBass']),
-				steps: [openInstrument(CHAIN_DEMO_TRACK), openCell('GuitarBass')]
+				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], 'Guitar']),
+				steps: [openInstrument(CHAIN_DEMO_TRACK), openCell('Guitar')]
 			},
 			// The Gtr tile opens the Guitar rack's view (one device per view
 			// since 2026-10-26). On the Guitar track (an audio track) the rack
 			// is loaded.
 			{
 				name: 'fx-guitar-loaded',
-				description: 'Guitar view on the Guitar track: the Guitar/Bass rack live, on its guitar',
-				steps: [selectTrack(3), openChip('GuitarBass')]
+				description: 'Guitar view on the Guitar track: the rack live',
+				steps: [selectTrack(3), openChip('Guitar')]
 			},
 			{
 				name: 'fx-guitar-bass',
-				description: 'The same rack switched to its bass amp: Mix and Tone',
-				steps: [selectTrack(3), openChip('GuitarBass'), { click: '.amps button:last-child' }, { wait: 300 }]
+				description: 'The Bass Amp on the same track: Mix and Tone',
+				steps: [selectTrack(3), openChip('Bass Amp')]
 			},
 			...FX_VIEWS.map(([device, name, description]) => ({
 				name: `fx-${name}`,

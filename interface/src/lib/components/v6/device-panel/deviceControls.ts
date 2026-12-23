@@ -181,7 +181,7 @@ export const AMP_TONE_REST = 63.5;
 /**
  * The Guitar/Bass rack's own macros past the Guitar's eight (device_dump,
  * 2026-12-22): 9 picks the chain, 0 the guitar's and 127 the bass's, and 10
- * is the bass amp's mix. The older Guitar rack leaves both at 0: the guitar.
+ * is the bass amp's mix. The Guitar rack leaves both at 0: the guitar.
  */
 export const GUITAR_BASS = { gain: 1, chain: 9, bassMix: 10 } as const;
 export const isBassChain = (chain: number | undefined) => (chain ?? 0) >= 64;

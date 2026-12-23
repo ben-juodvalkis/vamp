@@ -38,8 +38,10 @@ Touch-first (iPad Safari).
 - **Hold an instrument or kit tile to make it what the open button loads**
   (`defaultPress`); the star marks it. Those tiles are on `use:press`; the
   other tiles keep their `onclick`.
-- **An audio button** (ADR-578): `services/audioPart.svelte.ts` makes the audio
-  track, names and routes it and loads its effect.
+- **An audio button** (ADR-578, ADR-586): `services/audioPart.svelte.ts` makes the
+  audio track at the touch (`touch`), then names and routes it and loads its
+  effect for what the finger lifts on (`play`): the button, or one of the
+  `choices` it slides out.
 - **Opening a Place resumes its button's last location; tapping the Place that's
   already open on screen restarts at its top** (`topOf`: the folder the button
   opens in, ADR-579, else the Place's root; the player can still go up above it).

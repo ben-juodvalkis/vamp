@@ -5,9 +5,8 @@
 
   One press covers the whole sidebar (ADR-585, `slideOut.svelte.ts`): touching
   a button makes its track, the finger can slide on to another button, a
-  folder button's folders slide out beside it, and what it lifts on is what
-  loads. An audio button pressed directly does all it does at touch-down. The
-  phone has no room beside its sidebar, so there a button only taps. A sidebar
+  folder button's folders and an audio button's tracks (ADR-586) slide out
+  beside it, and what it lifts on is what loads. The phone has no room beside its sidebar, so there a button only taps. A sidebar
   too long for the screen scrolls, so there nothing happens before the release
   (the rule the strips' mute follows, ADR-427 addendum 2). While a button's patch is being picked nothing here plays, and
   the slot at the top is the X alone.
@@ -49,13 +48,13 @@
 		unavailable: (button: SidebarButton) => boolean;
 		/** A button tapped to play. */
 		onTap: (id: string) => void;
-		/** A finger on a folder button, before it has chosen anything. */
+		/** A finger on a button, before it has chosen anything. One that slid onto an audio button is not told until it lifts. */
 		onTouch: (id: string) => void;
 		/** The finger lifted: whether on a folder button or a folder of one. Resolves once a track it leaves behind has gone. */
 		onTouchEnd: (onFolder: boolean) => Promise<void>;
-		/** The finger slid off the audio button it had tapped. */
+		/** The finger left the audio button it had touched, choosing nothing. */
 		onAudioLeft: () => void;
-		/** The folders a folder button slides out. */
+		/** What a button slides out. */
 		foldersIn: (id: string) => Promise<readonly SlideChoice[]>;
 		/** One of them chosen. */
 		onFolder: (id: string, path: string[]) => void;
@@ -87,10 +86,10 @@
 		(id) => foldersIn(id),
 		(id) => {
 			leaveAudio();
-			onTouch(id);
+			if (sidebarStore.byId(id)?.kind !== 'audio') onTouch(id);
 		}
 	);
-	/** The finger is still on the audio button that answered it at touch-down. */
+	/** The finger is still on the audio button it touched, whose track is on its way. */
 	let onAudio = false;
 	function leaveAudio() {
 		if (onAudio) onAudioLeft();
@@ -127,8 +126,7 @@
 				slide.down(id, buttonBoxes(), x);
 				if (scrolls) return;
 				onAudio = button.kind === 'audio';
-				if (onAudio) onTap(id);
-				else onTouch(id);
+				onTouch(id);
 			},
 			onRelease: ({ pointerId, reason, event }) => {
 				if (finger !== pointerId) return;
@@ -136,15 +134,15 @@
 				const end = reason === 'up' && event instanceof MouseEvent ? slide.up(event.clientX, event.clientY) : null;
 				slide.close();
 				if (!end) leaveAudio();
-				const answered = onAudio;
+				const touched = onAudio;
 				onAudio = false;
 				const audio = sidebarStore.byId(end?.id)?.kind === 'audio';
 				const settled = onTouchEnd(!!end && !audio);
-				if (!end || answered) return;
-				if (end.choice) onFolder(end.id, end.choice.path);
-				// Its track is made once the one the touch made has gone: that moves the tracks past it.
-				else if (audio) void settled.then(() => onTap(end.id));
-				else onTap(end.id);
+				if (!end) return;
+				const choose = () => (end.choice ? onFolder(end.id, end.choice.path) : onTap(end.id));
+				// Slid onto, its track is made once the one the touch made has gone: that moves the tracks past it.
+				if (audio && !touched) void settled.then(choose);
+				else choose();
 			}
 		};
 	}
@@ -155,7 +153,7 @@
 
 <svelte:window onpointermove={(e) => e.pointerId === finger && slide.move(e.clientX, e.clientY)} />
 
-<div class="vendor-buttons places-rail" class:expanded role="group" aria-label="Sidebar" bind:this={rail}>
+<div class="vendor-buttons places-rail" class:expanded class:few={sidebarStore.buttons.length < 5} role="group" aria-label="Sidebar" bind:this={rail}>
 	<!-- The first slot: Record, or while the browser is open its X and Lock. -->
 	<div class="record-button-container" class:open={expanded}>
 		{#if expanded}
@@ -215,8 +213,9 @@
 		style:grid-auto-rows="{SLIDE_TILE}px"
 		style:--category-color={ink(SIDEBAR_COLOR_HEX[slideFrom.color])}
 	>
-		{#each slide.choices.slice(0, fits) as choice, i (choice.name)}
+		{#each slide.choices.slice(0, fits) as choice, i (choice.path.join('/'))}
 			<div class="slide-tile" class:over={slide.over === i} style:font-size="{nameSize(choice.name)}px">
+				{#if choice.effect !== undefined}<SidebarButtonIcon button={{ effect: choice.effect }} />{/if}
 				<span>{choice.name}</span>
 				{#if choice.loads}<small>{choice.loads}</small>{/if}
 			</div>
@@ -241,16 +240,17 @@
 	/* Open, the sidebar keeps exactly its closed width, so no button moves. */
 	.vendor-buttons.expanded { width: var(--sidebar-width, 120px); }
 
-	/* Every slot starts from the touch floor and shares the rest, up to a
-	   height past which a short sidebar's buttons would only look stretched.
-	   Under the floor the sidebar scrolls. */
+	/* Every slot starts from the touch floor and shares the rest, down to the
+	   foot. Under the floor the sidebar scrolls. */
 	.selection-button,
 	.record-button-container {
 		flex: 1 1 var(--height-touch, 44px);
 		min-height: var(--height-touch, 44px);
-		max-height: 100px;
 		width: 100%;
 	}
+	/* A few buttons stretched that far would be slabs. */
+	.few .selection-button,
+	.few .record-button-container { max-height: 100px; }
 	.selection-button {
 		position: relative;
 		display: flex;
@@ -326,6 +326,7 @@
 	.slide-tile {
 		display: grid;
 		place-content: center;
+		justify-items: center;
 		gap: 4px;
 		padding: 6px;
 		border: 2px solid var(--category-color);
@@ -336,6 +337,10 @@
 		line-height: 1.15;
 		text-align: center;
 		overflow: hidden;
+	}
+	.slide-tile :global(svg) {
+		width: 2rem;
+		height: 2rem;
 	}
 	.slide-tile span {
 		max-width: 100%;

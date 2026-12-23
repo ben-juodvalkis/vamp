@@ -59,8 +59,8 @@ function insertBefore(buttons: readonly SidebarButton[], button: SidebarButton, 
 function edited(button: SidebarButton, set: SidebarEdit): SidebarButton {
 	const { name = button.name, color = button.color } = set;
 	if (button.kind === 'audio') {
-		const { input = button.input, effect = button.effect } = set;
-		return { ...button, name, color, input, effect };
+		const { input = button.input, effect = button.effect, choices = button.choices } = set;
+		return { ...button, name, color, input, effect, ...(choices ? { choices } : {}) };
 	}
 	const { folder = button.folder, patch = button.patch, folderPatches = button.folderPatches } = set;
 	const next = { ...button, name, color, folder, patch, ...(folderPatches ? { folderPatches } : {}) };

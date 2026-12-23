@@ -552,8 +552,8 @@ export class FXGridState {
 		// TrackMetadataComponent. Only regular-track paths are writable;
 		// master is `path-not-supported` on the Python side and we skip
 		// the send so the wire stays clean.
-		// The racks' own names are "GuitarBass" and "Bass Amp", so the
-		// track is named for the instrument instead.
+		// The bass rack's own name is "Bass Amp", so the track is named for
+		// the instrument instead.
 		// Only audio tracks are renamed — adding a guitar/bass effect to a
 		// MIDI track (e.g. a Mic track) leaves its existing name intact.
 		if (deviceType === 'guitar' || deviceType === 'bass') {

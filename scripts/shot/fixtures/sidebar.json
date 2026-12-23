@@ -63,19 +63,28 @@
 		"patch": null
 	},
 	{
-		"id": "guitar",
+		"id": "audio",
 		"kind": "audio",
-		"name": "Guitar",
-		"color": "grey",
+		"name": "Audio",
+		"color": "green",
 		"input": "",
-		"effect": "guitar"
-	},
-	{
-		"id": "mic",
-		"kind": "audio",
-		"name": "Mic",
-		"color": "grey",
-		"input": "",
-		"effect": ""
+		"effect": "",
+		"choices": [
+			{
+				"name": "Guitar",
+				"input": "",
+				"effect": "guitar"
+			},
+			{
+				"name": "Bass",
+				"input": "",
+				"effect": "bass"
+			},
+			{
+				"name": "Mic",
+				"input": "",
+				"effect": ""
+			}
+		]
 	}
 ]

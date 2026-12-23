@@ -44,21 +44,27 @@ export interface FolderButton {
 }
 
 /** An audio track ready to record (ADR-578). */
-export interface AudioButton {
+export interface AudioSetup {
+	/** What the track is called. */
+	name: string;
+	/** The Live input it records, as Live names it (`3/4`); '' leaves Live's own default. */
+	input: string;
+	/** The effect it starts with; '' for none. */
+	effect: DeviceTypeKey | '';
+}
+
+/** A button that makes one: its own by a tap, or one of those it slides out (ADR-586). */
+export interface AudioButton extends AudioSetup {
 	id: string;
 	kind: 'audio';
-	name: string;
 	color: SidebarColor;
-	/** The Live input its tracks record, as Live names it (`3/4`); '' leaves Live's own default. */
-	input: string;
-	/** The effect its tracks start with; '' for none. */
-	effect: DeviceTypeKey | '';
+	choices?: AudioSetup[];
 }
 
 export type SidebarButton = FolderButton | AudioButton;
 
 /** What an edit may change; the kind, the id and the Place stay. */
-export type SidebarEdit = Partial<Pick<FolderButton, 'name' | 'color' | 'folder' | 'patch' | 'folderPatches'> & Pick<AudioButton, 'input' | 'effect'>>;
+export type SidebarEdit = Partial<Pick<FolderButton, 'name' | 'color' | 'folder' | 'patch' | 'folderPatches'> & Pick<AudioButton, 'input' | 'effect' | 'choices'>>;
 
 /**
  * One change to the sidebar (ADR-579). Each names what it touches, and the

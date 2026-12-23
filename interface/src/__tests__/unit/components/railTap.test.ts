@@ -427,6 +427,27 @@ describe('one press on the sidebar (ADR-585)', () => {
 			expect(loads()).toHaveLength(1);
 		});
 
+		it('is set up as the track the finger lifts on, out of the audio button (ADR-586)', async () => {
+			const choices = [{ name: 'Guitar', input: '', effect: '' as const }, { name: 'Voice', input: '', effect: '' as const }];
+			mac.buttons = [DRUM, BASS_BUTTON, { ...MIC, choices }];
+			const play = vi.spyOn(audioPart, 'play');
+			const { container } = await down('Mic');
+			await fireEvent.pointerMove(window, at(100, 250));
+			await vi.waitFor(() => expect(squares(container)).toEqual(['Guitar', 'Voice']));
+			await fireEvent.pointerUp(window, at(300, 250));
+			expect(play.mock.lastCall?.[1]).toEqual(choices[1]);
+			await play.mock.results.at(-1)!.value;
+			expect(loads()).toEqual([['audio', '', 'new']]);
+			expect(discard).not.toHaveBeenCalled();
+			play.mockRestore();
+		});
+
+		it('goes when the finger lifts off the audio button on nothing', async () => {
+			await down('Mic');
+			await fireEvent.pointerUp(window, at(700, 700));
+			await vi.waitFor(() => expect(discard.mock.calls).toEqual([['made']]));
+		});
+
 		it('is an audio track when the finger slides on to one and lifts', async () => {
 			await down('Bass');
 			await fireEvent.pointerMove(window, at(60, 250));

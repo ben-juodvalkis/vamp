@@ -12,10 +12,10 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 import { DEVICE_PRESETS } from '$lib/config/devicePresets';
-import { SIDEBAR_COLORS, type AudioButton, type DefaultPatch, type FolderPatch, type SidebarButton, type SidebarChange, type SidebarColor, type SidebarEdit } from '$lib/types/sidebar';
+import { SIDEBAR_COLORS, type AudioButton, type AudioSetup, type DefaultPatch, type FolderPatch, type SidebarButton, type SidebarChange, type SidebarColor, type SidebarEdit } from '$lib/types/sidebar';
 import { logger } from '$lib/utils/logger';
 import { loadsAsInstrument } from '$lib/utils/placeKinds';
-import { SIDEBAR_NAME_MAX, newFolderButton } from '$lib/utils/sidebarButtons';
+import { SIDEBAR_NAME_MAX, newAudioButton, newFolderButton } from '$lib/utils/sidebarButtons';
 import type { PlaceFolder, PlaceItem } from './diskScan';
 import { sourceKey, type LibrarySource } from './liveLibrary';
 
@@ -48,6 +48,14 @@ function parseFolderPatches(value: unknown): FolderPatch[] {
 	});
 }
 
+/** `value` as what an audio button slides out, without any that has no name. */
+function parseChoices(value: unknown): AudioSetup[] {
+	return (Array.isArray(value) ? value : []).flatMap((entry) => {
+		const { name, input, effect } = asRecord(entry);
+		return nameOf(name) ? [{ name: nameOf(name), input: isText(input) ? input : '', effect: isEffect(effect) ? effect : '' }] : [];
+	});
+}
+
 /** `value` as a button; null when it is not one. */
 export function parseButton(value: unknown): SidebarButton | null {
 	const v = asRecord(value);
@@ -55,7 +63,8 @@ export function parseButton(value: unknown): SidebarButton | null {
 	if (!isText(v.id) || !v.id || !name) return null;
 	const base = { id: v.id, name, color: isColor(v.color) ? v.color : 'grey' };
 	if (v.kind === 'audio') {
-		return { ...base, kind: 'audio', input: isText(v.input) ? v.input : '', effect: isEffect(v.effect) ? v.effect : '' };
+		const choices = parseChoices(v.choices);
+		return { ...base, kind: 'audio', input: isText(v.input) ? v.input : '', effect: isEffect(v.effect) ? v.effect : '', ...(choices.length ? { choices } : {}) };
 	}
 	if (v.kind !== 'folder' || !isText(v.place) || !v.place) return null;
 	const folderPatches = parseFolderPatches(v.folderPatches);
@@ -92,6 +101,7 @@ export function parseSidebarChange(value: unknown): SidebarChange | string {
 		if (from.patch !== null && !set.patch) return 'patch must have a name, path, fullPath and type';
 	}
 	if ('folderPatches' in from) set.folderPatches = parseFolderPatches(from.folderPatches);
+	if ('choices' in from) set.choices = parseChoices(from.choices);
 	if ('input' in from) {
 		if (!isText(from.input)) return 'input must be a name, or blank';
 		set.input = from.input;
@@ -145,9 +155,10 @@ export function writeSidebar(file: string, buttons: readonly SidebarButton[]): v
 
 const SOUNDS = sourceKey('category', 'Sounds');
 
-/** Ben's audio buttons, which every sidebar had before the list was the player's own (ADR-578). */
+/** What the audio button slides out on a sidebar from before the list was the player's own (ADR-578, ADR-586). */
 const AUDIO_SEED = [
 	{ key: 'guitar', name: 'Guitar', effect: 'guitar' },
+	{ key: 'bass', name: 'Bass', effect: 'bass' },
 	{ key: 'mic', name: 'Mic', effect: '' }
 ] as const;
 
@@ -182,10 +193,13 @@ export function seedSidebar({ sources, ids, roleOf, ticksFile, sidebarFile, side
 			...sources
 				.filter((s) => ticked.has(s.key))
 				.map((s) => ({ ...newFolderButton(seedId(s.key), { ...s, role: roleOf(s) }), patch: parsePatch(defaults[`place:${ids.get(s.key)}`]) })),
-			...AUDIO_SEED.map(({ key, name, effect }): AudioButton => {
-				const input = inputs[key];
-				return { id: `a-${key}`, kind: 'audio', name, color: 'grey', input: isText(input) ? input : '', effect };
-			})
+			{
+				...newAudioButton('a-audio'),
+				choices: AUDIO_SEED.map(({ key, name, effect }): AudioSetup => {
+					const input = inputs[key];
+					return { name, input: isText(input) ? input : '', effect };
+				})
+			}
 		],
 		firstRun: !ticks
 	};

@@ -9,6 +9,7 @@ and ADR-576: the chain strip over them lists every device (ADR-570 before it).
 ADR-581 made Guitar and Bass one place, two units wide. Since 2026-12-22
 (Ben) an audio track leads with Pedal, then Guitar/Bass, one unit each;
 Saturator has Pedal's old place on every track, and Roar comes before Drum.
+ADR-586 parted the amps again: that one place shows whichever is loaded.
 
 ## Context
 The chain (ADR-485) looks right but costs too much to play: an effect is a

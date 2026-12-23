@@ -116,11 +116,11 @@ export async function addTypeToTrack(trackPath: string, type: DeviceTypeKey): Pr
 	}
 }
 
-/** The track name the Guitar/Bass chip gives an audio track. */
-const AMP_TRACK_NAMES: Record<string, string> = { guitar: 'Guitar' };
+/** The track name each amp's chip gives an audio track. */
+const AMP_TRACK_NAMES: Record<string, string> = { guitar: 'Guitar', bass: 'Bass' };
 
 /**
- * The Guitar/Bass chip names its track for the instrument (the palette
+ * An amp's chip names its track for the instrument (the palette
  * tiles did, before the chain's chips replaced them): an audio track only,
  * so a MIDI track keeps its name, and never for a pad's chain.
  */
