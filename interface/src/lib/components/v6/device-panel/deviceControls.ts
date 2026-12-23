@@ -185,8 +185,6 @@ export const AMP_TONE_REST = 63.5;
  */
 export const GUITAR_BASS = { gain: 1, chain: 9, bassMix: 10 } as const;
 export const isBassChain = (chain: number | undefined) => (chain ?? 0) >= 64;
-/** The amount of the amp that is playing: the guitar's Gain, or the bass's mix. */
-const ampAmount = (g: Get) => (isBassChain(g(GUITAR_BASS.chain)) ? GUITAR_BASS.bassMix : GUITAR_BASS.gain);
 /** A rack preset's macro: `MacroControls.<n>` is `parameters[n + 1]`, value for value (measured on the Guitar rack). */
 const macroFromPreset = (s: SavedPreset) => (s.params['MacroControls.0'] === undefined ? null : { 1: s.params['MacroControls.0'] });
 
@@ -810,16 +808,7 @@ export const DEVICE_CONTROLS: Readonly<Partial<Record<string, DeviceControl>>> =
 		fromPreset: (s) => byName(s, CHANCE)
 	},
 	// Racks the app knows: macro 1, as their tiles and views drive it.
-	guitar: {
-		control: {
-			kind: 'slider',
-			title: 'Gtr/Bass',
-			icon: 'guitar',
-			read: (g) => clamp01((g(ampAmount(g)) ?? 0) / 127),
-			write: (t, g) => [[ampAmount(g), clamp01(t) * 127]]
-		},
-		fromPreset: macroFromPreset
-	},
+	guitar: { control: macroSlider('Gain', GUITAR_BASS.gain, 'guitar'), fromPreset: macroFromPreset },
 	// The Bass Amp drawn as a full stack (user, 2026-10-26), not the Gtr's amp mark.
 	bass: { control: { ...macroSlider('Bass', 1), picture: 'stack' }, fromPreset: macroFromPreset },
 	wah: { control: macroSlider('Wah', 1, 'wah'), fromPreset: macroFromPreset }

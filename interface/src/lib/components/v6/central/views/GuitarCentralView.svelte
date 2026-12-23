@@ -4,19 +4,18 @@
    * The Guitar/Bass rack's view (`GuitarBass.adg`, the `guitar` slot).
    *
    * Two amps in one rack (ADR-581), and the Amp pair at the left picks the one
-   * that plays (macro 9). The guitar's face is Gain, a Spring (X) / Room (Y)
-   * pad, a Tremolo pad (rate X, amount Y) and Tone; the bass's is its Mix
-   * and Tone, the only macros that reach it. The big slider is the tile
-   * itself with its tap disabled (this is its home), which drives whichever
-   * amp is playing. Tone is Bass, Mid and Treble, centred on 63.5, shared by
-   * both. Macros are 0..127 on the wire. On the face grid (ADR-510).
+   * that plays (macro 9). Every section keeps its place and size whichever
+   * plays (ADR-583): Gain, which drives both, and Tone (Bass, Mid, Treble,
+   * centred on 63.5) at the right never change. Between them the guitar has
+   * its Spring (X) / Room (Y) and Tremolo (rate X, amount Y) pads, and the
+   * bass its Mix across the same width. Macros are 0..127 on the wire. On
+   * the face grid (ADR-510).
    *
    * An older set's Guitar rack has the guitar alone, so it draws no Amp pair.
    *
    * NO {#if device} gate - always renders, handles its own state.
    */
 
-  import GuitarControl from '$lib/components/v6/device-panel/GuitarControl.svelte';
   import DeviceXY from '$lib/components/v6/device-panel/DeviceXY.svelte';
   import { useFxGridSlot } from '$lib/components/v6/central/useFxGridSlot.svelte';
   import FaceGrid from '../FaceGrid.svelte';
@@ -43,6 +42,9 @@
     { title: 'Bass', bass: true, chain: MACRO_MAX }
   ];
 
+  const GAIN = [{ index: GUITAR_BASS.gain, title: 'Gain', rest: 0, max: MACRO_MAX }];
+  const BASS_MIX = [{ index: GUITAR_BASS.bassMix, title: 'Bass Mix', rest: MACRO_MAX, max: MACRO_MAX }];
+
   // The amp's tone stack, three knobs centred on the rack's 63.5 (user, 2026-12-10).
   const TONE = [
     { index: AMP_TONE.guitar.bass, title: 'Bass', rest: AMP_TONE_REST, max: MACRO_MAX, center: AMP_TONE_REST },
@@ -52,7 +54,7 @@
 </script>
 
 <div class="guitar-layout" data-view="guitar">
-  <FaceGrid sections={[...(hasBass ? [1] : []), ...(bass ? [1, 3] : [1, 2, 2, 3])]}>
+  <FaceGrid sections={hasBass ? [1, 1, 2, 2, 1] : [1, 2, 2, 1]}>
     {#if hasBass}
       <FaceSection span={1}>
         <div class="amps device-segmented" class:slot-ghost={guitar.isGhost} role="radiogroup" aria-label="Amp">
@@ -70,14 +72,18 @@
       <FaceSeam ink={guitarInk.primary} />
     {/if}
     <FaceSection span={1}>
-      {#snippet head()}<PanelEyebrow title={bass ? 'Mix' : 'Gain'} color={guitarInk.primary} />{/snippet}
-      <div class="gain" class:slot-ghost={guitar.isGhost}>
-        <GuitarControl device={guitar.device} disableCentralViewOnTap={true} icon="guitar" />
-      </div>
+      <ParamColumn fx={guitar} ink={guitarInk} boxes={GAIN} />
     </FaceSection>
     <FaceSeam ink={guitarInk.primary} />
 
-    {#if !bass}
+    {#if bass}
+      <!-- Both pads' columns and the seam between them, so nothing moves. -->
+      <FaceSection span={4} style="grid-column: span 5;">
+        <div class="bass-mix face-span-all">
+          <ParamColumn fx={guitar} ink={guitarInk} boxes={BASS_MIX} />
+        </div>
+      </FaceSection>
+    {:else}
       <FaceSection span={2}>
         {#snippet head()}<PanelEyebrow title="Reverb" color={guitarInk.primary} />{/snippet}
         <div class="guitar-xy face-span-all" class:slot-ghost={guitar.isGhost}>
@@ -118,12 +124,12 @@
           />
         </div>
       </FaceSection>
-      <FaceSeam ink={guitarInk.primary} />
     {/if}
+    <FaceSeam ink={guitarInk.primary} />
 
-    <FaceSection span={3}>
+    <FaceSection span={1}>
       {#snippet head()}<PanelEyebrow title="Tone" color={guitarInk.primary} />{/snippet}
-      <ParamColumn fx={guitar} ink={guitarInk} boxes={TONE} face="knob" knobSize="l" span={3} />
+      <ParamColumn fx={guitar} ink={guitarInk} boxes={TONE} face="knob" knobSize="m" />
     </FaceSection>
   </FaceGrid>
 </div>
@@ -149,7 +155,7 @@
     font-size: 1rem;
   }
 
-  .gain,
+  .bass-mix,
   .guitar-xy {
     display: flex;
     flex-direction: column;
@@ -157,7 +163,7 @@
     min-height: 0;
   }
 
-  .gain > :global(*),
+  .bass-mix > :global(*),
   .guitar-xy > :global(*) {
     flex: 1 1 0;
     min-width: 0;

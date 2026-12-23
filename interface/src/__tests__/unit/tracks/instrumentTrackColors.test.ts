@@ -7,14 +7,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('$lib/api/simpleClient', () => ({ send: vi.fn() }));
 
-import { instrumentColorPass } from '$lib/components/v6/tracks/composables/useInstrumentTrackColors.svelte';
-import { applyAutoColorOnPrepareAck, takePendingInstrumentColor } from '$lib/services/trackColoring';
-import type { InstrumentType } from '$lib/services/instrumentService';
+import { ampOf, instrumentColorPass } from '$lib/components/v6/tracks/composables/useInstrumentTrackColors.svelte';
+import { applyAutoColorOnPrepareAck, colorForInstrument, takePendingInstrumentColor, type TrackSound } from '$lib/services/trackColoring';
+import type { DeviceRecord, TrackRecord } from '$lib/stores/v3/normalized.svelte';
+import { v3Store } from '$lib/stores/v3/normalized.svelte';
 
-type Row = readonly [string, InstrumentType | null];
+type Row = readonly [string, TrackSound | null];
 
 describe('instrumentColorPass', () => {
-	let seen: Map<string, InstrumentType | null>;
+	let seen: Map<string, TrackSound | null>;
 	beforeEach(() => {
 		seen = new Map();
 		for (const path of ['tracks/0', 'tracks/1', 'tracks/2']) takePendingInstrumentColor(path);
@@ -53,5 +54,32 @@ describe('instrumentColorPass', () => {
 	it('leaves a track that lost its instrument alone', () => {
 		instrumentColorPass(seen, [['tracks/0', 'drift']], false);
 		expect(instrumentColorPass(seen, [['tracks/0', null]], true)).toEqual([]);
+	});
+});
+
+describe('an amp colours a track with no instrument (ADR-583)', () => {
+	const holding = (name: string, chain?: number) => {
+		const devicePath = 'tracks/0/devices/0';
+		const params = new Map(chain === undefined ? [] : [[`${devicePath}/params/9`, { value: chain }]]);
+		const device = { devicePath, name, className: 'AudioEffectGroupDevice', params } as unknown as DeviceRecord;
+		v3Store.tracks.set('tracks/0', { devices: new Map([[devicePath, device]]) } as unknown as TrackRecord);
+		return ampOf('tracks/0');
+	};
+
+	it('reads the Guitar/Bass switch, and the older racks by name', () => {
+		expect(holding('GuitarBass', 0)).toBe('amp:guitar');
+		expect(holding('GuitarBass', 127)).toBe('amp:bass');
+		expect(holding('Guitar')).toBe('amp:guitar');
+		expect(holding('Bass Amp')).toBe('amp:bass');
+		expect(holding('Audio Effect Rack', 127)).toBeNull();
+		v3Store.tracks.delete('tracks/0');
+	});
+
+	it('recolours on a switch and on a rack landing, never as the set opens', () => {
+		const seen = new Map<string, TrackSound | null>();
+		expect(instrumentColorPass(seen, [['tracks/0', 'amp:guitar'], ['tracks/1', null]], false)).toEqual([]);
+		expect(instrumentColorPass(seen, [['tracks/0', 'amp:bass'], ['tracks/1', 'amp:guitar']], true)).toEqual(['tracks/0', 'tracks/1']);
+		expect(colorForInstrument('amp:guitar')).toBe(0xffa529);
+		expect(colorForInstrument('amp:bass')).toBe(0x886ce4);
 	});
 });

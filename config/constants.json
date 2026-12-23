@@ -351,6 +351,10 @@
       "audio": { "color": "#89ce5f" },
       "recent": { "color": "#9d4edd" }
     },
+    "amps": {
+      "guitar": { "color": "#ffa529" },
+      "bass": { "color": "#886ce4" }
+    },
     "types": {
       "drum": { "color": "#f36fb8" },
       "bass": { "color": "#12b2f4" },

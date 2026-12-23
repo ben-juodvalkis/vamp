@@ -1,7 +1,8 @@
 # ADR-581: Guitar and Bass are one rack
 
 ## Status
-**Accepted** (2026-12-22). Amends [ADR-563](563-the-fx-section-is-two-fixed-rows.md)
+**Accepted** (2026-12-22). [ADR-583](583-a-track-wears-its-amp.md) reworks the
+view's sections and gives the track the amp's colour. Amends [ADR-563](563-the-fx-section-is-two-fixed-rows.md)
 (the audio track's lead places) and [ADR-578](578-guitar-bass-and-mic-in-the-sidebar.md)
 (the buttons a Mac starts with).
 

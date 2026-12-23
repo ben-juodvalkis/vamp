@@ -16,6 +16,9 @@
  * - a track whose instrument TYPE changes while the app watches
  *   (`useInstrumentTrackColors`, mounted by the root layout), a load in
  *   Live included.
+ * A track with no instrument but an amp rack wears the amp's colour, orange
+ * for a guitar and purple for a bass (`vendors.amps`, ADR-583), by the same
+ * watcher: the Guitar/Bass rack's switch changes it, from the app or in Live.
  * Opening a set recolours nothing: the first tree is the baseline.
  *
  * The track's existing clips are recoloured with it; clips born later
@@ -43,6 +46,7 @@ const V3_TRACK_SET_ROLE_ADDRESS = '/looping/v3/track/set_role';
 
 const TYPE_COLORS = constants.vendors.types as Record<string, { color: string }>;
 const SPECIAL_COLORS = constants.vendors.special as Record<string, { color: string }>;
+const AMP_COLORS = constants.vendors.amps as Record<string, { color: string }>;
 const DEVICE_COLORS = constants.vendors.devices as Record<string, { color: string }>;
 const BRAND_COLORS = constants.vendors.brands as Record<string, { color: string }>;
 
@@ -105,9 +109,13 @@ export interface AutoColorSource {
 	placeRole?: string | null;
 }
 
-/** An instrument type's track colour (ADR-545), or `null` to leave the colour alone. */
-export function colorForInstrument(type: InstrumentType | null): number | null {
+/** What a track is coloured by: its instrument, or with none the amp it plays through. */
+export type TrackSound = InstrumentType | 'amp:guitar' | 'amp:bass';
+
+/** An instrument type's or an amp's track colour (ADR-545, ADR-583), or `null` to leave the colour alone. */
+export function colorForInstrument(type: TrackSound | null): number | null {
 	if (!type) return null;
+	if (type === 'amp:guitar' || type === 'amp:bass') return hexToInt(AMP_COLORS[type.slice(4)].color);
 	const key = INSTRUMENT_COLOR_KEYS[type];
 	if (!key) return null;
 	const entry = key.devices ? DEVICE_COLORS[key.devices] : key.brands ? BRAND_COLORS[key.brands] : undefined;
@@ -216,7 +224,7 @@ export function applyAutoColorOnPrepareAck(opts: ApplyOptions): void {
  * Colour a track by the instrument it holds. Returns whether it wrote:
  * an instrument type with no colour of its own leaves the track alone.
  */
-export function applyInstrumentColor(trackPath: string, type: InstrumentType | null): boolean {
+export function applyInstrumentColor(trackPath: string, type: TrackSound | null): boolean {
 	if (!trackPath.startsWith('tracks/')) return false;
 	const color = colorForInstrument(type);
 	if (color === null) return false;

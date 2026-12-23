@@ -247,9 +247,8 @@ describe('GuitarCentralView — the Guitar rack alone', () => {
 		seed([saturator({}), guitarRack(), pedal()]);
 		const { container } = render(GuitarCentralView);
 		await tick();
-		const tile = container.querySelector('.gain .device-control');
-		expect(tile?.classList.contains('device-ghost')).toBe(false);
-		expect(tile?.textContent).toContain('Gtr');
+		expect(slider(container, 'Gain')).toBeDefined();
+		expect(container.querySelector('.param-column.slot-ghost')).toBeNull();
 		const pads = Array.from(container.querySelectorAll('.guitar-xy'));
 		expect(pads.map((p) => p.textContent)).toEqual([expect.stringContaining('Spring/Room'), expect.stringContaining('Tremolo')]);
 		expect(container.textContent).not.toMatch(/Dirty|Clean|Distort|Wah/);
@@ -263,14 +262,15 @@ describe('GuitarCentralView — the Guitar rack alone', () => {
 	});
 
 	it('switches the Guitar/Bass rack between its amps, each with the controls that reach it', async () => {
-		const amount = (c: HTMLElement) => c.querySelector('.gain [role="slider"]')?.getAttribute('aria-valuenow');
+		const columns = (c: HTMLElement) => c.querySelector<HTMLElement>('.face-grid')!.style.gridTemplateColumns;
 		const amps = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[role="radio"]'));
 		seed([guitarBassRack(0)]);
 		let { container } = render(GuitarCentralView);
 		await tick();
 		expect(amps(container).map((t) => [t.textContent, t.getAttribute('aria-checked')])).toEqual([['Guitar', 'true'], ['Bass', 'false']]);
 		expect(container.querySelectorAll('.guitar-xy').length).toBe(2);
-		expect(amount(container)).toBe('1');
+		expect(slider(container, 'Bass Mix')).toBeUndefined();
+		const before = columns(container);
 		vi.mocked(send).mockClear();
 		tapOn(amps(container)[1]);
 		await tick();
@@ -282,15 +282,17 @@ describe('GuitarCentralView — the Guitar rack alone', () => {
 		await tick();
 		expect(amps(container)[1].getAttribute('aria-checked')).toBe('true');
 		expect(container.querySelectorAll('.guitar-xy').length).toBe(0);
-		// The slider is the bass's Mix now (0), not the guitar's Gain.
-		expect(amount(container)).toBe('0');
+		// The Mix takes the pads' place; Gain and the columns stay.
+		expect(slider(container, 'Bass Mix')).toBeDefined();
+		expect(slider(container, 'Gain')).toBeDefined();
+		expect(columns(container)).toBe(before);
 	});
 
 	it('ghosts the Guitar on a track with no amp rack', async () => {
 		seed([saturator({})]);
 		const { container } = render(GuitarCentralView);
 		await tick();
-		expect(container.querySelector('.gain .device-control')?.classList.contains('device-ghost')).toBe(true);
+		expect(container.querySelector('.param-column.slot-ghost')).not.toBeNull();
 	});
 
 	it('keeps a tap on the Gain slider inside this view', async () => {
@@ -298,9 +300,7 @@ describe('GuitarCentralView — the Guitar rack alone', () => {
 		centralDisplayStore.setView('device', 'guitar');
 		const { container } = render(GuitarCentralView);
 		await tick();
-		const el = container.querySelector<HTMLElement>('.gain .device-control [role="slider"]');
-		expect(el).not.toBeNull();
-		tapOn(el!);
+		tapOn(slider(container, 'Gain')!);
 		await tick();
 		expect(centralDisplayStore.isViewActive('device', 'guitar')).toBe(true);
 	});
