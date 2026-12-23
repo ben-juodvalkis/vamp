@@ -27,6 +27,7 @@ export type PictureKind =
 	| 'notches'
 	| 'stairs'
 	| 'shaper'
+	| 'tube'
 	| 'stompbox'
 	| 'eqcurve'
 	| 'wheels'
@@ -214,7 +215,7 @@ export function pictureStrokes(kind: PictureKind, x: number, y = 0, variant = 0)
 				{ d: trace((u) => 50 - 38 * Math.sin(2 * Math.PI * u * cycles)), o: 0.25 }
 			];
 		}
-		// Saturator: a sine through its waveshaper, its peaks clipped flatter
+		// Roar: a sine through its waveshaper, its peaks clipped flatter
 		// as the drive rises (the user, 2026-10-26: "a clipped curve", not the
 		// flat transfer line), the clean sine faint behind it. Some clipping
 		// even at rest, so it always reads as saturation.
@@ -223,6 +224,20 @@ export function pictureStrokes(kind: PictureKind, x: number, y = 0, variant = 0)
 			return [
 				{ d: trace((u) => 50 - 34 * Math.sin(2 * Math.PI * u * 2), 160), o: 0.2 },
 				{ d: trace((u) => 50 - 36 * (Math.tanh(k * Math.sin(2 * Math.PI * u * 2)) / Math.tanh(k)), 160), o: 0.85 }
+			];
+		}
+		// Saturator: a vacuum tube, its filament glowing brighter and wider as
+		// the drive rises (2026-12-22: it shared the clipped sine with Roar,
+		// and the two stand side by side in the effect rows).
+		case 'tube': {
+			const glow = (rx: number, ry: number) => `M${f(50 - rx)},50a${f(rx)},${f(ry)} 0 1,0 ${f(2 * rx)},0a${f(rx)},${f(ry)} 0 1,0 ${f(-2 * rx)},0`;
+			return [
+				{ d: glow(8 + 8 * x, 14 + 12 * x), o: 0.05 + 0.4 * x, fill: true },
+				{ d: 'M32,78V34C32,20 45,20 47,11Q50,4 53,11C55,20 68,20 68,34V78Z', o: 0.85 },
+				{ d: 'M41,70V34H59V70', o: 0.45 },
+				{ d: 'M46,70V48L50,40L54,48V70', o: 0.5 + 0.45 * x },
+				{ d: 'M30,78H70V87H30Z', o: 0.85 },
+				{ d: 'M37,87V95M45.5,87V95M54.5,87V95M63,87V95', o: 0.7 }
 			];
 		}
 		// A reverb (Hybrid Reverb, the user, 2026-10-26): a hit and its tail

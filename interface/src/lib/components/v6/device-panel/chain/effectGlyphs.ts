@@ -4,8 +4,7 @@
  * chip a finger reaches for is the cell that appears. Echo's rings, Glue's
  * VU needle, the compressor's knee, Blur's smeared face.
  *
- * Where a cell has no picture, or two chips would share one (Saturator and
- * Roar both draw the clipped sine), the icon is drawn here in the same
+ * Where a cell has no picture, or its picture reads poorly this small, the icon is drawn here in the same
  * language: what the effect does to the sound, on the 100 × 100 box the
  * pictures use. The icons are tuned so no two in one palette column share
  * a silhouette.
@@ -69,7 +68,7 @@ const SPEC: Record<string, FromPicture | GlyphStroke[]> = {
 
 	// Distortion: the waveshape.
 	drum: { picture: 'drum', x: 0.7, y: 0.5 },
-	saturator: { picture: 'shaper', x: 0.25 },
+	saturator: { picture: 'tube', x: 0.6 },
 	roar: [
 		{ d: trace((u) => 50 - 34 * Math.sin(2 * Math.PI * u * 1.5), 96), o: 0.2 },
 		{ d: trace((u) => 50 - 40 * Math.sin(2.8 * Math.sin(2 * Math.PI * u * 1.5)), 192), o: 0.9 }

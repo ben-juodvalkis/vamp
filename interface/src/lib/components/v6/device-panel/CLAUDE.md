@@ -59,7 +59,7 @@ skill.
 **A control may name a picture** (`picture`, `browser/devicePictures.ts`,
 2026-10-26): a sketch of what the device does drawn behind it from the
 values it shows — Echo's rings, a compressor's transfer curve, Redux's
-stepped sine, Pedal's clipped sine, the Arpeggiator's run. Drawn on the chain
+stepped sine, Saturator's glowing tube, the Arpeggiator's run. Drawn on the chain
 overview's cells and the browser's tiles (they provide `PICTURE_CONTEXT`),
 never in a central view; a control's
 `icon` (the Gtr, Bass and Wah racks' marks) follows the same rule.

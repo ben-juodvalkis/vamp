@@ -49,8 +49,14 @@ describe('device pictures follow their control', () => {
 		expect(firstLevel(square(1)) + firstLevel(square(0))).toBeCloseTo(100, 5);
 	});
 
+	it("Saturator's tube glows brighter the harder it is driven", () => {
+		const glow = (x: number) => pictureStrokes('tube', x).find((s) => s.fill)!.o;
+		expect(glow(1)).toBeGreaterThan(glow(0.5));
+		expect(glow(0.5)).toBeGreaterThan(glow(0));
+	});
+
 	it('every kind draws, at every corner, and holds still for the same values', () => {
-		const kinds: PictureKind[] = ['rings', 'waves', 'tremolo', 'drum', 'gate', 'comb', 'notches', 'stairs', 'shaper', 'stompbox', 'eqcurve', 'wheels', 'tail', 'stack', 'compress', 'ratio', 'repeat', 'scatter', 'smear', 'glitch', 'octaves', 'reverse', 'ringmod', 'chance', 'velocity', 'arp', 'chord'];
+		const kinds: PictureKind[] = ['rings', 'waves', 'tremolo', 'drum', 'gate', 'comb', 'notches', 'stairs', 'shaper', 'tube', 'stompbox', 'eqcurve', 'wheels', 'tail', 'stack', 'compress', 'ratio', 'repeat', 'scatter', 'smear', 'glitch', 'octaves', 'reverse', 'ringmod', 'chance', 'velocity', 'arp', 'chord'];
 		for (const k of kinds)
 			for (const [x, y] of [[0, 0], [1, 1], [0.5, 0.5]]) {
 				const strokes = pictureStrokes(k, x, y);

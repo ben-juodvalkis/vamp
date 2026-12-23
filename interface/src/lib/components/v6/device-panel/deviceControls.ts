@@ -508,7 +508,7 @@ export const DEVICE_CONTROLS: Readonly<Partial<Record<string, DeviceControl>>> =
 		control: {
 			kind: 'slider',
 			title: 'Drive',
-			picture: 'shaper',
+			picture: 'tube',
 			read: (g) => clamp01(((g(1) ?? 0.5) - 0.5) / 0.5),
 			write: (t) => [
 				[1, 0.5 + 0.5 * t],
