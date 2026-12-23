@@ -7,7 +7,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('$lib/api/simpleClient', () => ({ send: vi.fn() }));
 
-import { ampOf, instrumentColorPass } from '$lib/components/v6/tracks/composables/useInstrumentTrackColors.svelte';
+import { flushSync } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
+import { mountRune } from '../../helpers/runeHarness.svelte';
+import { ampOf, instrumentColorPass, useInstrumentTrackColors } from '$lib/components/v6/tracks/composables/useInstrumentTrackColors.svelte';
 import { applyAutoColorOnPrepareAck, colorForInstrument, takePendingInstrumentColor, type TrackSound } from '$lib/services/trackColoring';
 import type { DeviceRecord, TrackRecord } from '$lib/stores/v3/normalized.svelte';
 import { v3Store } from '$lib/stores/v3/normalized.svelte';
@@ -81,5 +84,56 @@ describe('an amp colours a track with no instrument (ADR-583)', () => {
 		expect(instrumentColorPass(seen, [['tracks/0', 'amp:bass'], ['tracks/1', 'amp:guitar']], true)).toEqual(['tracks/0', 'tracks/1']);
 		expect(colorForInstrument('amp:guitar')).toBe(0xffa529);
 		expect(colorForInstrument('amp:bass')).toBe(0x886ce4);
+	});
+});
+
+describe("an audio track's name follows its amp (ADR-583)", () => {
+	const PATH = 'tracks/0';
+	const RACK = `${PATH}/devices/0`;
+	const put = (name: string, chain: number | null, midi = false) => {
+		const params = new SvelteMap([[`${RACK}/params/9`, { value: chain }]]);
+		const rack = { devicePath: RACK, name: 'GuitarBass', className: 'AudioEffectGroupDevice', type: 'audio_effect', params };
+		v3Store.tracks.set(PATH, {
+			trackPath: PATH, name, hasAudioInput: !midi, hasMidiInput: midi, isFoldable: false,
+			devices: new SvelteMap(chain === null ? [] : [[RACK, rack]]), slots: new SvelteMap()
+		} as unknown as TrackRecord);
+		flushSync();
+	};
+	const name = () => v3Store.tracks.get(PATH)?.name;
+	let stop: () => void;
+	beforeEach(() => {
+		v3Store.tracks.delete(PATH);
+		stop = mountRune(() => useInstrumentTrackColors()).stop;
+		return () => {
+			stop();
+			v3Store.tracks.delete(PATH);
+		};
+	});
+
+	it('is Bass on the bass and Guitar back on the guitar, a typed name included', () => {
+		put('Strat', 0);
+		expect(name()).toBe('Strat');
+		put('Strat', 127);
+		expect(name()).toBe('Bass');
+		put('Bass', 0);
+		expect(name()).toBe('Guitar');
+	});
+
+	it('leaves a MIDI track, and a set as it opens, alone', () => {
+		put('Keys', 0, true);
+		put('Keys', 127, true);
+		expect(name()).toBe('Keys');
+	});
+
+	it('keeps the name of another amp track that slides into the place', () => {
+		put('Strat', 0);
+		put('P-Bass', 127);
+		expect(name()).toBe('P-Bass');
+	});
+
+	it('is Bass when the rack lands on the bass after the load named it Guitar', () => {
+		put('Guitar', null);
+		put('Guitar', 127);
+		expect(name()).toBe('Bass');
 	});
 });
