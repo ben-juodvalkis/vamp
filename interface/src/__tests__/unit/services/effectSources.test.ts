@@ -21,6 +21,11 @@ describe('effect sources', () => {
 		expect(effectsFolderName()).toBe('Shelf');
 	});
 
+	it('loads the Guitar/Bass rack, and a Guitar rack only where there is no merged one', () => {
+		_setEffectsFolderForTests({ name: 'Shelf', source: 'place:Shelf', devices: { Guitar: 'Guitar/Guitar.adg', GuitarBass: 'Guitar/GuitarBass.adg' } });
+		expect(effectSource(DEVICE_PRESETS.guitar)?.rel).toBe('Guitar/GuitarBass.adg');
+	});
+
 	it('names the file by its full path, which Live finds even when the Place was renamed in Live', () => {
 		_setEffectsFolderForTests({ name: '+Effect', source: 'place:+Effect', path: '/Lib/Sidebar/Audio-Midi Effects/', devices: { Guitar: 'Guitar/Guitar.adg' } });
 		expect(effectSource(DEVICE_PRESETS.guitar)?.presetPath).toBe('/Lib/Sidebar/Audio-Midi Effects/Guitar/Guitar.adg');

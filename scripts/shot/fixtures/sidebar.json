@@ -71,14 +71,6 @@
 		"effect": "guitar"
 	},
 	{
-		"id": "audio-bass",
-		"kind": "audio",
-		"name": "Bass",
-		"color": "grey",
-		"input": "",
-		"effect": "bass"
-	},
-	{
 		"id": "mic",
 		"kind": "audio",
 		"name": "Mic",

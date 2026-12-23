@@ -109,8 +109,7 @@
 		const chips = [...blocks.flatMap((b) => b.rows.flat()), ...paletteTail().map((t) => t.fx)];
 		return new Set(chips.flatMap((fx) => (fx?.preset ? [fx.preset] : [])));
 	});
-	const effectName = (key: DeviceTypeKey) =>
-		key === 'guitar' ? 'Guitar amp' : key === 'bass' ? 'Bass amp' : paletteLabel({ name: key, preset: key });
+	const effectName = (key: DeviceTypeKey) => (key === 'bass' ? 'Bass amp' : paletteLabel({ name: key, preset: key }));
 	/** What a chooser offers: this Mac's effects, and the saved one even where it is not one of them. */
 	const effectChoices = (b: AudioButton) => new Set<DeviceTypeKey>([...(b.effect && !effects.has(b.effect) ? [b.effect] : []), ...effects]);
 </script>

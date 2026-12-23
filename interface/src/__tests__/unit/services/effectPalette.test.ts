@@ -26,10 +26,11 @@ describe('effectPalette', () => {
 		expect(echo.rows.map((r) => r[0] && paletteLabel(r[0]))).toEqual(['Echo', null, 'Stutter', null]);
 	});
 
-	it('is eight columns, four rows deep, the closed bar its first row', () => {
+	it('is eight columns, four rows deep but three for the amps, the closed bar its first row', () => {
 		const all = paletteBlocks('kit');
 		expect(all.reduce((n, b) => n + b.cols, 0)).toBe(8);
-		expect(all.every((b) => b.cols === 1 && b.rows.length === PALETTE_ROWS)).toBe(true);
+		expect(all.every((b) => b.cols === 1)).toBe(true);
+		for (const b of all) expect(b.rows.length, b.family).toBe(b.family === 'guitar' ? 3 : PALETTE_ROWS);
 		expect(fitBlocks(all, 8)).toHaveLength(all.length);
 		expect(fitBlocks(all, 7)).toHaveLength(all.length - 1);
 	});
@@ -79,7 +80,7 @@ describe('effectPalette', () => {
 		// Blur is a file in the effects folder, absent here: its slot stays.
 		expect(mod.rows.map((r) => r[0] && paletteLabel(r[0]))).toEqual(['Trem', 'Chorus', 'Phaser', null]);
 		const guitar = paletteBlocks('kit').find((b) => b.family === 'guitar')!;
-		expect(paletteLabel(guitar.rows[2][0]!)).toBe('Pedal');
+		expect(paletteLabel(guitar.rows[1][0]!)).toBe('Pedal');
 		expect(paletteLabel({ name: 'Saturator', preset: 'saturator' })).toBe('Saturator');
 	});
 

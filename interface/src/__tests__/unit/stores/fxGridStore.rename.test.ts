@@ -119,7 +119,7 @@ describe('fxGridStore.loadDevice — guitar/bass rename guard', () => {
 		expect(setTrackNameMock).toHaveBeenCalledTimes(1);
 		expect(setTrackNameMock).toHaveBeenCalledWith(
 			'tracks/0',
-			DEVICE_PRESETS.guitar.defaultName
+			'Guitar'
 		);
 	});
 

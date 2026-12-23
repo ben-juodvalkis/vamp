@@ -132,10 +132,10 @@ describe('the list while nothing is saved', () => {
 		expect(existsSync(sidebarFile)).toBe(false);
 	});
 
-	it("keeps the rig's Places in Live's order, then Guitar, Bass and Mic", () => {
-		expect(names('/lib/Sidebar/')).toEqual(['Drum', 'Bass', 'Guitar', 'Bass', 'Mic']);
+	it("keeps the rig's Places in Live's order, then Guitar and Mic", () => {
+		expect(names('/lib/Sidebar/')).toEqual(['Drum', 'Bass', 'Guitar', 'Mic']);
 		save(ticksFile, { version: 1, ticked: ['place:/Users/me/Desktop', 'place:/lib/Sidebar/Drum'] });
-		expect(names('/lib/Sidebar')).toEqual(['Drum', 'Desktop', 'Guitar', 'Bass', 'Mic']);
+		expect(names('/lib/Sidebar')).toEqual(['Drum', 'Desktop', 'Guitar', 'Mic']);
 		expect(seed('/lib/Sidebar').firstRun).toBe(false);
 	});
 
@@ -146,7 +146,6 @@ describe('the list while nothing is saved', () => {
 			{ name: 'Drum', color: 'pink', patch: null },
 			{ name: 'Bass', color: 'blue', patch: patch('Sub') },
 			{ name: 'Guitar', input: '3/4', effect: 'guitar' },
-			{ name: 'Bass', input: '', effect: 'bass' },
 			{ name: 'Mic', input: '', effect: '' }
 		]);
 	});

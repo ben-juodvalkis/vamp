@@ -288,6 +288,8 @@ const openInstrument = (index) => ({ click: `[data-track-index="${index}"] [data
 // A device's view opens from its cell in the FX chain (the FX grid went with
 // ADR-485): the cell whose head names the device.
 const STRIP_ECHO = '[data-debug="chain-strip"] [aria-label="Open Echo"]';
+/** The same from the chain strip over the effect rows, by the device's name. */
+const openChip = (name) => ({ click: `[data-debug="chain-strip"] [aria-label="Open ${name}"]` });
 const openCell = (name) => ({ click: `.chain-cell:has(.cell-head .name:text-is("${name}"))` });
 
 // Each device view, from its chain cell: the device on the Lead track's chain
@@ -297,7 +299,7 @@ const FX_VIEWS = [
 	['Channel EQ', 'eq', 'Channel EQ'],
 	['Auto Filter', 'filter', 'Auto Filter'],
 	['Saturator', 'pedal', 'The Saturator view: Color · Output · Mix'],
-	['Guitar', 'guitar', 'The Guitar rack view: Gain, Spring/Room, Tremolo'],
+	['GuitarBass', 'guitar', 'The Guitar/Bass rack view: the Amp pair, Gain, Spring/Room, Tremolo, Tone'],
 	['Drum Buss', 'drum-buss', 'Drum Buss: the Drum XY, then its controls'],
 	['Glue Compressor', 'squash', 'Glue: SC Filter, Attack/Release/Ratio, Threshold + Makeup, Clip, as Live lays it out'],
 	['GlitchLoop', 'glitch', 'Glitch: GlitchLoop'],
@@ -386,7 +388,7 @@ const FACE_GROUPS = [
 	// The grid's tiles (ChainOverview's TILE_COMPONENTS).
 	['tiles', CHAIN_DEMO_TRACK, [
 		'Random', 'Channel EQ', 'Auto Filter', 'Saturator', 'Drum Buss', viewOnly('utility'), 'Variation', chainView('chorus'),
-		'Auto Pan Legacy', 'Echo', 'Reverb', 'Guitar', viewOnly('bass'), 'Octave', 'GlitchLoop', 'Glue Compressor'
+		'Auto Pan Legacy', 'Echo', 'Reverb', 'GuitarBass', viewOnly('bass'), 'Octave', 'GlitchLoop', 'Glue Compressor'
 	]],
 	// deviceControls entries with no grid tile (ControlTile).
 	['controls', CHAIN_DEMO_TRACK, [
@@ -1005,16 +1007,21 @@ export const TOURS = {
 				name: 'fx-pedal-general',
 				description: 'Guitar rack view, expression pedal switched off (no Wah in it either way since 2026-10-26)',
 				features: { expressionPedal: { enabled: false, available: false, reason: '' } },
-				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], 'Guitar']),
-				steps: [openInstrument(CHAIN_DEMO_TRACK), openCell('Guitar')]
+				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], 'GuitarBass']),
+				steps: [openInstrument(CHAIN_DEMO_TRACK), openCell('GuitarBass')]
 			},
 			// The Gtr tile opens the Guitar rack's view (one device per view
 			// since 2026-10-26). On the Guitar track (an audio track) the rack
 			// is loaded.
 			{
 				name: 'fx-guitar-loaded',
-				description: 'Guitar view on the Guitar track: the Guitar rack live — Spring, Tremolo pad, Room',
-				steps: [selectTrack(3), openCell('Guitar')]
+				description: 'Guitar view on the Guitar track: the Guitar/Bass rack live, on its guitar',
+				steps: [selectTrack(3), openChip('GuitarBass')]
+			},
+			{
+				name: 'fx-guitar-bass',
+				description: 'The same rack switched to its bass amp: Mix and Tone',
+				steps: [selectTrack(3), openChip('GuitarBass'), { click: '.amps button:last-child' }, { wait: 300 }]
 			},
 			...FX_VIEWS.map(([device, name, description]) => ({
 				name: `fx-${name}`,

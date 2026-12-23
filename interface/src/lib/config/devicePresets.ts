@@ -473,14 +473,19 @@ export const DEVICE_PRESETS: Record<string, DevicePresetConfig> = {
   // New grid devices to replace saturator slot
   guitar: {
     // The amp rack lives on a pad as well as on a track (user, 2026-09-11); it loads through the browser and is moved into the chain.
+    // GuitarBass.adg holds both amps behind a Guitar/Bass macro (ADR-581).
+    // The Guitar rack it grew from keeps macros 1-8 in place, so an older
+    // set's is still this device.
     padScoped: true,
     effect: true,
-    defaultName: 'Guitar',
+    defaultName: 'GuitarBass',
+    aliases: ['Guitar'],
     expectedClassName: 'AudioEffectGroupDevice',
     color: familyScheme('guitar')       // The guitar rig (user, 2026-11-11)
   },
   bass: {
-    // Same as Guitar: a rack, through the browser and into the chain. It was
+    // The Bass Amp rack older sets hold. Nothing offers it since the
+    // Guitar/Bass rack took its place (ADR-581). It was
     // a Helix Native preset until 2026-10-03; the rack (Pitch Shift → Glue
     // Compressor → TONE3000) shows one macro, the mix, which is all the
     // tile drives; no view repeats it. Live names it after the .adg, which

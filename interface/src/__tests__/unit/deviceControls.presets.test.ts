@@ -58,7 +58,7 @@ describe('preset faces start where Live puts the loaded preset', () => {
 	it('a rack the app knows is its tile; any other is its first macro, by the rack\'s name for it', () => {
 		const rack = CASES.find((c) => c.className === 'AudioEffectGroupDevice')!;
 		const known = presetControl({ className: rack.className, params: rack.params, labels: rack.labels }, 'Guitar');
-		expect(known?.control.kind === 'slider' && known.control.title).toBe('Gtr');
+		expect(known?.control.kind === 'slider' && known.control.title).toBe('Gtr/Bass');
 		const other = presetControl({ className: rack.className, params: rack.params, labels: rack.labels }, 'Dub Space');
 		expect(other?.control.kind === 'slider' && other.control.title).toBe('Gain');
 	});

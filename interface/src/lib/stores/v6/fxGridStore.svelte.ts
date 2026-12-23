@@ -552,14 +552,14 @@ export class FXGridState {
 		// TrackMetadataComponent. Only regular-track paths are writable;
 		// master is `path-not-supported` on the Python side and we skip
 		// the send so the wire stays clean.
-		// The Bass rack's name is "Bass Amp" (defaultName), so we label
-		// the track "Bass" directly instead of reusing config.defaultName.
+		// The racks' own names are "GuitarBass" and "Bass Amp", so the
+		// track is named for the instrument instead.
 		// Only audio tracks are renamed — adding a guitar/bass effect to a
 		// MIDI track (e.g. a Mic track) leaves its existing name intact.
 		if (deviceType === 'guitar' || deviceType === 'bass') {
 			const trackPath = selectedTrackStore.selectedTrackPath;
 			if (trackPath.startsWith('tracks/') && selectedTrackStore.trackType === 'audio') {
-				const trackName = deviceType === 'bass' ? 'Bass' : config.defaultName;
+				const trackName = deviceType === 'bass' ? 'Bass' : 'Guitar';
 				setTrackName(trackPath, trackName);
 			}
 		}

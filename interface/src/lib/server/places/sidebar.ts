@@ -137,7 +137,6 @@ const SOUNDS = sourceKey('category', 'Sounds');
 /** Ben's audio buttons, which every sidebar had before the list was the player's own (ADR-578). */
 const AUDIO_SEED = [
 	{ key: 'guitar', name: 'Guitar', effect: 'guitar' },
-	{ key: 'bass', name: 'Bass', effect: 'bass' },
 	{ key: 'mic', name: 'Mic', effect: '' }
 ] as const;
 

@@ -7,7 +7,7 @@
 import { applySidebarChange, newFolderButton } from '../../interface/src/lib/utils/sidebarButtons.ts';
 import BUTTONS from './fixtures/sidebar.json' with { type: 'json' };
 
-/** The rig's: its seven Places, then Guitar, Bass and Mic. */
+/** The rig's: its seven Places, then Guitar and Mic. */
 export const RIG_SIDEBAR = BUTTONS;
 
 /** A Mac nobody has set up: Live's own Sounds, with a patch that already plays. */

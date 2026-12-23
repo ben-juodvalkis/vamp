@@ -6,7 +6,8 @@ describe('effect rows (ADR-563)', () => {
 	const units = (r: number) => EFFECT_ROWS.filter((p) => p.row === r).reduce((n, p) => n + p.span, 0);
 
 	it('fills both rows exactly, the top one with the lead pair', () => {
-		expect(units(1) + LEAD.audio.length).toBe(ROW_UNITS);
+		expect(units(1) + LEAD.audio.reduce((n, p) => n + p.span, 0)).toBe(ROW_UNITS);
+		expect(units(1) + LEAD.midi.reduce((n, p) => n + p.span, 0)).toBe(ROW_UNITS);
 		expect(units(2)).toBe(ROW_UNITS);
 		for (const p of EFFECT_ROWS) expect(p.col + p.span - 1, p.type).toBeLessThanOrEqual(ROW_UNITS);
 	});
@@ -17,7 +18,7 @@ describe('effect rows (ADR-563)', () => {
 
 	it('places no two effects on one cell', () => {
 		const taken = new Set<string>();
-		const places = [...LEAD.midi.map((type, i) => ({ type, row: 1, col: 1 + i, span: 1 })), ...EFFECT_ROWS];
+		const places = [...LEAD.midi, ...EFFECT_ROWS];
 		for (const p of places)
 			for (let r = p.row; r < p.row + 1; r++)
 				for (let c = p.col; c < p.col + p.span; c++) {
@@ -27,7 +28,7 @@ describe('effect rows (ADR-563)', () => {
 	});
 
 	it('draws a control for every effect it places', () => {
-		for (const type of [...LEAD.audio, ...LEAD.midi, ...EFFECT_ROWS.map((p) => p.type)]) expect(controlFor(type), type).toBeTruthy();
+		for (const type of [...LEAD.audio, ...LEAD.midi, ...EFFECT_ROWS].map((p) => p.type)) expect(controlFor(type), type).toBeTruthy();
 	});
 });
 

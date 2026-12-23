@@ -18,15 +18,9 @@ export interface RowPlace {
 /** Units across a row, Utility's place included. */
 export const ROW_UNITS = 11;
 
-/** The top row's first two places follow the track. */
-export const LEAD: { audio: DeviceTypeKey[]; midi: DeviceTypeKey[] } = {
-	audio: ['guitar', 'bass'],
-	midi: ['random', 'arpeggiator']
-};
 
 export const LABELS: Partial<Record<DeviceTypeKey, string>> = {
-	guitar: 'Guitar',
-	bass: 'Bass',
+	guitar: 'Guitar/Bass',
 	random: 'Rand',
 	arpeggiator: 'Arp',
 	ott: 'Multi',
@@ -59,7 +53,16 @@ function row(r: number, from: number, items: [DeviceTypeKey, number][]): RowPlac
 	});
 }
 
-/** Every place but the lead pair (columns 1–2 of the top row). Ben's layout of 2026-12-11, 17:17. */
+/** The top row's first two units follow the track: the amps on audio, a pair of MIDI effects on MIDI. */
+export const LEAD: { audio: RowPlace[]; midi: RowPlace[] } = {
+	audio: row(1, 1, [['guitar', 2]]),
+	midi: row(1, 1, [
+		['random', 1],
+		['arpeggiator', 1]
+	])
+};
+
+/** Every place but the lead (columns 1–2 of the top row). Ben's layout of 2026-12-11, 17:17. */
 export const EFFECT_ROWS: RowPlace[] = [
 	...row(1, 3, [
 		['squash', 1],

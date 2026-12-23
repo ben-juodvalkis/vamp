@@ -65,6 +65,17 @@ function saturator(values: Record<number, number>): DeviceRecord {
 	return { devicePath: SAT, name: 'Saturator', className: 'Saturator', params, properties: new SvelteMap() };
 }
 
+/** The Guitar/Bass rack (`GuitarBass.adg`), its macro 9 on the guitar (0) or the bass (127). */
+function guitarBassRack(chain = 0): DeviceRecord {
+	const params = new SvelteMap<string, ParamRecord>();
+	const names = ['Device On', 'Gain', 'Spring', 'Trem Rate', 'Trem Amount', 'Room', 'Bass', 'Mid', 'Treble', 'Guitar/Bass', 'Bass Mix'];
+	names.forEach((name, i) => {
+		const paramPath = `${GTR}/params/${i}`;
+		params.set(paramPath, { paramPath, name, displayName: name, min: 0, max: i === 0 ? 1 : 127, value: i === 1 ? 127 : i === 9 ? chain : 0, unit: '' });
+	});
+	return { devicePath: GTR, name: 'GuitarBass', className: 'AudioEffectGroupDevice', params, properties: new SvelteMap() };
+}
+
 function guitarRack(ampSwitch = 0): DeviceRecord {
 	const params = new SvelteMap<string, ParamRecord>();
 	const names = ['Device On', 'Gain', 'Spring', 'Trem Rate', 'Trem Amount', 'Room', 'Amp Switch', 'Room', 'Macro 8'];
@@ -242,6 +253,37 @@ describe('GuitarCentralView — the Guitar rack alone', () => {
 		const pads = Array.from(container.querySelectorAll('.guitar-xy'));
 		expect(pads.map((p) => p.textContent)).toEqual([expect.stringContaining('Spring/Room'), expect.stringContaining('Tremolo')]);
 		expect(container.textContent).not.toMatch(/Dirty|Clean|Distort|Wah/);
+	});
+
+	it('draws no Amp pair for an older set\'s Guitar rack', async () => {
+		seed([guitarRack()]);
+		const { container } = render(GuitarCentralView);
+		await tick();
+		expect(container.querySelector('[role="radio"]')).toBeNull();
+	});
+
+	it('switches the Guitar/Bass rack between its amps, each with the controls that reach it', async () => {
+		const amount = (c: HTMLElement) => c.querySelector('.gain [role="slider"]')?.getAttribute('aria-valuenow');
+		const amps = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[role="radio"]'));
+		seed([guitarBassRack(0)]);
+		let { container } = render(GuitarCentralView);
+		await tick();
+		expect(amps(container).map((t) => [t.textContent, t.getAttribute('aria-checked')])).toEqual([['Guitar', 'true'], ['Bass', 'false']]);
+		expect(container.querySelectorAll('.guitar-xy').length).toBe(2);
+		expect(amount(container)).toBe('1');
+		vi.mocked(send).mockClear();
+		tapOn(amps(container)[1]);
+		await tick();
+		expect(JSON.stringify(vi.mocked(send).mock.calls)).toContain(`${GTR}/params/9`);
+		cleanup();
+
+		seed([guitarBassRack(127)]);
+		({ container } = render(GuitarCentralView));
+		await tick();
+		expect(amps(container)[1].getAttribute('aria-checked')).toBe('true');
+		expect(container.querySelectorAll('.guitar-xy').length).toBe(0);
+		// The slider is the bass's Mix now (0), not the guitar's Gain.
+		expect(amount(container)).toBe('0');
 	});
 
 	it('ghosts the Guitar on a track with no amp rack', async () => {

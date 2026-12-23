@@ -1,29 +1,17 @@
 <script lang="ts">
+  import { press } from '$lib/actions/press';
   /**
-   * The Guitar rack's view (`Guitar.adg`, the `guitar` slot, the Gtr tile).
-   * Its own file since the FX chain overview took over from the grid
-   * (2026-10-26); it was the Pedal view's `guitar` part, which also drew
-   * the Pedal and the Wah (each its own view now).
+   * The Guitar/Bass rack's view (`GuitarBass.adg`, the `guitar` slot).
    *
-   * Guitar.adg's six visible macros, read from the saved preset: 1 Gain,
-   * 2 Spring, 3 Trem Rate, 4 Trem Amount, 5 Room, 6 Amp Switch (Live labels
-   * it 0 below the midpoint and 1 above: Dirty, Clean). Macro 7 is a hidden
-   * duplicate Room. Neither the Amp Switch nor Macro 7 has a control here
-   * (the Dirty/Clean pair was removed 2026-10-22, the user's call). Macros
-   * are 0..127 on the wire.
+   * Two amps in one rack (ADR-581), and the Amp pair at the left picks the one
+   * that plays (macro 9). The guitar's face is Gain, a Spring (X) / Room (Y)
+   * pad, a Tremolo pad (rate X, amount Y) and Tone; the bass's is its Mix
+   * and Tone, the only macros that reach it. The big slider is the tile
+   * itself with its tap disabled (this is its home), which drives whichever
+   * amp is playing. Tone is Bass, Mid and Treble, centred on 63.5, shared by
+   * both. Macros are 0..127 on the wire. On the face grid (ADR-510).
    *
-   * The Gain at the left, full height (the Gtr tile, mounted here with its
-   * tap disabled: this is its home), then the Spring (X) / Room (Y) pad over
-   * the Tremolo pad, rate (X) / amount (Y) (user, 2026-10-05), side by side
-   * since 2026-10-26. On the face grid (ADR-510), sections [1, 2, 2]: Amp,
-   * Reverb, Tremolo, in the rack's macro order. The Ink rollout (ADR-544)
-   * left the layout as it was (one box, two pads, each filling its
-   * section) and took the view's own ink off: the amounts are the selected
-   * track's, as the slot's scheme hands it over.
-   *
-   * Since 2026-12-10 a fourth section, Tone: the rack's Bass, Mid and
-   * Treble (macros 6, 7, 8 on the rig's set, `AMP_TONE.guitar`; the Amp
-   * Switch that was macro 6 is gone) as three knobs centred on 63.5.
+   * An older set's Guitar rack has the guitar alone, so it draws no Amp pair.
    *
    * NO {#if device} gate - always renders, handles its own state.
    */
@@ -36,7 +24,7 @@
   import FaceSeam from '../FaceSeam.svelte';
   import PanelEyebrow from './panel/PanelEyebrow.svelte';
   import ParamColumn from './fx/ParamColumn.svelte';
-  import { AMP_TONE, AMP_TONE_REST } from '$lib/components/v6/device-panel/deviceControls';
+  import { AMP_TONE, AMP_TONE_REST, GUITAR_BASS, isBassChain } from '$lib/components/v6/device-panel/deviceControls';
 
   const guitar = useFxGridSlot('guitar');
 
@@ -48,6 +36,13 @@
   const gtrValue = (macro: number) => (guitar.paramValue(macro) ?? 0) / MACRO_MAX;
   const sendGtr = (macro: number, normalized: number) => guitar.sendParam(macro, normalized * MACRO_MAX);
 
+  const hasBass = $derived(guitar.device?.name !== 'Guitar');
+  const bass = $derived(hasBass && isBassChain(guitar.paramValue(GUITAR_BASS.chain)));
+  const AMPS = [
+    { title: 'Guitar', bass: false, chain: 0 },
+    { title: 'Bass', bass: true, chain: MACRO_MAX }
+  ];
+
   // The amp's tone stack, three knobs centred on the rack's 63.5 (user, 2026-12-10).
   const TONE = [
     { index: AMP_TONE.guitar.bass, title: 'Bass', rest: AMP_TONE_REST, max: MACRO_MAX, center: AMP_TONE_REST },
@@ -57,56 +52,74 @@
 </script>
 
 <div class="guitar-layout" data-view="guitar">
-  <FaceGrid sections={[1, 2, 2, 3]}>
+  <FaceGrid sections={[...(hasBass ? [1] : []), ...(bass ? [1, 3] : [1, 2, 2, 3])]}>
+    {#if hasBass}
+      <FaceSection span={1}>
+        <div class="amps device-segmented" class:slot-ghost={guitar.isGhost} role="radiogroup" aria-label="Amp">
+          {#each AMPS as amp (amp.title)}
+            <button
+              class="device-segment"
+              class:active={bass === amp.bass}
+              role="radio"
+              aria-checked={bass === amp.bass}
+              use:press={{ onPress: () => guitar.sendParam(GUITAR_BASS.chain, amp.chain) }}
+            >{amp.title}</button>
+          {/each}
+        </div>
+      </FaceSection>
+      <FaceSeam ink={guitarInk.primary} />
+    {/if}
     <FaceSection span={1}>
-      {#snippet head()}<PanelEyebrow title="Amp" color={guitarInk.primary} />{/snippet}
+      {#snippet head()}<PanelEyebrow title={bass ? 'Mix' : 'Gain'} color={guitarInk.primary} />{/snippet}
       <div class="gain" class:slot-ghost={guitar.isGhost}>
         <GuitarControl device={guitar.device} disableCentralViewOnTap={true} icon="guitar" />
       </div>
     </FaceSection>
     <FaceSeam ink={guitarInk.primary} />
 
-    <FaceSection span={2}>
-      {#snippet head()}<PanelEyebrow title="Reverb" color={guitarInk.primary} />{/snippet}
-      <div class="guitar-xy face-span-all" class:slot-ghost={guitar.isGhost}>
-        <DeviceXY
-          xValue={gtrValue(GTR.spring)}
-          yValue={gtrValue(GTR.room)}
-          title="Spring/Room"
-          icon="reverb"
-          isGhost={guitar.isGhost}
-          showCurve={false}
-          color={guitarInk}
-          onTap={() => guitar.loadIfGhost()}
-          onInteraction={(x, y) => {
-            sendGtr(GTR.spring, x);
-            sendGtr(GTR.room, y);
-          }}
-        />
-      </div>
-    </FaceSection>
-    <FaceSeam ink={guitarInk.primary} />
+    {#if !bass}
+      <FaceSection span={2}>
+        {#snippet head()}<PanelEyebrow title="Reverb" color={guitarInk.primary} />{/snippet}
+        <div class="guitar-xy face-span-all" class:slot-ghost={guitar.isGhost}>
+          <DeviceXY
+            xValue={gtrValue(GTR.spring)}
+            yValue={gtrValue(GTR.room)}
+            title="Spring/Room"
+            icon="reverb"
+            isGhost={guitar.isGhost}
+            showCurve={false}
+            color={guitarInk}
+            onTap={() => guitar.loadIfGhost()}
+            onInteraction={(x, y) => {
+              sendGtr(GTR.spring, x);
+              sendGtr(GTR.room, y);
+            }}
+          />
+        </div>
+      </FaceSection>
+      <FaceSeam ink={guitarInk.primary} />
 
-    <FaceSection span={2}>
-      {#snippet head()}<PanelEyebrow title="Tremolo" color={guitarInk.primary} />{/snippet}
-      <div class="guitar-xy face-span-all" class:slot-ghost={guitar.isGhost}>
-        <DeviceXY
-          xValue={gtrValue(GTR.tremRate)}
-          yValue={gtrValue(GTR.tremAmount)}
-          title="Tremolo"
-          icon="tremolo"
-          isGhost={guitar.isGhost}
-          showCurve={false}
-          color={guitarInk}
-          onTap={() => guitar.loadIfGhost()}
-          onInteraction={(x, y) => {
-            sendGtr(GTR.tremRate, x);
-            sendGtr(GTR.tremAmount, y);
-          }}
-        />
-      </div>
-    </FaceSection>
-    <FaceSeam ink={guitarInk.primary} />
+      <FaceSection span={2}>
+        {#snippet head()}<PanelEyebrow title="Tremolo" color={guitarInk.primary} />{/snippet}
+        <div class="guitar-xy face-span-all" class:slot-ghost={guitar.isGhost}>
+          <DeviceXY
+            xValue={gtrValue(GTR.tremRate)}
+            yValue={gtrValue(GTR.tremAmount)}
+            title="Tremolo"
+            icon="tremolo"
+            isGhost={guitar.isGhost}
+            showCurve={false}
+            color={guitarInk}
+            onTap={() => guitar.loadIfGhost()}
+            onInteraction={(x, y) => {
+              sendGtr(GTR.tremRate, x);
+              sendGtr(GTR.tremAmount, y);
+            }}
+          />
+        </div>
+      </FaceSection>
+      <FaceSeam ink={guitarInk.primary} />
+    {/if}
 
     <FaceSection span={3}>
       {#snippet head()}<PanelEyebrow title="Tone" color={guitarInk.primary} />{/snippet}
@@ -116,11 +129,24 @@
 </div>
 
 <style>
-  /* The face is the FaceGrid (ADR-510): five equal columns, the Gain one,
-     each pad two. */
   .guitar-layout {
     height: 100%;
     width: 100%;
+  }
+
+  /* Two amps stacked, half the column each. */
+  .amps {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .amps > .device-segment {
+    flex: 1 1 0;
+    min-height: 0;
+    font-size: 1rem;
   }
 
   .gain,

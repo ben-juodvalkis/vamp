@@ -14,7 +14,7 @@
 	 * Laid out by Ben in the Effect rows planner (2026-12-11): twelve
 	 * units across, an effect one or two of them wide, Utility one of them
 	 * at the top row's right end. The top row's first two
-	 * places follow the track: Guitar and Bass on an audio track, Random
+	 * places follow the track: Guitar/Bass on an audio track, Random
 	 * and Arp on a MIDI one.
 	 *
 	 * Each place names itself inside its control, at the foot, as plain
@@ -37,7 +37,6 @@
 	import { rgbToHex, trackInk } from '$lib/utils/formatters/trackFormatters';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
 	import GuitarControl from './GuitarControl.svelte';
-	import BassControl from './BassControl.svelte';
 	import PitchControl from './PitchControl.svelte';
 	import GlitchControl from './GlitchControl.svelte';
 	import SquashControl from './SquashControl.svelte';
@@ -60,7 +59,7 @@
 	import { landingEffects } from '$lib/stores/v6/landingEffects.svelte';
 	import ChainPalette from './chain/ChainPalette.svelte';
 	import { effectInkHex, type PaletteKind } from '$lib/services/effectPalette';
-	import { EFFECT_ROWS, LABELS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
+	import { EFFECT_ROWS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
 
 	interface Props {
 		/** Show the whole chain in place of the rows. */
@@ -82,7 +81,6 @@
 	/** The tile a type is drawn with: its own where it has one, else its control's. */
 	const OWN_TILES: Partial<Record<DeviceTypeKey, Component<any>>> = {
 		guitar: GuitarControl,
-		bass: BassControl,
 		octave: PitchControl,
 		glitchLoop: GlitchControl,
 		squash: SquashControl
@@ -96,7 +94,7 @@
 
 	const lead = $derived(selectedTrackStore.trackType === 'audio' ? LEAD.audio : LEAD.midi);
 	const places = $derived<RowPlace[]>([
-		...lead.map((type, i) => ({ type, row: 1, col: 1 + i, span: 1, label: LABELS[type] })),
+		...lead,
 		...EFFECT_ROWS
 	]);
 

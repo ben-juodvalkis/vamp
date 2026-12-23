@@ -4,7 +4,8 @@
 **Accepted** (2026-12-22). Amended by [ADR-579](579-the-sidebar-is-a-list-the-player-sets-up.md):
 an audio button is one the player adds, edits and removes; these three are only
 what a Mac set up before it starts with. The input menus need one Live restart; the buttons
-themselves work without it.
+themselves work without it. [ADR-581](581-guitar-and-bass-are-one-rack.md) drops the
+Bass button from that start: Guitar loads the merged Guitar/Bass rack.
 
 ## Context
 Recording a guitar took + Audio, the input chosen in Live, and the Guitar chip

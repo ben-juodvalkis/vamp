@@ -82,13 +82,10 @@ describe('adding an effect to the chain', () => {
 		landingEffects.clear();
 	});
 
-	it('names an audio track for a Guitar or Bass chip', async () => {
+	it('names an audio track for the Guitar/Bass chip', async () => {
 		track.type = 'audio';
 		await addEffectToChain({ name: 'Guitar', fullPath: 'default:guitar', source: '', rel: '', kind: 'audio-effect', preset: 'guitar' });
 		expect(send).toHaveBeenCalledWith(expect.stringContaining('track/name'), ['tracks/0', 'Guitar']);
-		send.mockClear();
-		await addEffectToChain({ name: 'Bass Amp', fullPath: 'default:bass', source: '', rel: '', kind: 'audio-effect', preset: 'bass' });
-		expect(send).toHaveBeenCalledWith(expect.stringContaining('track/name'), ['tracks/0', 'Bass']);
 		landingEffects.clear();
 	});
 

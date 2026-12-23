@@ -167,7 +167,7 @@
     chorus: { label: 'Chorus', ...slotTile('chorus') },
     glitchLoop: { label: 'Glitch', Tile: GlitchControl },
     squash: { label: 'Glue', Tile: SquashControl },
-    guitar: { label: 'Gtr', Tile: GuitarControl },
+    guitar: { label: 'Gtr/Bass', Tile: GuitarControl },
     bass: { label: 'Bass', Tile: BassControl },
     saturator: { label: 'Drive', ...slotTile('saturator') },
     tremolo: { label: 'Tremolo', ...slotTile('tremolo') },

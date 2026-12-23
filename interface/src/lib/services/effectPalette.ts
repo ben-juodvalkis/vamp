@@ -23,7 +23,7 @@ const LABELS: Record<string, string> = {
 	filter: 'Filter', eq: 'EQ', saturator: 'Saturator', squash: 'Glue', compressor: 'Comp', echo: 'Echo',
 	reverb: 'Reverb', chorus: 'Chorus', phaser: 'Phaser', tremolo: 'Trem', drum: 'Drum Buss',
 	redux: 'Redux', gate: 'Gate', ott: 'Multi\u00adband', shifter: 'Shifter', pedal: 'Pedal', roar: 'Roar',
-	guitar: 'Guitar', bass: 'Bass', wah: 'Wah', delay: 'Delay', limiter: 'Limiter', eq8: 'EQ Eight',
+	guitar: 'Guitar/Bass', wah: 'Wah', delay: 'Delay', limiter: 'Limiter', eq8: 'EQ Eight',
 	toneShaper: 'Tone Shaper', utility: 'Utility', comb: 'Comb', glitchLoop: 'Glitch', pitchHack: 'Pitch Hack', smudge: 'Blur',
 	octave: 'Pitch Shift', variation: 'Stutter', randomOctave: 'Rand Oct', grainDelay: 'Grain'
 };
@@ -65,7 +65,7 @@ const BLOCKS: readonly BlockSpec[] = [
 	{ family: 'tone', rows: [['filter'], ['eq'], ['toneShaper'], ['eq8']] },
 	{ family: 'dynamics', rows: [['squash'], ['ott'], ['gate'], ['limiter']] },
 	{ family: 'distortion', rows: [['drum'], ['saturator'], ['roar'], ['redux']] },
-	{ family: 'guitar', rows: [['guitar'], ['bass'], ['pedal'], ['wah']] },
+	{ family: 'guitar', rows: [['guitar'], ['pedal'], ['wah']] },
 	{ family: 'modulation', rows: [['tremolo'], ['chorus'], ['phaser'], ['smudge']] },
 	// Two columns headed by the time effects, the glitches under them
 	// (Ben, 2026-12-02): `family` here names the column.
@@ -94,7 +94,7 @@ const CHIP_FAMILY: Record<string, string> = {
 	filter: 'tone', eq: 'tone', toneShaper: 'tone', eq8: 'tone',
 	squash: 'dynamics', ott: 'dynamics', gate: 'dynamics', compressor: 'dynamics', limiter: 'dynamics',
 	drum: 'distortion', saturator: 'distortion', roar: 'distortion', redux: 'distortion', shifter: 'distortion',
-	guitar: 'guitar', bass: 'guitar', pedal: 'guitar', wah: 'guitar',
+	guitar: 'guitar', pedal: 'guitar', wah: 'guitar',
 	tremolo: 'modulation', chorus: 'modulation', smudge: 'modulation', phaser: 'modulation',
 	variation: 'glitch', glitchLoop: 'glitch', pitchHack: 'glitch', octave: 'glitch',
 	echo: 'time', reverb: 'time', comb: 'time', grainDelay: 'time', delay: 'time',
