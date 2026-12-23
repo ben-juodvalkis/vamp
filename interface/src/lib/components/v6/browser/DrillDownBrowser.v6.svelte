@@ -2126,6 +2126,8 @@
 
 	.recent {
 		flex: none;
+		/* Clear of the path: it is a place of its own, not the path's first folder. */
+		margin-right: var(--spacing-xl);
 		height: var(--height-comfortable);
 		display: flex;
 		align-items: center;
@@ -2148,6 +2150,7 @@
 	/* A phone's bar has room for its icon alone. */
 	:global([data-phone-layout]) .recent {
 		width: var(--height-touch, 44px);
+		margin-right: 0;
 		padding: 0;
 		gap: 0;
 		font-size: 0;
