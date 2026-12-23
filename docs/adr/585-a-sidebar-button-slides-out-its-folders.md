@@ -29,7 +29,8 @@ the track there from the touch, and have a folder load a patch of its own.
   replace, or on the button already open.
 - **Lifting on a folder loads its patch** and opens the browser on it. The
   patch is chosen per folder in Settings → Sidebar, on the button's page, and
-  its name is on the square. A folder without one opens, as if walked to.
+  its name is on the square. A folder without one loads the first preset in it: its own
+  first by name, else the first in its first folder that has one.
   Lifting on the button is its tap, unchanged.
 - **A touch that ends on no sound takes its track away again**: lifted away
   from everything, cancelled, or slid on to a button of the other kind.

@@ -1401,21 +1401,31 @@
 			path = [names[0]];
 			names = await adapter.foldersHolding(path, groups);
 		}
-		return names.map((name) => {
-			const inside = [...path, name];
-			const patch = groups === PRESET_GROUPS && tapLoadsDefault() ? sidebarStore.folderPatchOf(id, inside) : null;
-			return { name, path: inside, loads: patch?.name };
-		});
+		const loads = groups === PRESET_GROUPS && tapLoadsDefault();
+		return Promise.all(
+			names.map(async (name) => {
+				const inside = [...path, name];
+				return { name, path: inside, patch: loads ? await folderPatch(adapter, id, inside) : null };
+			})
+		);
 	}
 
-	/** One of them chosen: its own patch loads and the browser opens on it, or with none the browser opens there, as if walked to. */
-	function openFolder(id: string, path: string[]) {
+	/** What letting go on a folder loads: the patch set for it, else the first preset in it. */
+	async function folderPatch(adapter: PlacesAdapter, id: string, path: string[]): Promise<DefaultPatch | null> {
+		const chosen = sidebarStore.folderPatchOf(id, path);
+		if (chosen) return chosen;
+		const first = await adapter.firstPreset(path, PRESET_GROUPS);
+		return first && patchFrom(first.preset, first.folder);
+	}
+
+	/** One of them chosen: its patch loads and the browser opens on it, or with none the browser opens there, as if walked to. */
+	function openFolder(id: string, { path, patch: loads }: SlideChoice) {
 		const button = sidebarStore.byId(id);
 		if (button?.kind === 'audio') return playAudio(button, button.choices?.[Number(path[0])]);
 		const vendor = findVendorById(placeVendors, id);
 		if (!vendor) return;
 		const instruments = slidesInstruments(vendor);
-		const patch = instruments && isPlaceVendor(vendor) ? sidebarStore.folderPatchOf(id, path) : null;
+		const patch = instruments ? loads : null;
 		if (patch) placeDefault.choose(vendor, patch);
 		isExpanded = true;
 		browserModeStore.isPersistent = true;

@@ -37,7 +37,7 @@ export interface FolderButton {
 	folder: string[];
 	/** What a tap loads; null just opens. */
 	patch: DefaultPatch | null;
-	/** What the folders it slides out load; one that is not here just opens. */
+	/** What the folders it slides out load; one that is not here loads the first preset in it. */
 	folderPatches?: FolderPatch[];
 	/** A new user's first button, whose patch the Mac picks once it has read the folder. */
 	starter?: true;

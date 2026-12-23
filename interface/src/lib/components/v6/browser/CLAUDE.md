@@ -14,7 +14,7 @@ Touch-first (iPad Safari).
   Playing, one press covers the whole sidebar (`slideOut.svelte.ts`, ADR-585;
   not on the phone): touching a button makes its track, the finger can slide on
   to another button, a folder button's folders come out beside it, and what it
-  lifts on loads: a folder's own patch (`folderPatches`), or the button's. A
+  lifts on loads: a folder's own patch (`folderPatches`, else the first preset in it), or the button's. A
   touch that ends on no sound takes its track back (`placeDefault.takeBack`,
   `audioPart.takeBack` → `discardTrack`). Where the sidebar is too long for the
   screen and scrolls, everything waits for the release. While open, the Record slot swaps to a

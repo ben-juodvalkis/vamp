@@ -319,6 +319,27 @@ export class PlacesAdapter implements BrowserAdapter {
 			.map(([name]) => name);
 	}
 
+	/**
+	 * The first preset of `groups` a player would come to from `path`, and the
+	 * folder it is in: the folder's own first, else the first inside its first
+	 * folder that has one. The catalog is in alphabetical order. Only what a
+	 * tap could load.
+	 */
+	async firstPreset(path: string[], groups: Iterable<KindGroup>): Promise<{ preset: Preset; folder: string[] } | null> {
+		const wanted = new Set(groups);
+		const find = (node: { folders: Record<string, FolderNode>; presets: Preset[] }, folder: string[]): { preset: Preset; folder: string[] } | null => {
+			const preset = node.presets.find((p) => itemMatches(p, wanted) && canLoad(p.kind, p.installed));
+			if (preset) return { preset, folder };
+			for (const [name, child] of Object.entries(node.folders)) {
+				const found = find(child, [...folder, name]);
+				if (found) return found;
+			}
+			return null;
+		};
+		const node = await this.nodeAt(path);
+		return node && find(node, path);
+	}
+
 	/** Every folder at `path`, whatever the header's switch would show. */
 	async allFolders(path: string[]): Promise<string[]> {
 		return Object.keys((await this.nodeAt(path))?.folders ?? {});

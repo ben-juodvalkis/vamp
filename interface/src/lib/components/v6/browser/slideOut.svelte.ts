@@ -6,14 +6,14 @@
  * the one that counts, as if the press had begun there. One finger, one
  * slide-out.
  */
-import type { AudioSetup } from '$lib/types/sidebar';
+import type { AudioSetup, DefaultPatch } from '$lib/types/sidebar';
 
 /** One square: a folder, by its path in the button's Place, or one of an audio button's tracks, by its place in the list (ADR-586). */
 export interface SlideChoice {
 	name: string;
 	path: string[];
-	/** The patch letting go here loads; none just opens the folder. */
-	loads?: string;
+	/** The patch letting go on a folder loads; none just opens it. */
+	patch?: DefaultPatch | null;
 	/** An audio track's effect, which is its icon; '' for none. */
 	effect?: AudioSetup['effect'];
 }

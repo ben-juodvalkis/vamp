@@ -192,7 +192,7 @@
 
 	{#if slideFolders.length}
 		<h4>Letting go on a folder loads</h4>
-		<p class="lead">Hold the button in the sidebar and slide to a folder. One without a patch just opens.</p>
+		<p class="lead">Hold the button in the sidebar and slide to a folder. One without a patch of its own loads the first preset in it.</p>
 		<div class="sources" role="group" aria-label="Letting go on a folder loads">
 			{#each slideFolders as name (name)}
 				{@const path = [...b.folder, name]}
@@ -202,7 +202,7 @@
 						<span class="source-text">{name}<small>{patch ? (patch.missing ? `${patch.name} (not found now)` : patch.name) : 'Choose a patch…'}</small></span>
 					</button>
 					{#if patch}
-						<button class="chip" aria-label="{name}: load nothing" onclick={() => actions.setFolderPatch(b.id, path, null)}>Clear</button>
+						<button class="chip" aria-label="{name}: load the first preset in it" onclick={() => actions.setFolderPatch(b.id, path, null)}>Clear</button>
 					{/if}
 				</div>
 			{/each}

@@ -337,23 +337,23 @@ describe('one press on the sidebar (ADR-585)', () => {
 		expect(squares(container)).toEqual([]);
 	});
 
-	it('opens the folder the finger lifts on, without loading the button\'s patch', async () => {
+	it('opens the folder the finger lifts on and loads the first preset in it, not the button\'s patch', async () => {
 		const { container, tile } = await slidOut();
 		await fireEvent.pointerMove(window, at(300, 150));
 		expect(container.querySelector('.slide-tile.over span')?.textContent).toBe('Hard');
 		await fireEvent.pointerUp(window, at(300, 150));
-		await vi.waitFor(() => expect(tile('Acid')).toBeTruthy());
+		await vi.waitFor(() => expect(tile('Acid')?.classList.contains('loaded')).toBe(true));
 		expect(squares(container)).toEqual([]);
-		expect(files()).toEqual([]);
+		expect(files()).toEqual(['/lib/Bass/Hard/Acid.adg']);
 	});
 
 	it("loads the folder's own patch where it has one, and opens on it", async () => {
-		mac.buttons = [DRUM, { ...BASS_BUTTON, folderPatches: [{ path: ['Hard'], patch: ACID }] }, MIC];
+		mac.buttons = [DRUM, { ...BASS_BUTTON, folderPatches: [{ path: ['Warm'], patch: { ...bass('Warm/Round'), folder: ['Warm'] } }] }, MIC];
 		const { container, tile } = await slidOut();
-		expect([...container.querySelectorAll('.slide-tile small')].map((n) => n.textContent)).toEqual(['Acid']);
-		await fireEvent.pointerUp(window, at(300, 150));
-		await vi.waitFor(() => expect(tile('Acid')?.classList.contains('loaded')).toBe(true));
-		expect(loads()).toEqual([['midi', '/lib/Bass/Hard/Acid.adg', 'tracks/2']]);
+		expect([...container.querySelectorAll('.slide-tile small')].map((n) => n.textContent)).toEqual(['Round', 'Acid']);
+		await fireEvent.pointerUp(window, at(200, 150));
+		await vi.waitFor(() => expect(tile('Round')?.classList.contains('loaded')).toBe(true));
+		expect(loads()).toEqual([['midi', '/lib/Bass/Warm/Round.adg', 'tracks/2']]);
 	});
 
 	it('loads it from a closed browser that was left on Clip', async () => {

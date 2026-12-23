@@ -57,7 +57,7 @@
 		/** What a button slides out. */
 		foldersIn: (id: string) => Promise<readonly SlideChoice[]>;
 		/** One of them chosen. */
-		onFolder: (id: string, path: string[]) => void;
+		onFolder: (id: string, choice: SlideChoice) => void;
 		onClose: () => void;
 		onLockToggle: () => void;
 	} = $props();
@@ -139,7 +139,7 @@
 				const audio = sidebarStore.byId(end?.id)?.kind === 'audio';
 				const settled = onTouchEnd(!!end && !audio);
 				if (!end) return;
-				const choose = () => (end.choice ? onFolder(end.id, end.choice.path) : onTap(end.id));
+				const choose = () => (end.choice ? onFolder(end.id, end.choice) : onTap(end.id));
 				// Slid onto, its track is made once the one the touch made has gone: that moves the tracks past it.
 				if (audio && !touched) void settled.then(choose);
 				else choose();
@@ -217,7 +217,7 @@
 			<div class="slide-tile" class:over={slide.over === i} style:font-size="{nameSize(choice.name)}px">
 				{#if choice.effect !== undefined}<SidebarButtonIcon button={{ effect: choice.effect }} />{/if}
 				<span>{choice.name}</span>
-				{#if choice.loads}<small>{choice.loads}</small>{/if}
+				{#if choice.patch}<small>{choice.patch.name}</small>{/if}
 			</div>
 		{/each}
 	</div>

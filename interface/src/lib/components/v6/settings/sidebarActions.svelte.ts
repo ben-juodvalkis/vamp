@@ -69,7 +69,7 @@ class SidebarSetup {
 		this.edit(id, { patch });
 	}
 
-	/** What letting go on `folder` in the button's slide-out loads; null just opens it. */
+	/** What letting go on `folder` in the button's slide-out loads; null is the first preset in it. */
 	setFolderPatch(id: string, folder: string[], patch: DefaultPatch | null): void {
 		const button = sidebarStore.byId(id);
 		if (button?.kind === 'folder') this.edit(id, { folderPatches: withFolderPatch(button, folder, patch) });
