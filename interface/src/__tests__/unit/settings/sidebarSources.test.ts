@@ -1,6 +1,6 @@
 /** The folders the sidebar's setup offers (ADR-579). */
 import { describe, expect, it } from 'vitest';
-import { sourceGroups, sourceLine } from '$lib/components/v6/browser/sidebarSources';
+import { sourceGroups, sourceLine } from '$lib/components/v6/settings/sidebarSources';
 import type { PlacesSource } from '$lib/services/placesLive';
 
 const source = (kind: PlacesSource['kind'], name: string, path = '', more: Partial<PlacesSource> = {}): PlacesSource => ({

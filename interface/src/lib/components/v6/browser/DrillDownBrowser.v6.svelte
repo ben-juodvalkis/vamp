@@ -20,7 +20,7 @@
       grouped screen's section headers take the same hold for a random preset
       from their own section.
     - The sidebar is the player's own buttons (ADR-579, `SidebarRail`), set up
-      on a page of the browser beside it (`SidebarSetup`).
+      in Settings → Sidebar (ADR-580).
     - Tapping a folder button loads its patch and opens on that patch's folder
       (ADR-577, `placeDefault`); one without a patch opens where it was left.
       A take starting on the selected track closes the browser.
@@ -62,7 +62,6 @@
 	import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
 	import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
 	import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
-	import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
 	import { playingClipsStore } from '$lib/stores/v6/playingClipsStore.svelte';
 	import { triggeredSlotsStore } from '$lib/stores/v6/triggeredSlotsStore.svelte';
 	import { v3Store } from '$lib/stores/v3/normalized.svelte';
@@ -115,8 +114,7 @@
 	import { HoldPick, HOLD_MS } from './useHoldPick.svelte';
 	import { PlaceDefault } from './placeDefault';
 	import SidebarRail from './SidebarRail.svelte';
-	import SidebarSetup from './SidebarSetup.svelte';
-	import { SidebarSetupActions } from './sidebarActions.svelte';
+	import { sidebarSetup } from '../settings/sidebarActions.svelte';
 	import { VirtualWindows, type WindowInput } from './useVirtualWindows.svelte';
 	import { isAudioThumbnailType } from '$lib/utils/waveformThumbnail';
 
@@ -293,12 +291,8 @@
 	const activeColor = $derived(trackInk(openVendor?.color ?? '#888888', paintModeReactive()));
 	const isScale = $derived(selectedCategory === 'scale');
 
-	// ── Setting up the sidebar (ADR-579) ──
-	const setup = $derived(browserModeStore.sidebarSetup);
-	/** Choosing what a button's tap loads: its folder is on screen, and nothing loads. */
-	const pickingPatch = $derived(!!setup?.picking);
-	const settingUp = $derived(!!setup && !setup.picking);
-	const setupActions = new SidebarSetupActions();
+	/** Settings asked for the patch a button's tap loads (ADR-580): its folder is on screen, and nothing loads. */
+	const pickingPatch = $derived(browserModeStore.pickingFor !== null);
 
 	// ── Top-bar browse switch (Instrument | Simpler | Clip; ids midi | simpler | audio) ──
 	// MIDI = a Place's presets (MIDI track), Simpler = a sample onto an Empty
@@ -591,7 +585,7 @@
 		const _p = currentPath.join('/');
 		// The switch changes what a Place's level holds without moving the path.
 		const _k = placeKindGroups;
-		if (isExpanded && !isScale && !settingUp && _v) {
+		if (isExpanded && !isScale && _v) {
 			loadCurrentLevel();
 		}
 	});
@@ -726,8 +720,8 @@
 		trackPrepManager.reset();
 		// Replace modes pin the load to an exact track (instrument swap in place /
 		// clip-into-slot) — no landing-pad prep; mark ready so the load path
-		// targets the pinned track directly. Setting up the sidebar loads nothing.
-		if (browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip() || browserModeStore.sidebarSetup) {
+		// targets the pinned track directly. Picking a button's patch loads nothing.
+		if (browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip() || browserModeStore.pickingFor) {
 			trackPrepManager.skipPrepAndMarkReady();
 			return;
 		}
@@ -1074,8 +1068,7 @@
 		browserModeStore.isScalePersistent = false;
 		browserModeStore.exitReplaceMode();
 		browserModeStore.clearAudioClipReplaceTarget();
-		browserModeStore.closeSidebarSetup();
-		setupActions.forget();
+		browserModeStore.endPick();
 	}
 
 	function handleLockToggle() {
@@ -1400,33 +1393,32 @@
 
 	/** Make `p` what a tap on the open button loads; null for nothing. */
 	function setDefault(p: Preset | null) {
-		if (selectedVendorId) setupActions.setPatch(selectedVendorId, p && patchFrom(p, currentPath));
+		if (selectedVendorId) sidebarSetup.setPatch(selectedVendorId, p && patchFrom(p, currentPath));
 	}
 
-	/** The tile tapped while choosing a button's patch is it: back to the button's page. */
+	/** The tile tapped while choosing a button's patch is it: back to the button's page in Settings. */
 	function pickPatch(p: Preset) {
-		const button = sidebarStore.byId(setup?.at);
+		const button = sidebarStore.byId(browserModeStore.pickingFor);
 		if (!button) return;
 		setDefault(p);
-		setupActions.show(button.id, `A tap on ${button.name} loads ${p.name}.`);
+		handleClose();
+		sidebarSetup.back(button.id, `A tap on ${button.name} loads ${p.name}.`);
 	}
 
-	/** The X: from choosing a patch back to its button's page, and from setup to whatever opened it. */
+	/** The X: closes, and from choosing a patch goes back to the button's page in Settings. */
 	function leaveBrowser() {
-		if (setup?.picking) {
-			setupActions.show(setup.at);
-			return;
-		}
-		const toSettings = setup?.fromSettings;
+		const picking = browserModeStore.pickingFor;
 		handleClose();
-		if (toSettings) settingsStore.backToChecklist();
+		if (picking) sidebarSetup.back(picking);
 	}
 
 	// "Choose a patch" on a button's page: its folder's instruments, on the patch
-	// it has. Loads nothing and makes no track.
+	// it has. Loads nothing and makes no track. The phone mounts the browser for
+	// it, so its folder may not be here yet.
+	const pickReady = $derived(placeVendors.some((v) => v.id === browserModeStore.pickingFor));
 	$effect(() => {
-		if (!setup?.picking) return;
-		const at = setup.at;
+		if (!pickReady) return;
+		const at = browserModeStore.pickingFor;
 		untrack(() => {
 			const vendor = findVendorById(placeVendors, at);
 			if (!vendor) return;
@@ -1658,17 +1650,12 @@
 		openId={isExpanded && !isScale ? selectedVendorId : null}
 		recentColor={recentVendor.color}
 		{unavailable}
-		actions={setupActions}
 		onTap={tapButton}
 		onClose={leaveBrowser}
 		onLockToggle={handleLockToggle}
 	/>
 
-	{#if isExpanded && settingUp}
-		<div class="pane">
-			<SidebarSetup actions={setupActions} placeOf={(key) => placeByKey.get(key)} />
-		</div>
-	{:else if isExpanded}
+	{#if isExpanded}
 		<!-- Right pane: breadcrumb bar + the one-layer-at-a-time stage -->
 		<div class="pane">
 			<div class="bar">
@@ -1768,7 +1755,7 @@
 				{:else if !selectedVendorId}
 					<!-- Nothing chosen yet: the sidebar is how you pick. -->
 					<div class="layer prompt">
-						<span>{placeVendors.length ? 'Tap a button in the sidebar to browse it.' : 'The sidebar has no folder yet. Tap + to add one.'}</span>
+						<span>{placeVendors.length ? 'Tap a button in the sidebar to browse it.' : 'The sidebar has no folder yet. Add one in Settings → Sidebar.'}</span>
 					</div>
 				{:else if screen === 'folders'}
 					<!-- Folder tiles — adaptive grid -->

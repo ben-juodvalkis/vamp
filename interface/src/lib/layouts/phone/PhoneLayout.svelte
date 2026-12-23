@@ -60,9 +60,9 @@
 		}
 	}
 
-	// The sidebar's setup (ADR-579) opened from Settings is on another tab here.
+	// Settings → Sidebar has a button's patch picked in the browser, which is a tab here (ADR-580).
 	$effect(() => {
-		if (browserModeStore.sidebarSetup) selectTab('browse');
+		if (browserModeStore.pickingFor) selectTab('browse');
 	});
 
 	let tracks = $derived(clipStateStore.getVisibleTracks(session.numTracks, session.selectedTrackIndex));

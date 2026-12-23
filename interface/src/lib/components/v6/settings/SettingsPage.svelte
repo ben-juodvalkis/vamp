@@ -10,7 +10,7 @@
 	 *   Setup         the first-run checklist, only while this visit began as one
 	 *   Play          Recording (what REC records, Auto Rec, Auto-Arm),
 	 *                 Controllers (the foot switch, Move's knobs)
-	 *   Browse        Grooves
+	 *   Browse        Sidebar (the browser's buttons, ADR-580), Grooves
 	 *   System        Connection (Live, the iPad, paired devices),
 	 *                 Integrations (the features and why any is unavailable)
 	 *
@@ -37,6 +37,7 @@
 	import Footprints from '@lucide/svelte/icons/footprints';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import Cable from '@lucide/svelte/icons/cable';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Puzzle from '@lucide/svelte/icons/puzzle';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -47,6 +48,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import RecordingSection from './RecordingSection.svelte';
 	import ControllersSection from './ControllersSection.svelte';
+	import SidebarSection from './SidebarSection.svelte';
 	import GroovesSection from './GroovesSection.svelte';
 	import { groovesStore } from '$lib/stores/v6/groovesStore.svelte';
 	import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
@@ -77,15 +79,11 @@
 	// Mac's own flag flips at the first change to the sidebar, and the checklist
 	// must not vanish with it, halfway through. A listing that lands after the
 	// page opened can still turn it on.
-	const openedAsSetup = settingsStore.firstRun || settingsStore.checklist;
-	let setup = $state(openedAsSetup);
-	if (openedAsSetup) settingsStore.section = 'setup';
-	else if (settingsStore.section === 'setup') settingsStore.section = 'recording';
+	const setup = $derived(settingsStore.checklist);
+	if (settingsStore.firstRun && !settingsStore.checklist) settingsStore.startChecklist();
+	else if (!settingsStore.checklist && settingsStore.section === 'setup') settingsStore.section = 'recording';
 	$effect(() => {
-		if (settingsStore.firstRun && !setup) {
-			setup = true;
-			settingsStore.section = 'setup';
-		}
+		if (settingsStore.open && settingsStore.firstRun && !setup) settingsStore.startChecklist();
 	});
 
 	// A narrow window shows the list of sections or one of them. It opens on
@@ -121,6 +119,7 @@
 		...(setup ? [{ id: 'setup' as const, label: 'Setup', icon: ListChecks, group: '' }] : []),
 		{ id: 'recording', label: 'Recording', icon: Disc, group: 'Play' },
 		{ id: 'controllers', label: 'Controllers', icon: Footprints, group: 'Play' },
+		{ id: 'sidebar', label: 'Sidebar', icon: PanelLeft, group: 'Browse' },
 		{ id: 'grooves', label: 'Grooves', icon: AudioLines, group: 'Browse' },
 		{ id: 'connection', label: 'Connection', icon: Cable, group: 'System' },
 		{ id: 'integrations', label: 'Integrations', icon: Puzzle, group: 'System' }
@@ -300,6 +299,9 @@
 	</div>
 	<div class="set-panel" role="tabpanel" id="set-panel-controllers" aria-labelledby="set-tab-controllers" hidden={current !== 'controllers'} data-debug="settings-controllers">
 		<ControllersSection />
+	</div>
+	<div class="set-panel set-panel-fill" role="tabpanel" id="set-panel-sidebar" aria-labelledby="set-tab-sidebar" hidden={current !== 'sidebar'} data-debug="settings-sidebar">
+		<SidebarSection sources={places.listing?.sources ?? null} sourcesFailed={places.failed} />
 	</div>
 	<div class="set-panel set-panel-wide" role="tabpanel" id="set-panel-grooves" aria-labelledby="set-tab-grooves" hidden={current !== 'grooves'} data-debug="settings-grooves">
 		<GroovesSection />

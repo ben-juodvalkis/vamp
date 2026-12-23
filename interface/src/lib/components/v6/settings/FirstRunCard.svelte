@@ -2,9 +2,8 @@
 	/**
 	 * Settings → Setup, the first-run checklist (onboarding.plan.md §7):
 	 * Settings opened by itself because the Mac has saved nothing yet. Each
-	 * step ticks itself when the app sees it done (`firstRunSteps`), a step a
-	 * section of Settings or the sidebar's own setup does carries a button
-	 * there, and the last step is the address to open on the iPad, drawn as a
+	 * step ticks itself when the app sees it done (`firstRunSteps`), a step
+	 * another section of Settings does carries a button there, and the last step is the address to open on the iPad, drawn as a
 	 * step like the others.
 	 *
 	 * The page's head ends it: Finish setup saves the sidebar as it stands,
@@ -12,7 +11,6 @@
 	 * opens again next time for as long as the Mac has saved nothing. A change
 	 * to the sidebar saves too, so once one is made there is only Finish.
 	 */
-	import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 	import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -34,14 +32,6 @@
 
 	const allDone = $derived(progress.done === progress.total);
 
-	function go(to: NonNullable<FirstRunStep['goTo']>['to']) {
-		if (to !== 'sidebar') {
-			settingsStore.section = to;
-			return;
-		}
-		settingsStore.closeSettings();
-		browserModeStore.openSidebarSetup(null, { fromSettings: true });
-	}
 </script>
 
 <div class="set-section">
@@ -74,7 +64,7 @@
 					<span class="set-row-sub">{step.how}</span>
 				</span>
 				{#if step.goTo}
-					<button class="set-btn setup-go" onclick={() => go(step.goTo!.to)}>
+					<button class="set-btn setup-go" onclick={() => (settingsStore.section = step.goTo!.to)}>
 						{step.goTo.label}<ChevronRight class="set-btn-icon" aria-hidden="true" />
 					</button>
 				{/if}

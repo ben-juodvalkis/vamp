@@ -178,7 +178,7 @@ first-run mode ([plan.md](plan.md) §11), and each step ticks itself when the ap
 1. **Live has Vamp as a Control Surface.** The surface's handshake proves it.
 2. **The "Vamp Devices" folder is a Place in Live.** Permute and the on-screen wheels load from
    it.
-3. **Set up the sidebar,** which opens beside itself (ADR-579; checkboxes until 2026-12-22).
+3. **Set up the sidebar,** in the Sidebar section (ADR-580; checkboxes until 2026-12-22).
 4. **A foot switch, if you have one:** Learn, as the Foot Switch card already does.
 5. **What's on:** the feature list, with the reason anything is unavailable.
 

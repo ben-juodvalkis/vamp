@@ -1,30 +1,44 @@
 /**
- * What the sidebar's setup does (ADR-579), shared by the sidebar itself,
- * where a button is tapped and dragged, and the page beside it. Every change
- * goes to `sidebarStore`, which shows it at once and saves it; `note` is the
- * line that says what just happened, and `removed` what Undo would put back.
+ * Setting up the browser's sidebar in Settings (ADR-580): which button's page
+ * shows, and what the setup does. Every change goes to `sidebarStore`, which
+ * shows it at once and saves it; `note` is the line that says what just
+ * happened, and `removed` what Undo would put back.
+ *
+ * A button's patch is picked in the browser itself, so Settings steps aside
+ * for that one tap and comes back on the button's page (`pick`, `back`).
  */
 import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 import { browserNavigationStore } from '$lib/stores/v6/browserNavigationStore.svelte';
+import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 import type { DefaultPatch, SidebarButton, SidebarEdit } from '$lib/types/sidebar';
 import { isInside, newAudioButton, newButtonId, newFolderButton } from '$lib/utils/sidebarButtons';
 
-export class SidebarSetupActions {
+/** `at` while the page that adds a button shows. No button's id has a +. */
+export const ADD = '+';
+
+class SidebarSetup {
+	/** The button whose page shows, `ADD`, or null for the list alone. */
+	at = $state<string | null>(null);
 	note = $state('');
 	removed = $state.raw<{ button: SidebarButton; before: string | null } | null>(null);
 
-	/** Nothing has just happened: setup was closed. */
-	forget(): void {
-		this.note = '';
+	show(at: string | null, note = ''): void {
+		this.at = at;
+		this.note = note;
 		this.removed = null;
 	}
 
-	/** A button's page, or with null the page that adds one. */
-	show(at: string | null, note = ''): void {
-		this.forget();
-		this.note = note;
-		browserModeStore.openSidebarSetup(at);
+	/** Choose the patch this button's tap loads, in the browser. */
+	pick(id: string): void {
+		browserModeStore.pickButtonPatch(id);
+		settingsStore.stepAside();
+	}
+
+	/** Back from the browser to the button's page. */
+	back(id: string, note = ''): void {
+		settingsStore.comeBack('sidebar');
+		this.show(id, note);
 	}
 
 	addFolder(source: { key: string; name: string; role: string | null }): void {
@@ -58,7 +72,7 @@ export class SidebarSetupActions {
 	/** Put the button before `before`, or at the end with null. */
 	move(id: string, before: string | null): void {
 		sidebarStore.change({ op: 'move', id, before });
-		this.show(id, 'Moved.');
+		this.show(this.at, 'Moved.');
 	}
 
 	/** One place up (-1) or down (1). */
@@ -86,3 +100,5 @@ export class SidebarSetupActions {
 		this.show(button.id, 'Put back.');
 	}
 }
+
+export const sidebarSetup = new SidebarSetup();

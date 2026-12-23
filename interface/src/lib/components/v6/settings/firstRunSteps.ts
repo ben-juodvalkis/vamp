@@ -25,8 +25,8 @@ export interface FirstRunStep {
 	optional: boolean;
 	label: string;
 	how: string;
-	/** Where this step is done: a section of Settings, or the sidebar's own setup. */
-	goTo?: { to: SettingsSection | 'sidebar'; label: string };
+	/** The section of Settings where this step is done. */
+	goTo?: { to: SettingsSection; label: string };
 }
 
 export function firstRunSteps(input: FirstRunInput): FirstRunStep[] {
@@ -64,7 +64,7 @@ export function firstRunSteps(input: FirstRunInput): FirstRunStep[] {
 				buttonCount > 0
 					? `It has ${buttonCount === 1 ? 'one button' : `${buttonCount} buttons`}. Add your own folders of sounds and your inputs, now or whenever you like.`
 					: 'Give it a button for each folder of sounds you play from, and one for each input.',
-			goTo: { to: 'sidebar', label: 'Open the sidebar' }
+			goTo: { to: 'sidebar', label: 'Open Sidebar' }
 		},
 		{
 			key: 'foot',

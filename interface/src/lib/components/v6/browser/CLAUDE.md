@@ -7,20 +7,19 @@ Touch-first (iPad Safari).
 ## Interaction model
 
 - **The sidebar** (`SidebarRail.svelte`, ADR-579): Record, Recent, then the
-  player's own buttons in the player's order, then **+**. A button is a folder
+  player's own buttons in the player's order. A button is a folder
   or an audio track (`types/sidebar.ts`); the list is the Mac's
   (`sidebarStore`, `/api/sidebar`), and every button is known by its `id`.
   Playing, a button answers at touch-down (on release only where the sidebar is
   too long for the screen and scrolls). While open, the Record slot swaps to a
   red **X** that closes and the **Lock** beside it, two equal fields level with
   the top bar's controls.
-- **The + sets the sidebar up beside itself** (`browserModeStore.sidebarSetup`):
-  `SidebarSetup.svelte` draws the page that adds a button (`at` null) or one
-  button's own page, the sidebar's buttons are what is being set up (a tap
-  shows its page, `SidebarDrag` moves it, nothing plays), and the X leaves.
-  Both go through `SidebarSetupActions`. "Choose a patch…" is the browser
-  itself with `picking` on: a tap on a tile saves instead of loading, and
-  nothing loads or prepares.
+- **The buttons are set up in Settings → Sidebar** (ADR-580,
+  `../settings/SidebarSection.svelte`), not here. "Choose a patch…" there is
+  this browser with `browserModeStore.pickingFor` on: a tap on a tile saves it
+  to that button instead of loading, nothing loads or prepares, the other
+  buttons do nothing, and the tap or the X goes back to Settings
+  (`sidebarSetup.back`).
 - **A tap on a folder button loads its patch and opens on the patch's folder**
   (ADR-577). `tapRailCategory` asks `placeDefault.tap({ id, vendorId })`
   (`placeDefault.ts`: onto the *selected* track while it has no clip, else a new
@@ -481,11 +480,8 @@ source and the Phase 4 switch that chose between them.
 
 | File | Role |
 |------|------|
-| `SidebarRail.svelte` | The sidebar (ADR-579): Record or the X and Lock, Recent, the player's buttons, the +; playing and in setup. |
-| `SidebarSetup.svelte` | Setup, beside the sidebar: the page that adds a button, and one button's page. |
-| `sidebarActions.svelte.ts` | What setup does (add, edit, move, remove, undo) and the line that says what just happened, shared by the two above. |
-| `sidebarDrag.ts` | Dragging a button to another place, by flex `order` and a transform: the touched element never leaves the page, which iOS would drop the touch for. The list changes once, on release. |
-| `sidebarSources.ts` | **Pure.** The folders setup offers, grouped and filtered. |
+| `SidebarRail.svelte` | The sidebar (ADR-579): Record or the X and Lock, Recent, the player's buttons. |
+| `SidebarButtonIcon.svelte` | An audio button's icon, here and in Settings → Sidebar. |
 | `placeDefault.ts` | A button's patch loaded by the tap that opens it (ADR-577): onto which track, when not at all, and one load at a time with the last button tapped next. |
 | `DrillDownBrowser.v6.svelte` | The browser beside the sidebar. Breadcrumb bar + stage; category/folder/preset/scale rendering; load/random/close handlers (`loadPreset` and `loadRandomFromFolder` share one `commitPresetLoad` tail, so the replace-mode pin applies to both); the adaptive-grid `ResizeObserver`. **Preset grids are row-windowed (ADR-404):** only the viewport's rows (±3 overscan) are in the DOM — rAF-gated `onscroll` + `computeVisibleWindow`/`computeGroupedVisibleWindow`, padding spacers keep scroll geometry pixel-identical, `overflow-anchor: none` on both scrollers. Leaf listings are fetched **uncapped** (`getPresets(…, Infinity)` — the old default limit silently hid audio files past 200). Folder grids stay unwindowed (counts bounded by catalog structure). |
 | `BrowserPresetWaveform.svelte` | **Audio sample tile waveform (ADR-401).** Presentational canvas behind a preset tile's label (`z-index:0`, `pointer-events:none`). Prefers the **baked thumbnail** on the preset (`preset.peaks`, decoded via `$lib/utils/waveformThumbnail`, zero network), else lazily live-fetches full peaks from `clipWaveformService`. Both paths are **IntersectionObserver-gated** so a folder of hundreds of tiles only decodes/fetches the handful on screen — the browser is the one surface rendering *many* waveforms at once. Renders **unipolar** (bottom-anchored, 256 bins, gentler 0.85 curve, pixel-snapped columns — no seams), unlike the bipolar-with-playhead strip/Simpler; decoded-PCM thumbnails carry RMS rather than min/max (ADR-401 Revised). Rendered per-tile in `DrillDownBrowser` only when `ui.browser.audioWaveforms` is on **and** the tile is an audio file type (so instrument tiles never draw). |

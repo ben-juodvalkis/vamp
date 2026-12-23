@@ -1,8 +1,8 @@
 /**
  * The browser's sidebar and tiles under a finger, in the real browser
  * component: a tap on a folder button loads its patch and opens on it, a take
- * closes the browser (ADR-577), an audio button makes its track (ADR-578), and
- * the + sets the sidebar up beside itself (ADR-579).
+ * closes the browser (ADR-577), and an audio button makes its track (ADR-578).
+ * Setting the buttons up is `settings/sidebarSection.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +22,6 @@ import { replaceTree } from '$lib/stores/v3/normalized.svelte';
 import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 import { browserNavigationStore } from '$lib/stores/v6/browserNavigationStore.svelte';
 import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
-import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 import { v3ErrorBannerStore } from '$lib/stores/v6/v3ErrorBannerStore.svelte';
 import { triggeredSlotsStore } from '$lib/stores/v6/triggeredSlotsStore.svelte';
@@ -79,10 +78,7 @@ async function mount() {
 		[...view.container.querySelectorAll<HTMLElement>('[data-sidebar-button]')].find((b) => b.textContent?.trim() === name)!;
 	await vi.waitFor(() => expect(button('Bass').classList.contains('unavailable')).toBe(false));
 	const tile = (name: string) => [...view.container.querySelectorAll('.preset-tile')].find((t) => t.textContent?.includes(name));
-	const sidebar = () => [...view.container.querySelectorAll('[data-sidebar-button]')].map((b) => b.textContent?.trim());
-	const page = () => view.container.querySelector<HTMLElement>('[data-sidebar-setup]')?.dataset.sidebarSetup;
-	const setUp = () => pressTap(view.getByLabelText('Set up the sidebar'));
-	return { ...view, button, tile, sidebar, page, setUp, isOpen: () => !!view.container.querySelector('.pane') };
+	return { ...view, button, tile, isOpen: () => !!view.container.querySelector('.pane') };
 }
 async function hold(node: Element) {
 	await fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'touch' });
@@ -122,8 +118,7 @@ afterEach(() => {
 	cleanup();
 	browserModeStore.isLocked = false;
 	browserModeStore.isPersistent = false;
-	browserModeStore.closeSidebarSetup();
-	settingsStore.closeSettings();
+	browserModeStore.endPick();
 	vi.unstubAllGlobals();
 });
 
@@ -255,103 +250,4 @@ it('Mic makes an audio track and closes the browser', async () => {
 	await pressTap(named('Mic'));
 	expect(loads().at(-1)).toEqual(['audio', '', 'new']);
 	expect(isOpen()).toBe(false);
-});
-
-describe('setting the sidebar up', () => {
-	it('+ opens it beside the sidebar, where a tap on a button shows its page and plays nothing', async () => {
-		const { button: named, page, setUp, isOpen, getByLabelText, queryByLabelText } = await mount();
-		await setUp();
-		expect(page()).toBe('add');
-		expect(queryByLabelText('Lock browser open')).toBeNull();
-		await pressTap(named('Bass'));
-		expect(page()).toBe('folder');
-		await pressTap(named('Mic'));
-		expect(page()).toBe('audio');
-		expect(loads()).toEqual([]);
-		await fireEvent.click(getByLabelText('Close browser'));
-		expect(isOpen()).toBe(false);
-		await pressTap(named('Bass'));
-		await vi.waitFor(() => expect(loads()).toHaveLength(1));
-	});
-
-	it('adds a folder at the end and opens its page, where it is named and opened in a folder of its own', async () => {
-		const { container, sidebar, page, setUp, getByLabelText, getByText } = await mount();
-		await setUp();
-		await vi.waitFor(() => expect(container.querySelector('[data-source="place:/lib/Bass"]')?.textContent).toContain('In the sidebar. Tap for another'));
-		await fireEvent.click(container.querySelector('[data-source="place:/lib/Bass"]')!);
-		expect(sidebar()).toEqual(['Drum', 'Bass', 'Mic', 'Bass']);
-		expect(page()).toBe('folder');
-		await fireEvent.input(getByLabelText('Name'), { target: { value: 'Low' } });
-		expect(sidebar().at(-1)).toBe('Low');
-		await fireEvent.input(getByLabelText('Name'), { target: { value: ' ' } });
-		expect(sidebar().at(-1)).toBe('Low');
-		await vi.waitFor(() => expect(getByText('Hard')).toBeTruthy());
-		await fireEvent.click(getByText('Hard'));
-		await fireEvent.click(getByLabelText('violet'));
-		await vi.waitFor(() => expect(mac.buttons.at(-1)).toMatchObject({ name: 'Low', folder: ['Hard'], color: 'violet', patch: null }));
-	});
-
-	it('an audio button takes an effect', async () => {
-		const { container, page, setUp, getByText, getByLabelText } = await mount();
-		await setUp();
-		await fireEvent.click(getByText('An input, and an effect if you want one'));
-		expect(page()).toBe('audio');
-		expect((getByLabelText('Name') as HTMLInputElement).value).toBe('Audio');
-		const chip = [...container.querySelectorAll('[aria-label="Effect"] .chip')].find((c) => c.textContent === 'Reverb')!;
-		await fireEvent.click(chip);
-		expect(chip.getAttribute('aria-pressed')).toBe('true');
-		await vi.waitFor(() => expect(mac.buttons.at(-1)).toMatchObject({ kind: 'audio', effect: 'reverb', input: '' }));
-	});
-
-	it('removes a button, and Undo puts it back where it was', async () => {
-		const { button: named, sidebar, page, setUp, getByText, getByRole, queryByText } = await mount();
-		await setUp();
-		await pressTap(named('Bass'));
-		await fireEvent.click(getByText('Remove button'));
-		expect(sidebar()).toEqual(['Drum', 'Mic']);
-		expect(page()).toBe('add');
-		expect(getByRole('status').textContent).toContain('Bass removed. Its folder in Live is untouched.');
-		await fireEvent.click(getByText('Undo'));
-		expect(sidebar()).toEqual(['Drum', 'Bass', 'Mic']);
-		expect(queryByText('Undo')).toBeNull();
-		await vi.waitFor(() => expect(mac.buttons).toEqual([DRUM, BASS_BUTTON, MIC]));
-	});
-
-	it('the arrow keys move a focused button, which keeps the focus', async () => {
-		const { button: named, sidebar, setUp } = await mount();
-		await setUp();
-		named('Mic').focus();
-		await fireEvent.keyDown(named('Mic'), { key: 'ArrowUp' });
-		await vi.waitFor(() => expect(document.activeElement).toBe(named('Mic')));
-		expect(sidebar()).toEqual(['Drum', 'Mic', 'Bass']);
-		await fireEvent.keyDown(named('Drum'), { key: 'ArrowUp' });
-		expect(sidebar()).toEqual(['Drum', 'Mic', 'Bass']);
-	});
-
-	it('Choose another… lists the folder’s patches, and the one tapped is what the button loads', async () => {
-		const { button: named, tile, page, setUp, getByText, getByLabelText, container } = await mount();
-		await setUp();
-		await pressTap(named('Bass'));
-		await fireEvent.click(getByText('Choose another…'));
-		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
-		expect(container.textContent).toContain('Pick a patch');
-		await fireEvent.click(getByLabelText('Back to the button'));
-		expect(page()).toBe('folder');
-		await fireEvent.click(getByText('Choose another…'));
-		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
-		await pressTap(tile('Round')!);
-		expect(page()).toBe('folder');
-		expect(sidebarStore.patchOf('b')).toMatchObject({ name: 'Round', folder: ['Warm'] });
-		expect(loads()).toEqual([]);
-	});
-
-	it('from Settings’ checklist, the X goes back to it', async () => {
-		const { page, isOpen, getByLabelText } = await mount();
-		browserModeStore.openSidebarSetup(null, { fromSettings: true });
-		await vi.waitFor(() => expect(page()).toBe('add'));
-		await fireEvent.click(getByLabelText('Close browser'));
-		expect(isOpen()).toBe(false);
-		expect(settingsStore.open).toBe(true);
-		expect(settingsStore.section).toBe('setup');
-	});
 });

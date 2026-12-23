@@ -1,24 +1,18 @@
 <!--
   The browser's sidebar (ADR-579): Record, Recent, then the player's own
-  buttons in their order, then + for setting them up.
+  buttons in their order, set up in Settings → Sidebar (ADR-580).
 
-  Playing, a button answers at touch-down. A sidebar too long for the screen
-  scrolls, so there it answers on release (the rule the strips' mute follows,
-  ADR-427 addendum 2).
-
-  In setup the same buttons are what is being set up: a tap shows a button's
-  page beside the sidebar, a drag moves it (`SidebarDrag`), and the arrow keys
-  move a focused one. The slot at the top is the X alone.
+  A button answers at touch-down. A sidebar too long for the screen scrolls,
+  so there it answers on release (the rule the strips' mute follows, ADR-427
+  addendum 2). While a button's patch is being picked nothing here plays, and
+  the slot at the top is the X alone.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
-	import Guitar from '@lucide/svelte/icons/guitar';
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
-	import Mic from '@lucide/svelte/icons/mic';
-	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
-	import { drag, press, type PressOptions } from '$lib/actions';
+	import { press, type PressOptions } from '$lib/actions';
 	import RecordButton from '$lib/components/v6/controls/RecordButton.svelte';
 	import { SIDEBAR_COLOR_HEX } from '$lib/config/sidebarColors';
 	import { audioPart } from '$lib/services/audioPart.svelte';
@@ -28,17 +22,13 @@
 	import type { SidebarButton } from '$lib/types/sidebar';
 	import { trackInk } from '$lib/utils/formatters/trackFormatters';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
-	import IconNodeGlyph from '../tracks/TrackStrip/components/IconNodeGlyph.svelte';
-	import { UPRIGHT_BASS } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
-	import { SidebarDrag } from './sidebarDrag';
-	import type { SidebarSetupActions } from './sidebarActions.svelte';
+	import SidebarButtonIcon from './SidebarButtonIcon.svelte';
 
 	let {
 		expanded,
 		openId,
 		recentColor,
 		unavailable,
-		actions,
 		onTap,
 		onClose,
 		onLockToggle
@@ -49,14 +39,13 @@
 		recentColor: string;
 		/** Whether a folder button has nothing to open: its folder is not read yet, or not on this Mac. */
 		unavailable: (button: SidebarButton) => boolean;
-		actions: SidebarSetupActions;
 		/** A button tapped to play, or `recent`. */
 		onTap: (id: string) => void;
 		onClose: () => void;
 		onLockToggle: () => void;
 	} = $props();
 
-	const setup = $derived(browserModeStore.sidebarSetup);
+	const picking = $derived(browserModeStore.pickingFor !== null);
 	const ink = (hex: string) => trackInk(hex, paintModeReactive());
 
 	let rail = $state<HTMLElement | null>(null);
@@ -76,49 +65,14 @@
 		void tick().then(measure);
 	});
 
-	const dragging = new SidebarDrag({
-		rail: () => rail,
-		scrolls: () => scrolls,
-		tap: (id) => actions.show(id),
-		drop: (id, before) => actions.move(id, before)
-	});
-
-	const buttonOf = (id: string) => rail?.querySelector<HTMLElement>(`[data-sidebar-button="${id}"]`);
-
-	// The button being set up stays in view, one just added at the end included.
-	$effect(() => {
-		const at = setup?.at;
-		if (at) void tick().then(() => buttonOf(at)?.scrollIntoView?.({ block: 'nearest' }));
-	});
-
 	function playPress(id: string): PressOptions {
+		if (picking) return { disabled: true };
 		return { onPress: () => onTap(id), fireOn: scrolls ? 'up' : 'down', touchAction: scrolls ? 'pan-y' : 'none' };
 	}
 
-	async function onSetupKey(e: KeyboardEvent, id: string) {
-		if (e.key === 'Enter' || e.key === ' ') {
-			e.preventDefault();
-			actions.show(id);
-		} else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-			e.preventDefault();
-			actions.step(id, e.key === 'ArrowUp' ? -1 : 1);
-			// Its place in the page changed, which takes the focus off it.
-			await tick();
-			buttonOf(id)?.focus();
-		}
-	}
 </script>
 
-{#snippet face(button: SidebarButton)}
-	{#if button.kind === 'audio'}
-		<span class="audio-button-icon" aria-hidden="true">
-			{#if button.effect === 'guitar'}<Guitar />{:else if button.effect === 'bass'}<IconNodeGlyph iconNode={UPRIGHT_BASS} />{:else}<Mic />{/if}
-		</span>
-	{/if}
-	<span class="category-name">{button.name}</span>
-{/snippet}
-
-<div class="vendor-buttons places-rail" class:expanded class:setup role="group" aria-label="Sidebar" bind:this={rail}>
+<div class="vendor-buttons places-rail" class:expanded role="group" aria-label="Sidebar" bind:this={rail}>
 	<!-- The first slot: Record, or while the browser is open its X and Lock. -->
 	<div class="record-button-container" class:open={expanded}>
 		{#if expanded}
@@ -128,11 +82,11 @@
 				onpointerdown={(e) => { e.preventDefault(); e.stopPropagation(); }}
 				onpointerup={(e) => { e.preventDefault(); e.stopPropagation(); }}
 				onclick={onClose}
-				aria-label={setup?.picking ? 'Back to the button' : 'Close browser'}
+				aria-label={picking ? 'Back to the button' : 'Close browser'}
 			>
 				<X size={32} strokeWidth={2.5} />
 			</button>
-			{#if !setup}
+			{#if !picking}
 				<button class="icon-btn lock" class:on={browserModeStore.isLocked} onclick={onLockToggle} aria-label="Lock browser open">
 					{#if browserModeStore.isLocked}<Lock size={32} />{:else}<LockOpen size={32} />{/if}
 				</button>
@@ -142,7 +96,7 @@
 		{/if}
 	</div>
 
-	{#if recentInstrumentsStore.hasItems && !setup}
+	{#if recentInstrumentsStore.hasItems}
 		<button
 			class="selection-button category-button"
 			class:selected={openId === 'recent'}
@@ -158,51 +112,25 @@
 	{/if}
 
 	{#each sidebarStore.buttons as button (button.id)}
-		{#if setup}
-			<button
-				class="selection-button category-button movable"
-				class:audio-button={button.kind === 'audio'}
-				class:selected={setup.at === button.id}
-				class:unavailable={unavailable(button)}
-				style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}
-				aria-pressed={setup.at === button.id}
-				data-sidebar-button={button.id}
-				data-kind={button.kind}
-				onkeydown={(e) => onSetupKey(e, button.id)}
-				use:drag={dragging.options(button.id)}
-			>
-				{@render face(button)}
-				<!-- The one part of a long sidebar's button that does not scroll it. -->
-				<span class="grip" style="touch-action: none" data-sidebar-grip aria-hidden="true"></span>
-			</button>
-		{:else}
-			<button
-				class="selection-button category-button"
-				class:audio-button={button.kind === 'audio'}
-				class:selected={openId === button.id}
-				class:unavailable={unavailable(button)}
-				class:is-pending={audioPart.pending === button.id}
-				style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}
-				aria-label={button.kind === 'audio' ? `New ${button.name} track` : undefined}
-				aria-busy={button.kind === 'audio' ? audioPart.pending === button.id : undefined}
-				data-sidebar-button={button.id}
-				data-kind={button.kind}
-				use:press={playPress(button.id)}
-			>
-				{@render face(button)}
-			</button>
-		{/if}
+		<button
+			class="selection-button category-button"
+			class:audio-button={button.kind === 'audio'}
+			class:selected={openId === button.id}
+			class:unavailable={unavailable(button)}
+			class:is-pending={audioPart.pending === button.id}
+			style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}
+			aria-label={button.kind === 'audio' ? `New ${button.name} track` : undefined}
+			aria-busy={button.kind === 'audio' ? audioPart.pending === button.id : undefined}
+			data-sidebar-button={button.id}
+			data-kind={button.kind}
+			use:press={playPress(button.id)}
+		>
+			{#if button.kind === 'audio'}
+				<span class="audio-button-icon" aria-hidden="true"><SidebarButtonIcon {button} /></span>
+			{/if}
+			<span class="category-name">{button.name}</span>
+		</button>
 	{/each}
-
-	<button
-		class="add"
-		class:selected={!!setup && setup.at === null}
-		aria-label="Set up the sidebar"
-		aria-pressed={!!setup && setup.at === null}
-		use:press={{ onPress: () => actions.show(null), touchAction: scrolls ? 'pan-y' : 'none' }}
-	>
-		<Plus size={28} strokeWidth={1.75} />
-	</button>
 </div>
 
 <style>
@@ -271,8 +199,7 @@
 	.selection-button:hover { background: var(--popover); }
 	.selection-button.selected { background: var(--flat-selection); }
 	.selection-button.selected .category-name,
-	.selection-button.selected .audio-button-icon,
-	.selection-button.selected .grip { color: var(--flat-selection-fg); }
+	.selection-button.selected .audio-button-icon { color: var(--flat-selection-fg); }
 	.selection-button.placeholder { pointer-events: none; }
 	.selection-button.placeholder .category-name,
 	.selection-button.unavailable:not(.selected) .category-name { color: var(--flat-disabled-fg); }
@@ -290,57 +217,6 @@
 		height: 1.5rem;
 	}
 	.is-pending { opacity: 0.5; }
-
-	/* Setup: a button is held and moved. */
-	.movable {
-		cursor: grab;
-		padding-right: 22px;
-	}
-	.movable:global(.is-dragged) {
-		z-index: 2;
-		overflow: visible;
-		background: var(--popover);
-		box-shadow: 0 0 0 2px var(--category-color), 0 10px 24px #000c;
-		cursor: grabbing;
-	}
-	.grip {
-		position: absolute;
-		inset-block: 0;
-		right: 0;
-		width: 30px;
-		color: var(--label);
-	}
-	.grip::after {
-		content: '';
-		position: absolute;
-		right: 6px;
-		top: 50%;
-		width: 12px;
-		height: 14px;
-		margin-top: -7px;
-		background: repeating-linear-gradient(currentColor 0 2px, transparent 2px 6px);
-		opacity: 0.6;
-	}
-
-	.add {
-		flex: 0 0 52px;
-		/* After every button while a drag gives them places of their own. */
-		order: 9999;
-		display: grid;
-		place-items: center;
-		margin-top: var(--spacing-xs);
-		border: 1px dashed var(--line-strong);
-		border-radius: 2px;
-		background: none;
-		color: var(--label);
-		cursor: pointer;
-	}
-	.add:hover { color: var(--foreground); }
-	.add.selected {
-		border-style: solid;
-		background: var(--flat-selection);
-		color: var(--flat-selection-fg);
-	}
 
 	/* ── The first slot ── */
 	.record-button-container {
@@ -399,7 +275,6 @@
 		border: 1px solid var(--line-strong);
 		border-radius: 2px;
 	}
-	:global([data-phone-layout]) .vendor-buttons:not(.expanded) .add { margin-top: 0; }
 	/* On its side: 393 points of height. Closed, a grid four across; open, one
 	   slim column with a short first row. */
 	@media (orientation: landscape) {

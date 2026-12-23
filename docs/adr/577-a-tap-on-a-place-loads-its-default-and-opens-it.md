@@ -4,7 +4,7 @@
 **Accepted** (2026-12-22). Amends ADR-391: a tap on a Place's rail button
 still opens the browser, and now loads a patch as it does. Interface only; no
 Live restart. Amended by [ADR-579](579-the-sidebar-is-a-list-the-player-sets-up.md):
-a default belongs to a sidebar button, and is chosen in the sidebar's own setup.
+a default belongs to a sidebar button, and is chosen in Settings → Sidebar ([ADR-580](580-the-sidebar-is-set-up-in-settings.md)).
 
 ## Context
 Laying down a new part took a tap on a Place, a walk down its folders and a

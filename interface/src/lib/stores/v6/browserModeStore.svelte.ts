@@ -28,16 +28,6 @@ export type AudioLoadTarget = 'clip' | 'simpler';
  */
 export type BrowseMode = 'midi' | 'simpler' | 'audio' | 'effects';
 
-/** The browser standing open on the sidebar's own setup (ADR-579) instead of on sounds. */
-export interface SidebarSetup {
-	/** The button whose page shows; null for the page that adds one. */
-	at: string | null;
-	/** The patch that button's tap loads is being chosen: the browser shows its folder, and the next instrument tile tapped is it. */
-	picking: boolean;
-	/** Settings' first-run list opened it, and gets the screen back. */
-	fromSettings: boolean;
-}
-
 function readStringFromStorage(key: string): string | null {
 	if (typeof localStorage === 'undefined') return null;
 	try {
@@ -79,7 +69,7 @@ function createBrowserModeStore() {
 	let replaceInstrumentTargetPath = $state<string | null>(null);
 	let replaceInstrumentPresetPath = $state<string | null>(null);
 	let audioClipReplaceTarget = $state<{ trackIndex: number; clipIndex: number } | null>(null);
-	let sidebarSetup = $state.raw<SidebarSetup | null>(null);
+	let pickingFor = $state<string | null>(null);
 	let isLocked = $state(readLockedFromStorage());
 	// Source axis + audio load target — persisted so the performer's last
 	// choice survives reloads (the rail Audio toggle + the top load-as switch).
@@ -144,7 +134,7 @@ function createBrowserModeStore() {
 		// ended (ADR-441). Optional — a track with no record just opens where it
 		// always did.
 		openForReplace(targetTrackPath?: string | null, targetPresetPath?: string | null) {
-			sidebarSetup = null;
+			pickingFor = null;
 			isReplacingInstrument = true;
 			replaceInstrumentTargetPath = targetTrackPath ?? null;
 			replaceInstrumentPresetPath = targetPresetPath || null;
@@ -186,7 +176,7 @@ function createBrowserModeStore() {
 		// "open audio" just arms audio mode and opens; the performer taps a
 		// type (Drum/Bass/…) to browse that family's samples.
 		openAudioBrowser() {
-			sidebarSetup = null;
+			pickingFor = null;
 			sourceMode = 'audio';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			isInstrumentPersistent = true;
@@ -196,7 +186,7 @@ function createBrowserModeStore() {
 		// strips' + MIDI (user, 2026-10-26). The track it creates is selected
 		// and empty, so the pick lands on it.
 		openInstrumentBrowser() {
-			sidebarSetup = null;
+			pickingFor = null;
 			sourceMode = 'instruments';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);
@@ -207,37 +197,33 @@ function createBrowserModeStore() {
 			return instrumentOpenRequest;
 		},
 
-		/** Open the sidebar's setup: on a button's page, or on the page that adds one. */
-		openSidebarSetup(at: string | null = null, { fromSettings = sidebarSetup?.fromSettings ?? false }: { fromSettings?: boolean } = {}) {
+		/** Settings → Sidebar: choose the patch this button's tap loads (ADR-580). The browser opens on its folder, and the next instrument tile tapped is it. */
+		pickButtonPatch(id: string) {
 			dropReplace();
 			isScalePersistent = false;
-			sidebarSetup = { at, picking: false, fromSettings };
-			isInstrumentPersistent = true;
-		},
-		/** From a button's page, choose the patch its tap loads out of its folder. */
-		pickButtonPatch() {
-			if (!sidebarSetup?.at) return;
 			sourceMode = 'instruments';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);
-			sidebarSetup = { ...sidebarSetup, picking: true };
+			pickingFor = id;
+			isInstrumentPersistent = true;
 		},
-		closeSidebarSetup() {
-			sidebarSetup = null;
+		endPick() {
+			pickingFor = null;
 		},
-		get sidebarSetup(): SidebarSetup | null {
-			return sidebarSetup;
+		/** The sidebar button whose patch is being picked. */
+		get pickingFor(): string | null {
+			return pickingFor;
 		},
 
 		// Open scale browser from external trigger (SystemCentralView Key button)
 		openScaleBrowser() {
-			sidebarSetup = null;
+			pickingFor = null;
 			isScalePersistent = true;
 		},
 
 		// Open the browser in audio mode to replace an existing audio clip.
 		openAudioBrowserForReplace(trackIndex: number, clipIndex: number) {
-			sidebarSetup = null;
+			pickingFor = null;
 			sourceMode = 'audio';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);

@@ -46,8 +46,10 @@ const phoneTab = (tab) => ({ click: `[data-phone-tab="${tab}"]` });
 /** A button in the browser's sidebar. */
 const railPlace = (name) => `.places-rail .category-button:has(:text-is("${name}"))`;
 const presetTile = (name) => `.preset-tile:has-text("${name}")`;
-/** The + at the sidebar's end. */
-const OPEN_SIDEBAR_SETUP = { click: '.places-rail .add' };
+/** Settings → Sidebar, its Add button, and a row of its list. */
+const OPEN_SIDEBAR_SETUP = { hash: '#settings/sidebar' };
+const ADD_BUTTON = { click: '.sidebar-section .add' };
+const sidebarRow = (name) => `.sidebar-section .row:has(:text-is("${name}"))`;
 /** One of the fixture Synth's patches made its button's by a hold, the browser open on it. */
 const SET_DEFAULT = [
 	{ click: railPlace('Synth') },
@@ -149,41 +151,46 @@ export const VIEWS = {
 		prefs: {},
 		steps: [...SET_DEFAULT, { click: '.close-x' }, { click: railPlace('Synth') }]
 	},
-	// The sidebar's own setup (ADR-579), with --fixture-data.
-	'sidebar-add': {
-		description: 'The + in the sidebar: what a new button can be, beside the sidebar.',
+	// Settings → Sidebar (ADR-580), with --fixture-data.
+	'sidebar-list': {
+		description: 'Settings → Sidebar as it opens: the buttons in their order.',
 		prefs: {},
 		steps: [OPEN_SIDEBAR_SETUP]
 	},
-	'sidebar-find': {
-		description: 'The + in the sidebar, its folders narrowed to "drum".',
+	'sidebar-add': {
+		description: 'Settings → Sidebar, Add button: what a new button can be.',
 		prefs: {},
-		steps: [OPEN_SIDEBAR_SETUP, { fill: '#sidebar-find', text: 'drum' }]
+		steps: [OPEN_SIDEBAR_SETUP, ADD_BUTTON]
+	},
+	'sidebar-find': {
+		description: 'Settings → Sidebar, Add button, its folders narrowed to "drum".',
+		prefs: {},
+		steps: [OPEN_SIDEBAR_SETUP, ADD_BUTTON, { fill: '#sidebar-find', text: 'drum' }]
 	},
 	'sidebar-folder': {
 		description: 'A folder button\'s page: Synth, with the patch its tap loads.',
 		prefs: {},
-		steps: [...SET_DEFAULT, { click: '.close-x' }, OPEN_SIDEBAR_SETUP, { click: railPlace('Synth') }]
+		steps: [...SET_DEFAULT, { click: '.close-x' }, OPEN_SIDEBAR_SETUP, { click: sidebarRow('Synth') }]
 	},
 	'sidebar-patch': {
 		description: 'Choosing the patch Synth\'s tap loads, from its page.',
 		prefs: {},
-		steps: [OPEN_SIDEBAR_SETUP, { click: railPlace('Synth') }, { click: '.chip:has-text("Choose a patch")' }]
+		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Synth') }, { click: '.chip:has-text("Choose a patch")' }]
 	},
 	'sidebar-audio': {
 		description: 'An audio button\'s page: Guitar, its input and its effect.',
 		prefs: {},
-		steps: [OPEN_SIDEBAR_SETUP, { click: railPlace('Guitar') }]
+		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Guitar') }]
 	},
 	'sidebar-moved': {
 		description: 'Synth dragged up over three buttons.',
 		prefs: {},
-		steps: [OPEN_SIDEBAR_SETUP, { drag: railPlace('Synth'), by: [0, -200] }]
+		steps: [OPEN_SIDEBAR_SETUP, { drag: sidebarRow('Synth'), by: [0, -200] }]
 	},
 	'sidebar-removed': {
 		description: 'Perc removed: the line at the foot, with its Undo.',
 		prefs: {},
-		steps: [OPEN_SIDEBAR_SETUP, { click: railPlace('Perc') }, { click: '.chip.remove' }]
+		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Perc') }, { click: '.chip.remove' }]
 	},
 	// The phone layout (ADR-503), at an iPhone 16 Pro's 393 x 852 points. A
 	// view's `viewport` is its size unless --viewport names another; its
@@ -219,16 +226,16 @@ export const VIEWS = {
 		steps: [phoneTab('browse')]
 	},
 	'phone-sidebar-add': {
-		description: 'The phone layout: the + in the sidebar, what a new button can be.',
+		description: 'The phone layout: Settings → Sidebar, what a new button can be.',
 		prefs: {},
 		viewport: PHONE_VIEWPORT,
-		steps: [phoneTab('browse'), OPEN_SIDEBAR_SETUP]
+		steps: [OPEN_SIDEBAR_SETUP, ADD_BUTTON]
 	},
 	'phone-sidebar-folder': {
 		description: 'The phone layout: a folder button\'s page.',
 		prefs: {},
 		viewport: PHONE_VIEWPORT,
-		steps: [phoneTab('browse'), OPEN_SIDEBAR_SETUP, { click: railPlace('Synth') }]
+		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Synth') }]
 	},
 	'phone-landscape': {
 		description: 'The phone layout turned sideways (852x393): the Mix tab, short strips.',

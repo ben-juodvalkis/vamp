@@ -231,8 +231,14 @@
 .set-panel > * {
 	max-width: 50rem;
 }
-.set-panel-wide > * {
+.set-panel-wide > *,
+.set-panel-fill > * {
 	max-width: none;
+}
+/* The section lays out the whole panel and scrolls its own parts (Sidebar). */
+.set-panel.set-panel-fill {
+	padding: 0;
+	overflow: hidden;
 }
 
 /* ======================================================================

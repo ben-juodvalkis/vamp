@@ -69,7 +69,7 @@ holds only what differs:
 
 Nothing has to be set. Live is found from its own preferences, the User
 Library and the Packs from Live's `Library.cfg`, and the browser's
-sidebar is set up with its **+**. Restart `npm run dev`, and Live for the surface, after an edit.
+sidebar is set up in Settings → Sidebar. Restart `npm run dev`, and Live for the surface, after an edit.
 
 ## 5. Install the Python Control Surface
 
@@ -323,7 +323,7 @@ Live caches Remote Script bytecode. After changing
 
 ### 9.6 `Preset browser is empty`
 
-The sidebar holds the buttons you add with its **+** (ADR-579); the folders it offers are
+The sidebar holds the buttons you add in Settings → Sidebar (ADR-580); the folders it offers are
 Live's own (its Places, the User Library, the Packs, read from `Library.cfg`). A dimmed button is
 a folder that is not on this Mac, or one the Mac has not read yet; a sidebar with no buttons had
 them removed, or the Mac did not answer `/api/sidebar`.

@@ -6,7 +6,8 @@
 [ADR-578](578-guitar-bass-and-mic-in-the-sidebar.md), the Library section of
 [ADR-534](534-settings-laid-out-by-task.md), and the ticks and rail order of
 [ADR-493](493-live-categories-on-the-browser-rail.md). Interface only; no Live
-restart.
+restart. The + and the setup beside the sidebar are superseded by
+[ADR-580](580-the-sidebar-is-set-up-in-settings.md): the sidebar is set up in Settings.
 
 ## Context
 A sidebar button was set up in four places. Whether it existed was a checkbox in

@@ -129,8 +129,8 @@ thumbnails for samples and clips are baked too (ADR-401,
    Place). Presets anywhere inside it; samples and clips under its `Samples/`.
 2. A new Place: add the folder to Live's browser sidebar (**Places → Add
    Folder…**).
-3. Add its button: the sidebar's **+**, then the folder, then drag it where
-   you want it (ADR-579). A file added to a folder in the sidebar is listed once Live's index has
+3. Add its button: Settings → Sidebar → **Add button**, then the folder, then
+   drag it where you want it (ADR-580). A file added to a folder in the sidebar is listed once Live's index has
    it, with the index source; with the disk source, on the next rebuild (a
    sidebar change, a change at the Place's top level, or `POST /api/places/rebuild`).
 4. **A file added while Live is running loads after the next set load or a
@@ -219,7 +219,7 @@ cannot load and says so.
 ### 8.1 The rail shows only Recent
 
 Every button was removed, or the Mac's server is not answering
-`/api/sidebar`. Add buttons with the sidebar's **+**; `npm run places:diff` and `npm run generate-places` report what the
+`/api/sidebar`. Add buttons in Settings → Sidebar; `npm run places:diff` and `npm run generate-places` report what the
 server would build.
 
 ### 8.2 A Place is missing, or in the wrong place on the rail

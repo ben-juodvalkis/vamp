@@ -1,7 +1,7 @@
 /**
  * What Settings asks the Mac about its library while it is open
- * (`/api/places/list`): where the Vamp Devices folder is, and whether this
- * Mac has been set up. Created by `SettingsPage`; `finish` is the first-run
+ * (`/api/places/list`): the folders Live lists, where the Vamp Devices folder
+ * is, and whether this Mac has been set up. Created by `SettingsPage`; `finish` is the first-run
  * checklist's last word, which saves the sidebar as it stands and so ends the
  * first run even when nothing in it was changed.
  */
@@ -11,13 +11,16 @@ import { logger } from '$lib/utils/logger';
 
 export function createPlacesListing() {
 	let listing = $state<PlacesListing | null>(null);
+	let failed = $state(false);
 	let saveError = $state('');
 	let saving = $state(false);
 
 	async function refresh() {
 		try {
 			listing = await fetchPlacesListing();
+			failed = false;
 		} catch (err) {
+			failed = !listing;
 			logger.warn('Settings: no Places listing', { component: 'placesListing', err: String(err) });
 		}
 	}
@@ -25,6 +28,10 @@ export function createPlacesListing() {
 	return {
 		get listing() {
 			return listing;
+		},
+		/** The Mac did not answer, and never has. */
+		get failed() {
+			return failed;
 		},
 		get saveError() {
 			return saveError;

@@ -1,6 +1,6 @@
 /**
  * Settings' sections (plan.md §11, ADR-534): a sidebar of Recording,
- * Controllers, Grooves, Connection and Integrations, with Setup ahead of them
+ * Controllers, Sidebar, Grooves, Connection and Integrations, with Setup ahead of them
  * on a first run. Each section is a tab panel that stays mounted while
  * hidden; the page remembers where it was left, and a narrow window shows the
  * list or one section. A first run ends with Finish setup (which saves) or
@@ -19,7 +19,6 @@ vi.mock('$lib/utils/logger', () => ({
 import { render, cleanup, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SettingsPage from '$lib/components/v6/settings/SettingsPage.svelte';
 import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
-import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 import type { PlacesListing } from '$lib/services/placesLive';
 import { newFolderButton } from '$lib/utils/sidebarButtons';
@@ -68,7 +67,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	settingsStore.closeSettings();
 	settingsStore.firstRun = false;
-	browserModeStore.closeSidebarSetup();
 	settingsStore.section = 'recording';
 });
 
@@ -95,6 +93,7 @@ describe('Settings sections', () => {
 		expect(getAllByRole('tab').map((t) => t.dataset.tab)).toEqual([
 			'recording',
 			'controllers',
+			'sidebar',
 			'grooves',
 			'connection',
 			'integrations'
@@ -182,24 +181,33 @@ describe('Settings on a first run', () => {
 		expect(settingsStore.firstRun).toBe(true);
 	});
 
-	it('sends the player to the sidebar to set it up, and has the checklist on the way back', async () => {
+	it('sends the player to Sidebar, and keeps the checklist once a change there has ended the first run', async () => {
 		fakeMac(listing(true));
 		settingsStore.firstRun = true;
 		settingsStore.openSettings();
-		const first = render(SettingsPage);
-		await fireEvent.click(first.getByRole('button', { name: 'Open the sidebar' }));
-		expect(settingsStore.open).toBe(false);
-		expect(browserModeStore.sidebarSetup).toEqual({ at: null, picking: false, fromSettings: true });
-		first.unmount();
-
-		// A change made there ends the Mac's first run; the browser's X comes back here.
-		settingsStore.firstRun = false;
-		settingsStore.backToChecklist();
 		const { getByRole, queryByRole } = render(SettingsPage);
-		expect(getByRole('tab', { name: /Setup/ }).getAttribute('aria-selected')).toBe('true');
-		expect(getByRole('heading', { level: 1, name: 'Welcome to Vamp' })).toBeTruthy();
-		expect(queryByRole('button', { name: 'Set up later' })).toBeNull();
+		await fireEvent.click(getByRole('button', { name: 'Open Sidebar' }));
+		expect(settingsStore.section).toBe('sidebar');
+
+		// Once the Mac's listing is in, which says first run too.
 		await waitFor(() => expect(getByRole('button', { name: 'Finish setup' })).not.toBeDisabled());
+		settingsStore.firstRun = false;
+		await waitFor(() => expect(queryByRole('button', { name: 'Set up later' })).toBeNull());
+		expect(getByRole('heading', { level: 1, name: 'Welcome to Vamp' })).toBeTruthy();
 		expect(getByRole('tab', { name: /Setup/ }).textContent).toContain('1/2');
+	});
+
+	it('is still the same visit after stepping aside for a pick in the browser, and over once closed', () => {
+		fakeMac();
+		settingsStore.openSettings();
+		settingsStore.startChecklist();
+		settingsStore.stepAside();
+		settingsStore.comeBack('sidebar');
+		const { getByRole } = render(SettingsPage);
+		expect(getByRole('tab', { name: /Setup/ })).toBeTruthy();
+		expect(getByRole('tab', { name: /Sidebar/ }).getAttribute('aria-selected')).toBe('true');
+		settingsStore.stepAside();
+		settingsStore.openSettings();
+		expect(settingsStore.checklist).toBe(false);
 	});
 });

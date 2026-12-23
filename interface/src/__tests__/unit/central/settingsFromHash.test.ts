@@ -4,7 +4,6 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
 import { settingsStore, openSettingsFromHash } from '$lib/stores/v6/settingsStore.svelte';
 
 describe('openSettingsFromHash', () => {
@@ -39,13 +38,12 @@ describe('openSettingsFromHash', () => {
 		expect(settingsStore.section).toBe('integrations');
 	});
 
-	it('opens the sidebar’s own setup where the address named the folders', () => {
-		for (const hash of ['#settings/places', '#settings/library']) {
-			browserModeStore.closeSidebarSetup();
-			settingsStore.openSettings();
+	it('opens Sidebar where the address named the folders', () => {
+		for (const hash of ['#settings/sidebar', '#settings/places', '#settings/library']) {
+			settingsStore.section = 'recording';
 			expect(openSettingsFromHash(hash)).toBe(true);
-			expect(settingsStore.open).toBe(false);
-			expect(browserModeStore.sidebarSetup).toMatchObject({ at: null });
+			expect(settingsStore.open).toBe(true);
+			expect(settingsStore.section).toBe('sidebar');
 		}
 	});
 

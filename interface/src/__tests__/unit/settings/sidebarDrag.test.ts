@@ -1,7 +1,7 @@
 /** Dragging a sidebar button (ADR-579): which touches drag, where it lands, and that the page's own order waits for the release. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DragEndInfo } from '$lib/actions';
-import { SidebarDrag } from '$lib/components/v6/browser/sidebarDrag';
+import { SidebarDrag } from '$lib/components/v6/settings/sidebarDrag';
 
 const HEIGHT = 50;
 let rail: HTMLElement;
