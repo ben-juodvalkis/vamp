@@ -3,6 +3,9 @@
   their order, set up in Settings → Sidebar (ADR-580). Recent is in the open
   browser's bar (ADR-584).
 
+  On the iPad the buttons stand two to a row, read left to right, as
+  squares. The phone keeps one a row.
+
   A button answers at touch-down. A sidebar too long for the screen scrolls,
   so there it answers on release (the rule the strips' mute follows, ADR-427
   addendum 2). While a button's patch is being picked nothing here plays, and
@@ -45,6 +48,8 @@
 
 	const picking = $derived(browserModeStore.pickingFor !== null);
 	const ink = (hex: string) => trackInk(hex, paintModeReactive());
+
+	const longestWord = (name: string) => Math.max(1, ...name.split(/\s+/).map((w) => w.length));
 
 	let rail = $state<HTMLElement | null>(null);
 	/** Whether the sidebar is longer than the screen. */
@@ -94,26 +99,28 @@
 		{/if}
 	</div>
 
-	{#each sidebarStore.buttons as button (button.id)}
-		<button
-			class="selection-button category-button"
-			class:audio-button={button.kind === 'audio'}
-			class:selected={openId === button.id}
-			class:unavailable={unavailable(button)}
-			class:is-pending={audioPart.pending === button.id}
-			style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}
-			aria-label={button.kind === 'audio' ? `New ${button.name} track` : undefined}
-			aria-busy={button.kind === 'audio' ? audioPart.pending === button.id : undefined}
-			data-sidebar-button={button.id}
-			data-kind={button.kind}
-			use:press={playPress(button.id)}
-		>
-			{#if button.kind === 'audio'}
-				<span class="audio-button-icon" aria-hidden="true"><SidebarButtonIcon {button} /></span>
-			{/if}
-			<span class="category-name">{button.name}</span>
-		</button>
-	{/each}
+	<div class="button-grid">
+		{#each sidebarStore.buttons as button (button.id)}
+			<button
+				class="selection-button category-button"
+				class:audio-button={button.kind === 'audio'}
+				class:selected={openId === button.id}
+				class:unavailable={unavailable(button)}
+				class:is-pending={audioPart.pending === button.id}
+				style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}
+				aria-label={button.kind === 'audio' ? `New ${button.name} track` : undefined}
+				aria-busy={button.kind === 'audio' ? audioPart.pending === button.id : undefined}
+				data-sidebar-button={button.id}
+				data-kind={button.kind}
+				use:press={playPress(button.id)}
+			>
+				{#if button.kind === 'audio'}
+					<span class="audio-button-icon" aria-hidden="true"><SidebarButtonIcon {button} /></span>
+				{/if}
+				<span class="category-name" style:--letters={longestWord(button.name)}>{button.name}</span>
+			</button>
+		{/each}
+	</div>
 </div>
 
 <style>
@@ -124,14 +131,16 @@
 		height: 100%;
 		width: 100%;
 		min-height: 0;
-		gap: 1px;
+		--tile-gap: 6px;
+		--tile: calc((var(--browser-sidebar-width) - var(--tile-gap)) / 2);
+		gap: var(--tile-gap);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: none;
 	}
 	.vendor-buttons::-webkit-scrollbar { display: none; }
 	/* Open, the sidebar keeps exactly its closed width, so no button moves. */
-	.vendor-buttons.expanded { width: var(--sidebar-width, 120px); }
+	.vendor-buttons.expanded { width: var(--browser-sidebar-width); }
 
 	/* Every slot starts from the touch floor and shares the rest, up to a
 	   height past which a short sidebar's buttons would only look stretched.
@@ -143,14 +152,28 @@
 		max-height: 100px;
 		width: 100%;
 	}
+	/* The buttons: squares, two to a row. */
+	.button-grid {
+		flex: none;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--tile-gap);
+	}
+	.button-grid .selection-button {
+		aspect-ratio: 1;
+		max-height: none;
+		border-radius: 2px;
+	}
+	/* The open browser's page is the squares' own color. */
+	.expanded .selection-button:not(.selected) { background: var(--surface-well); }
+	:global([data-phone-layout]) .button-grid { display: contents; }
 	.selection-button {
 		position: relative;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		/* Live's browser sidebar: a flat row whose color is a swatch on its
-		   leading edge. */
-		padding: var(--spacing-xs) var(--spacing-sm) var(--spacing-xs) calc(var(--spacing-sm) + 4px);
+		/* Flat, its color a swatch along its top edge. */
+		padding: 6px 2px 2px;
 		border: 0;
 		background: var(--card);
 		text-align: center;
@@ -161,19 +184,16 @@
 	.category-button::before {
 		content: '';
 		position: absolute;
-		left: 0;
-		top: 0;
-		bottom: 0;
-		width: 4px;
+		inset: 0 0 auto;
+		height: 4px;
 		background: var(--category-color, transparent);
 		pointer-events: none;
 	}
 	.category-name {
 		max-width: 100%;
 		color: var(--label);
-		/* 18px on the 120px sidebar; a narrower one scales it down so a
-		   short name still fits on one line. */
-		font-size: min(var(--text-lg), calc(var(--sidebar-width) * 0.17));
+		/* Scaled to the square, and down for a long word so it does not break. */
+		font-size: clamp(11px, calc(var(--tile) * 1.5 / var(--letters)), min(var(--text-lg), calc(var(--tile) * 0.25)));
 		font-weight: var(--font-weight-medium);
 		overflow-wrap: break-word;
 		hyphens: auto;
@@ -250,6 +270,21 @@
 		grid-auto-rows: minmax(var(--height-touch, 44px), 1fr);
 		gap: var(--spacing-sm);
 	}
+	:global([data-phone-layout]) .vendor-buttons { gap: 1px; }
+	:global([data-phone-layout]) .vendor-buttons.expanded { width: var(--sidebar-width); }
+	:global([data-phone-layout]) .button-grid .selection-button { aspect-ratio: auto; }
+	:global([data-phone-layout]) .vendor-buttons.expanded .selection-button {
+		max-height: 100px;
+		border-radius: 0;
+	}
+	:global([data-phone-layout]) .expanded .selection-button:not(.selected) { background: var(--card); }
+	:global([data-phone-layout]) .category-button::before {
+		inset: 0 auto 0 0;
+		width: 4px;
+		height: auto;
+	}
+	:global([data-phone-layout]) .selection-button { padding: var(--spacing-xs) var(--spacing-sm) var(--spacing-xs) calc(var(--spacing-sm) + 4px); }
+	:global([data-phone-layout]) .category-name { font-size: min(var(--text-lg), calc(var(--sidebar-width) * 0.17)); }
 	:global([data-phone-layout]) .vendor-buttons:not(.expanded) .record-button-container { display: none; }
 	:global([data-phone-layout]) .vendor-buttons:not(.expanded) .selection-button {
 		max-height: none;

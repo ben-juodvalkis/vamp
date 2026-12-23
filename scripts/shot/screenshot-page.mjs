@@ -91,7 +91,7 @@ function emptyPlaceBody(name) {
  *
  * Resolves to the fixture files on disk (what a forced capture serves).
  */
-export async function installCatalogFixtures(context, { force = false, firstRun = false } = {}) {
+export async function installCatalogFixtures(context, { force = false, firstRun = false, sidebar: buttons } = {}) {
 	// The folders the sidebar's setup offers, and the freshness stream: under
 	// `force` the folders are the fixture's, and the stream is refused (a 204
 	// ends an EventSource without a retry), so a capture never waits on this
@@ -137,7 +137,7 @@ export async function installCatalogFixtures(context, { force = false, firstRun 
 	await context.route('**/api/places/events', (route) => (force ? route.fulfill({ status: 204 }) : route.continue()));
 	// The sidebar's buttons (ADR-579), kept for the capture alone: a change
 	// made in one never reaches this machine's.
-	const sidebar = createSidebar(firstRun ? FIRST_SIDEBAR : undefined);
+	const sidebar = createSidebar(buttons ?? (firstRun ? FIRST_SIDEBAR : undefined));
 	await context.route('**/api/sidebar', (route, request) =>
 		force ? route.fulfill({ json: sidebar.answer(request.postDataJSON()) }) : route.continue()
 	);

@@ -18,6 +18,7 @@
  */
 
 /** iPad Pro 12.9" landscape, the machine this interface is built for. */
+import { FULL_SIDEBAR } from './sidebar.mjs';
 import { DUMPED_DEVICES } from './dumpedDevices.mjs';
 import { readFileSync } from 'node:fs';
 import { CHAIN_DEMO_DEVICES, CHAIN_DEMO_TRACK, DRUM_SYNTH_KIT_DEVICE, OMNISPHERE_STANDIN, PERMUTE_16_DEVICE, driftParams, permuteParams, setTrackDevices } from './scene.mjs';
@@ -168,6 +169,11 @@ export const VIEWS = {
 		steps: [{ click: railPlace('Synth') }, { click: '.bar .recent' }, { wait: 300 }]
 	},
 	// Settings → Sidebar (ADR-580), with --fixture-data.
+	'sidebar-full': {
+		description: 'Eighteen sidebar buttons, two to a row. Needs --fixture-data.',
+		prefs: {},
+		sidebar: FULL_SIDEBAR
+	},
 	'sidebar-list': {
 		description: 'Settings → Sidebar as it opens: the buttons in their order.',
 		prefs: {},
