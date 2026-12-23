@@ -1,7 +1,8 @@
 # ADR-464: New Audio and New MIDI Are a Column After the Last Strip
 
 ## Status
-**Accepted** (2026-10-23). Branch `foot-hold-next-take`: `c98fdfd`,
+**Superseded** by [ADR-582](582-the-strips-have-no-new-track-buttons.md)
+(2026-12-22): the buttons are gone. Accepted 2026-10-23. Branch `foot-hold-next-take`: `c98fdfd`,
 `0d061c0`, and the sizing and ghost pass after them. Interface only: no
 wire change, no Live restart.
 

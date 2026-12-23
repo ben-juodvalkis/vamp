@@ -76,8 +76,6 @@ function createBrowserModeStore() {
 	let sourceMode = $state<SourceMode>(readSourceModeFromStorage());
 	let audioLoadTarget = $state<AudioLoadTarget>(readAudioLoadTargetFromStorage());
 	let browseEffects = $state(readStringFromStorage(BROWSE_EFFECTS_STORAGE_KEY) === '1');
-	// Bumped by `openInstrumentBrowser`; the browser resumes where it was, on Instrument.
-	let instrumentOpenRequest = $state(0);
 	const dropReplace = () => {
 		isReplacingInstrument = false;
 		replaceInstrumentTargetPath = null;
@@ -180,21 +178,6 @@ function createBrowserModeStore() {
 			sourceMode = 'audio';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			isInstrumentPersistent = true;
-		},
-
-		// Open the browser on its Instrument segment, where it was left — the
-		// strips' + MIDI (user, 2026-10-26). The track it creates is selected
-		// and empty, so the pick lands on it.
-		openInstrumentBrowser() {
-			pickingFor = null;
-			sourceMode = 'instruments';
-			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
-			setBrowseEffects(false);
-			isInstrumentPersistent = true;
-			instrumentOpenRequest += 1;
-		},
-		get instrumentOpenRequest(): number {
-			return instrumentOpenRequest;
 		},
 
 		/** Settings → Sidebar: choose the patch this button's tap loads (ADR-580). The browser opens on its folder, and the next instrument tile tapped is it. */

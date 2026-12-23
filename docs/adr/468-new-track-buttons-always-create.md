@@ -1,7 +1,8 @@
 # ADR-468: New Audio and New MIDI Always Create a Track
 
 ## Status
-**Accepted** (2026-10-24). Supersedes ADR-464's reuse rule for the two
+**Accepted** (2026-10-24). [ADR-582](582-the-strips-have-no-new-track-buttons.md)
+removed the buttons (2026-12-22); the `new` target stays, for the sidebar's audio buttons. Supersedes ADR-464's reuse rule for the two
 buttons; the rest of ADR-464 stands. Needs a Live restart (surface).
 
 ## Context

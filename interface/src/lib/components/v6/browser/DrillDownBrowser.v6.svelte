@@ -1156,19 +1156,6 @@
 			wasPersistent = nowPersistent;
 		}
 	});
-	// The strips' + MIDI (`openInstrumentBrowser`): the Place it was on, where
-	// it was left among its instruments; the first Place if none was open.
-	let seenInstrumentRequest = browserModeStore.instrumentOpenRequest;
-	$effect(() => {
-		const request = browserModeStore.instrumentOpenRequest;
-		if (request === seenInstrumentRequest) return;
-		seenInstrumentRequest = request;
-		isExpanded = true;
-		untrack(() => {
-			const target = openVendor && isPlaceVendor(openVendor) && openVendor.vendorId !== effectsVendorId ? openVendor : placeVendors[0];
-			if (target && isPlaceVendor(target)) selectCategory(target, { restore: true });
-		});
-	});
 	let wasScalePersistent = false;
 	$effect(() => {
 		const nowScale = browserModeStore.isScalePersistent;

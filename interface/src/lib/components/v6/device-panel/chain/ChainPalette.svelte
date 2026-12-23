@@ -299,7 +299,7 @@
     display: none;
   }
 
-  /* The + cell: the strips row's add buttons' dashed ghost (NewTrackButtons),
+  /* The + cell: a dashed ghost,
      the firmest of the ghosts, since it is the one that always does
      something. */
   .chain-add {

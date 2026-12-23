@@ -204,7 +204,7 @@
 			     (the selected track's clips) while the full clip grid is
 			     hidden, and nothing in session mode (2026-10-24, the user's
 			     call). The master strip that was here is the last column of
-			     the strip row now, after New Audio / New MIDI. -->
+			     the strip row now, after the last strip. -->
 			<div class="min-h-0 layout-row section" class:section-panel={uiPrefsStore.miniSessionActive}>
 				{#if uiPrefsStore.miniSessionActive}
 					<MiniSessionGrid />

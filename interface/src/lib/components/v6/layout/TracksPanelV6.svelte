@@ -3,7 +3,6 @@
 	import constants from '$config/constants.json';
 	import { logger } from '$lib/utils/logger';
 	import TrackStrip from '$lib/components/v6/tracks/TrackStrip.svelte';
-	import NewTrackButtons from '$lib/components/v6/tracks/NewTrackButtons.svelte';
 	import MasterTrack from '$lib/components/v6/tracks/MasterTrack.svelte';
 	import SlotGrid from '$lib/components/v6/tracks/TrackStrip/components/SlotGrid.svelte';
 	import { uiPrefsStore } from '$lib/stores/v6/uiPrefsStore.svelte';
@@ -66,17 +65,14 @@
 	// overrides are UNREACHABLE since 2026-09-26, kept until the flag goes.
 	let flipLayout = $derived(uiPrefsStore.flipLayout);
 
-	// The last two columns are New Audio / New MIDI (`NewTrackButtons`)
-	// and the master strip (2026-10-24, the user's call: out of the right
-	// sidebar). New is a strip's width; the master shrinks with the
-	// strips (stacking its key over its time signature when narrow) but
-	// grows no wider than the sidebar, the width it had there, and the
-	// space it leaves goes to the strips. Strips row only: the clip grid
-	// and stop row carry them empty, so their track columns stay the
-	// strips' width.
-	const PINNED_COLS = 2;
+	// The last column is the master strip (2026-10-24, the user's call: out
+	// of the right sidebar). It shrinks with the strips (stacking its key
+	// over its time signature when narrow) but grows no wider than the
+	// sidebar, the width it had there, and the space it leaves goes to the
+	// strips. Strips row only: the clip grid and stop row carry it empty,
+	// so their track columns stay the strips' width.
 	let columnTemplate = $derived(
-		`grid-template-columns: repeat(${visibleTracks.length + 1}, minmax(var(--track-min-w), 1fr)) minmax(var(--track-min-w), var(--sidebar-width));`
+		`grid-template-columns: repeat(${visibleTracks.length}, minmax(var(--track-min-w), 1fr)) minmax(var(--track-min-w), var(--sidebar-width));`
 	);
 
 	let rowStyle = $derived(
@@ -330,9 +326,8 @@
 	 * The pinned New track + master block's measured width, which the
 	 * scroller reserves at its right end (`--pinned-w` → scroll-padding)
 	 * so a followed strip lands beside the block, never under it. Measured,
-	 * not derived: the block is two columns plus gutters whose widths the
-	 * grid resolves, and a formula for it was off by the master's whole
-	 * column once the master joined the block (2026-10-24).
+	 * not derived: the block is a column plus a gutter whose widths the grid
+	 * resolves.
 	 */
 	// Measured by `use:boxSize` on the pinned block.
 	let pinnedWidth = $state(0);
@@ -431,14 +426,12 @@
 					<TrackStrip {trackIndex} onTrackSelect={handleTrackSelect} {rowScrolls} />
 				</div>
 			{/each}
-			<!-- New Audio / New MIDI, then the master strip: one pinned group
-			     at the row's right end, two strip columns wide. -->
+			<!-- The master strip, pinned at the row's right end. -->
 			<div
 				class="pinned-cols"
 				use:boxSize={{ axis: 'width', onSize: (w) => (pinnedWidth = w) }}
-				style="grid-column: {visibleTracks.length + 1} / span {PINNED_COLS}; grid-row: 1 / -1;"
+				style="grid-column: {visibleTracks.length + 1}; grid-row: 1 / -1;"
 			>
-				<div class="new-track-col"><NewTrackButtons /></div>
 				<div class="master-col" data-debug="master-col">
 					<MasterTrack onSelect={() => logger.debug('Master selected', { component: 'TracksPanelV6' })} />
 				</div>
@@ -533,7 +526,7 @@
 		   before the first measure, is the block at the row's floor. */
 		scroll-padding-inline: var(--spacing-lg)
 			calc(
-				var(--pinned-w, calc(2 * var(--track-min-w) + 2 * var(--spacing-lg))) +
+				var(--pinned-w, calc(var(--track-min-w) + var(--spacing-lg))) +
 					var(--spacing-lg)
 			);
 		/* Below this width strips stop compressing and the row scrolls
@@ -761,12 +754,10 @@
 		--fader-slop-right: 0px;
 	}
 
-	/* New Audio / New MIDI and the master strip, after the last strip.
-	   Pinned to the panel's right edge once the row scrolls, so both are
-	   always one reach away; the group takes the gutter to its left too,
-	   so strips scrolling under it do not show through the gap. Its own
-	   two columns repeat the row's last two tracks: a strip's width, then
-	   the master's, capped at the sidebar's. */
+	/* The master strip, after the last strip. Pinned to the panel's right
+	   edge once the row scrolls, so it is always one reach away; it takes
+	   the gutter to its left too, so strips scrolling under it do not show
+	   through the gap. */
 	.pinned-cols {
 		position: sticky;
 		right: 0;
@@ -777,16 +768,8 @@
 		padding-left: var(--strip-gutter);
 		background: var(--panel-fill, var(--background));
 		display: grid;
-		/* Mirrors the row's last two tracks: New a strip's width w, the
-		   master min(w, sidebar). With content w + gutter + min(w, S),
-		   half of (content - gutter) is w when w <= S and more than S
-		   otherwise, so this lands on min(w, S) both ways, where a plain
-		   minmax let the master grow first and squeezed New to a sliver
-		   on a crowded row. */
-		grid-template-columns: minmax(0, 1fr) min(var(--sidebar-width), calc((100% - var(--strip-gutter)) / 2));
-		column-gap: var(--strip-gutter);
+		grid-template-columns: minmax(0, 1fr);
 	}
-	.new-track-col,
 	.master-col {
 		min-width: 0;
 		min-height: 0;

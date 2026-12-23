@@ -790,7 +790,7 @@ were retired in favor of the atomic endpoint, and
 foot-pedal hold's Permute moved to Python; the hold creates no track
 at all since 2026-10-23). Creates correlate via
 `prepare_for_preset/ack`, and Permute placement is Python's.
-The tracks panel's **New Audio / New MIDI** buttons are a
+A sidebar audio button (ADR-582) is a
 `prepare_for_preset` with an empty `preset_path`.
 
 | Address                                       | Dir     | Args                                                       | Semantics |
@@ -872,8 +872,8 @@ highlights the first slot **below** the selected scene that holds no
 clip, appending a scene (`Song.create_scene(-1)`) when every slot below
 is full, so the next tap records a new clip there rather than
 overdubbing. A group track, the master or a return selected: nothing.
-Until 2026-10-23 hold created an armed audio track with Permute; the
-tracks panel's New Audio / New MIDI buttons do that now.
+Until 2026-10-23 hold created an armed audio track with Permute; a
+sidebar audio button does that now.
 
 ### 2.10.1 Wah pedal
 
