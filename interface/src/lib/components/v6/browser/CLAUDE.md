@@ -6,8 +6,9 @@ Touch-first (iPad Safari).
 
 ## Interaction model
 
-- **The sidebar** (`SidebarRail.svelte`, ADR-579): Record, Recent, then the
-  player's own buttons in the player's order. A button is a folder
+- **The sidebar** (`SidebarRail.svelte`, ADR-579): Record, then the
+  player's own buttons in the player's order. **Recent** is a button at the left
+  of the open browser's bar (ADR-584); a second tap goes back to the folder. A button is a folder
   or an audio track (`types/sidebar.ts`); the list is the Mac's
   (`sidebarStore`, `/api/sidebar`), and every button is known by its `id`.
   Playing, a button answers at touch-down (on release only where the sidebar is
@@ -480,7 +481,7 @@ source and the Phase 4 switch that chose between them.
 
 | File | Role |
 |------|------|
-| `SidebarRail.svelte` | The sidebar (ADR-579): Record or the X and Lock, Recent, the player's buttons. |
+| `SidebarRail.svelte` | The sidebar (ADR-579): Record or the X and Lock, the player's buttons. |
 | `SidebarButtonIcon.svelte` | An audio button's icon, here and in Settings → Sidebar. |
 | `placeDefault.ts` | A button's patch loaded by the tap that opens it (ADR-577): onto which track, when not at all, and one load at a time with the last button tapped next. |
 | `DrillDownBrowser.v6.svelte` | The browser beside the sidebar. Breadcrumb bar + stage; category/folder/preset/scale rendering; load/random/close handlers (`loadPreset` and `loadRandomFromFolder` share one `commitPresetLoad` tail, so the replace-mode pin applies to both); the adaptive-grid `ResizeObserver`. **Preset grids are row-windowed (ADR-404):** only the viewport's rows (±3 overscan) are in the DOM — rAF-gated `onscroll` + `computeVisibleWindow`/`computeGroupedVisibleWindow`, padding spacers keep scroll geometry pixel-identical, `overflow-anchor: none` on both scrollers. Leaf listings are fetched **uncapped** (`getPresets(…, Infinity)` — the old default limit silently hid audio files past 200). Folder grids stay unwindowed (counts bounded by catalog structure). |

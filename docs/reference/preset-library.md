@@ -16,7 +16,7 @@ Companion: [setup.md](setup.md) covers `constants.json` paths;
 
 Each folder under `paths.sidebarRoot` that Live also lists in its browser
 sidebar is a **Place**, and each Place is one button on the browser's rail —
-after Recent, in Live's sidebar order, with Live's name. The order and the
+in Live's sidebar order, with Live's name. The order and the
 list are read from Live's own `Library.cfg`, never from
 `browser.user_folders` (which omits every Place inside the User Library).
 
@@ -216,7 +216,7 @@ cannot load and says so.
 
 ## 8. Troubleshooting
 
-### 8.1 The rail shows only Recent
+### 8.1 The rail shows only Record
 
 Every button was removed, or the Mac's server is not answering
 `/api/sidebar`. Add buttons in Settings → Sidebar; `npm run places:diff` and `npm run generate-places` report what the

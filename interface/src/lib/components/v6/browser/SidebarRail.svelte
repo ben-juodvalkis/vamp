@@ -1,6 +1,7 @@
 <!--
-  The browser's sidebar (ADR-579): Record, Recent, then the player's own
-  buttons in their order, set up in Settings → Sidebar (ADR-580).
+  The browser's sidebar (ADR-579): Record, then the player's own buttons in
+  their order, set up in Settings → Sidebar (ADR-580). Recent is in the open
+  browser's bar (ADR-584).
 
   A button answers at touch-down. A sidebar too long for the screen scrolls,
   so there it answers on release (the rule the strips' mute follows, ADR-427
@@ -17,7 +18,6 @@
 	import { SIDEBAR_COLOR_HEX } from '$lib/config/sidebarColors';
 	import { audioPart } from '$lib/services/audioPart.svelte';
 	import { browserModeStore } from '$lib/stores/v6/browserModeStore.svelte';
-	import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
 	import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 	import type { SidebarButton } from '$lib/types/sidebar';
 	import { trackInk } from '$lib/utils/formatters/trackFormatters';
@@ -27,19 +27,17 @@
 	let {
 		expanded,
 		openId,
-		recentColor,
 		unavailable,
 		onTap,
 		onClose,
 		onLockToggle
 	}: {
 		expanded: boolean;
-		/** The button whose sounds are on screen: its id, or `recent`. */
+		/** The button whose sounds are on screen: its id. */
 		openId: string | null;
-		recentColor: string;
 		/** Whether a folder button has nothing to open: its folder is not read yet, or not on this Mac. */
 		unavailable: (button: SidebarButton) => boolean;
-		/** A button tapped to play, or `recent`. */
+		/** A button tapped to play. */
 		onTap: (id: string) => void;
 		onClose: () => void;
 		onLockToggle: () => void;
@@ -95,21 +93,6 @@
 			<RecordButton source="input" shape="rect" />
 		{/if}
 	</div>
-
-	{#if recentInstrumentsStore.hasItems}
-		<button
-			class="selection-button category-button"
-			class:selected={openId === 'recent'}
-			style:--category-color={ink(recentColor)}
-			use:press={playPress('recent')}
-		>
-			<span class="category-name">Recent</span>
-		</button>
-	{:else}
-		<div class="selection-button category-button placeholder">
-			<span class="category-name">Recent</span>
-		</div>
-	{/if}
 
 	{#each sidebarStore.buttons as button (button.id)}
 		<button
@@ -188,8 +171,8 @@
 	.category-name {
 		max-width: 100%;
 		color: var(--label);
-		/* 18px on the 120px sidebar; a narrower one scales it down so "Recent"
-		   still fits on one line. */
+		/* 18px on the 120px sidebar; a narrower one scales it down so a
+		   short name still fits on one line. */
 		font-size: min(var(--text-lg), calc(var(--sidebar-width) * 0.17));
 		font-weight: var(--font-weight-medium);
 		overflow-wrap: break-word;
@@ -200,8 +183,6 @@
 	.selection-button.selected { background: var(--flat-selection); }
 	.selection-button.selected .category-name,
 	.selection-button.selected .audio-button-icon { color: var(--flat-selection-fg); }
-	.selection-button.placeholder { pointer-events: none; }
-	.selection-button.placeholder .category-name,
 	.selection-button.unavailable:not(.selected) .category-name { color: var(--flat-disabled-fg); }
 	.audio-button {
 		flex-direction: column;

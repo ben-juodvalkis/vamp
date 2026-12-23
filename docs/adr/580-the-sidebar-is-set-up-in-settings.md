@@ -4,6 +4,8 @@
 **Accepted** (2026-12-22). Supersedes the + and the setup beside the sidebar in
 [ADR-579](579-the-sidebar-is-a-list-the-player-sets-up.md); its list, its
 buttons and how they are saved stand. Interface only; no Live restart.
+Recent has moved into the browser's bar
+([ADR-584](584-recent-is-in-the-browser.md)).
 
 ## Context
 ADR-579 ended the sidebar with a **+** that opened its setup in the main area,

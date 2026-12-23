@@ -35,6 +35,7 @@
 	import IconNodeGlyph from '../tracks/TrackStrip/components/IconNodeGlyph.svelte';
 	import { KEYBOARD, SIMPLER } from '../tracks/TrackStrip/components/instrumentGlyphNodes';
 	import Star from '@lucide/svelte/icons/star';
+	import History from '@lucide/svelte/icons/history';
 
 	import {
 		getPlacesIndex,
@@ -146,7 +147,7 @@
 	const PRESET_REVEAL_MS = 750;
 
 	// ── The rail's model ──
-	// Recent, then the player's own buttons (below). Audio is NOT a category — it
+	// The player's own buttons (below), and Recent, in the bar (ADR-584). Audio is NOT a category — it
 	// is the switch's axis: MIDI browses a Place's presets, Simpler and Audio its
 	// samples and clips.
 
@@ -1285,9 +1286,26 @@
 		browserNavigationStore.clearAllCaches();
 	});
 
-	/** A tap on the sidebar while playing: Recent, or one of the player's buttons. */
+	/** The button that was open when Recent was tapped, which a second tap goes back to. */
+	let beforeRecent = $state<string | null>(null);
+	const onRecent = $derived(selectedVendorId === 'recent');
+	const recentReturn = $derived(findVendorById(placeVendors, beforeRecent));
+
+	/**
+	 * The bar's Recent (ADR-584): the list, or from it the folder it was opened
+	 * from. Going back loads nothing and prepares no track: the button's patch
+	 * is already on one.
+	 */
+	function toggleRecent() {
+		if (!onRecent) {
+			beforeRecent = selectedVendorId;
+			selectCategory(recentVendor);
+		} else if (recentReturn) selectCategory(recentReturn, { restore: true, prep: false });
+		else handleClose();
+	}
+
+	/** A tap on the sidebar while playing: one of the player's buttons. */
 	function tapButton(id: string) {
-		if (id === 'recent') return tapRailCategory(recentVendor);
 		const button = sidebarStore.byId(id);
 		if (button?.kind === 'audio') return tapAudioButton(button);
 		const vendor = findVendorById(placeVendors, id);
@@ -1635,7 +1653,6 @@
 	<SidebarRail
 		expanded={isExpanded}
 		openId={isExpanded && !isScale ? selectedVendorId : null}
-		recentColor={recentVendor.color}
 		{unavailable}
 		onTap={tapButton}
 		onClose={leaveBrowser}
@@ -1646,8 +1663,17 @@
 		<!-- Right pane: breadcrumb bar + the one-layer-at-a-time stage -->
 		<div class="pane">
 			<div class="bar">
+				{#if !isScale && !pickingPatch && (recentInstrumentsStore.hasItems || onRecent)}
+					<button class="recent" class:on={onRecent} aria-pressed={onRecent} onclick={toggleRecent}>
+						<History size={22} aria-hidden="true" />
+						Recent
+					</button>
+				{/if}
 				<div class="crumbs">
-					{#each crumbs as c, i (c.index)}
+					{#if onRecent && !isScale && recentReturn}
+						<button class="crumb" onclick={toggleRecent}>{recentReturn.name}</button>
+					{/if}
+					{#each onRecent ? [] : crumbs as c (c.index)}
 						<button
 							class="crumb"
 							class:root={c.index === -1}
@@ -2093,6 +2119,34 @@
 	/* The path is a row of buttons at the bar's control height, each a field
 	   like the lock beside the switch: a tap jumps back up to that level.
 	   Left to right is the order, so no separator is drawn between them. */
+	.recent {
+		flex: none;
+		height: var(--height-comfortable);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--spacing-sm);
+		padding: 0 var(--spacing-md);
+		border: 1px solid var(--line-strong);
+		border-radius: 2px;
+		background: var(--surface-well);
+		color: var(--foreground);
+		font-size: var(--text-lg);
+		font-weight: var(--font-weight-medium);
+		cursor: pointer;
+	}
+	.recent:active { transform: scale(0.96); }
+	.recent.on {
+		background: var(--on-bg);
+		color: var(--on-fg);
+	}
+	/* A phone's bar has room for its icon alone. */
+	:global([data-phone-layout]) .recent {
+		width: var(--height-touch, 44px);
+		padding: 0;
+		gap: 0;
+		font-size: 0;
+	}
 	.crumbs {
 		flex: 1 1 auto;
 		height: var(--height-comfortable);

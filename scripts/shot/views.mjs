@@ -151,6 +151,17 @@ export const VIEWS = {
 		prefs: {},
 		steps: [...SET_DEFAULT, { click: '.close-x' }, { click: railPlace('Synth') }]
 	},
+	'browser-recent': {
+		description: 'Recent tapped in the browser\'s bar: what was loaded lately, the folder it came from beside it (ADR-584). Needs --fixture-data.',
+		prefs: {
+			'looping:recentInstruments:v3': JSON.stringify(
+				['Crystal Fifths', 'Warm Tape Keys', 'Sub Round', 'Dusty Kit', 'Glass Pad'].map((name, i) => ({
+					kind: 'preset', name, fullPath: `/fixture/${name}.adg`, vendorId: 'place:synth', timestamp: 1e12 - i
+				}))
+			)
+		},
+		steps: [{ click: railPlace('Synth') }, { click: '.bar .recent' }, { wait: 300 }]
+	},
 	// Settings → Sidebar (ADR-580), with --fixture-data.
 	'sidebar-list': {
 		description: 'Settings → Sidebar as it opens: the buttons in their order.',

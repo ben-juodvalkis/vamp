@@ -251,3 +251,34 @@ it('Mic makes an audio track and closes the browser', async () => {
 	expect(loads().at(-1)).toEqual(['audio', '', 'new']);
 	expect(isOpen()).toBe(false);
 });
+
+describe("Recent, in the browser's bar (ADR-584)", () => {
+	const recent = (view: HTMLElement) => view.querySelector<HTMLElement>('.bar .recent');
+
+	it('is not in the sidebar, and is in the bar once something was loaded', async () => {
+		const { container, button, tile } = await mount();
+		expect(container.querySelector('.places-rail')?.textContent).not.toContain('Recent');
+		await pressTap(button('Drum'));
+		expect(recent(container)).toBeNull();
+		await pressTap(button('Bass'));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		recentInstrumentsStore.addInstrument(bass('Moog') as never, 'place:bass');
+		await vi.waitFor(() => expect(recent(container)).not.toBeNull());
+	});
+
+	it('shows the list, and a second tap goes back to the folder, loading nothing', async () => {
+		recentInstrumentsStore.addInstrument(bass('Moog') as never, 'place:bass');
+		const { container, button, tile, isOpen } = await mount();
+		await pressTap(button('Bass'));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		const before = loads().length;
+		await fireEvent.click(recent(container)!);
+		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
+		expect(tile('Round')).toBeUndefined();
+		expect(container.querySelector('.crumbs')?.textContent?.trim()).toBe('Bass');
+		await fireEvent.click(recent(container)!);
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		expect(isOpen()).toBe(true);
+		expect(loads()).toHaveLength(before);
+	});
+});

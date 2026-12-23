@@ -8,6 +8,8 @@
 [ADR-493](493-live-categories-on-the-browser-rail.md). Interface only; no Live
 restart. The + and the setup beside the sidebar are superseded by
 [ADR-580](580-the-sidebar-is-set-up-in-settings.md): the sidebar is set up in Settings.
+Recent has moved into the browser's bar
+([ADR-584](584-recent-is-in-the-browser.md)).
 
 ## Context
 A sidebar button was set up in four places. Whether it existed was a checkbox in
