@@ -5,7 +5,7 @@
  * error banner.
  */
 import type { DefaultPatch, SidebarAnswer, SidebarButton, SidebarChange } from '$lib/types/sidebar';
-import { applySidebarChange } from '$lib/utils/sidebarButtons';
+import { applySidebarChange, sameFolder } from '$lib/utils/sidebarButtons';
 import { logger } from '$lib/utils/logger';
 import { v3ErrorBannerStore } from './v3ErrorBannerStore.svelte';
 
@@ -31,6 +31,13 @@ class SidebarStore {
 	patchOf(id: string | null | undefined): DefaultPatch | null {
 		const button = this.byId(id);
 		return button?.kind === 'folder' && button.patch && !button.patch.missing ? button.patch : null;
+	}
+
+	/** What letting go on this folder of the button's slide-out loads: null just opens it. */
+	folderPatchOf(id: string | null | undefined, path: readonly string[]): DefaultPatch | null {
+		const button = this.byId(id);
+		const patch = button?.kind === 'folder' ? button.folderPatches?.find((f) => sameFolder(f.path, path))?.patch : undefined;
+		return patch && !patch.missing ? patch : null;
 	}
 
 	/** How many buttons show this folder of Live's (`LibrarySource.key`). */

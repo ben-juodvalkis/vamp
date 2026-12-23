@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/services/trackPreparation', () => ({ prepareForPreset: vi.fn(), NEW_TRACK_TARGET: 'new' }));
+vi.mock('$lib/services/trackPreparation', () => ({ prepareForPreset: vi.fn(), discardTrack: vi.fn(), NEW_TRACK_TARGET: 'new' }));
 vi.mock('$lib/utils/logger', () => ({
 	logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }));
@@ -16,7 +16,8 @@ import { tick } from 'svelte';
 import DrillDownBrowser from '$lib/components/v6/browser/DrillDownBrowser.v6.svelte';
 import { slideIndexAt, slideLayout } from '$lib/components/v6/browser/slideOut.svelte';
 import { HOLD_MS } from '$lib/actions/pressMachine';
-import { prepareForPreset } from '$lib/services/trackPreparation';
+import { discardTrack, prepareForPreset } from '$lib/services/trackPreparation';
+import { audioPart } from '$lib/services/audioPart.svelte';
 import { clearPlacesIndexCache } from '$lib/services/adapters/placesAdapter';
 import { session } from '$lib/stores/session.svelte';
 import { replaceTree } from '$lib/stores/v3/normalized.svelte';
@@ -62,6 +63,7 @@ const LISTING = {
 /** The Mac's list, and every change it was sent. */
 let mac: { buttons: readonly SidebarButton[]; got: SidebarChange[] };
 const prepare = vi.mocked(prepareForPreset);
+const discard = vi.mocked(discardTrack);
 /** Every load asked of Live, a track prepared with nothing on it included. */
 const loads = () => prepare.mock.calls.map((c) => c.slice(0, 3));
 
@@ -91,6 +93,7 @@ async function hold(node: Element) {
 beforeEach(() => {
 	clearPlacesIndexCache();
 	recentInstrumentsStore.clear();
+	audioPart._resetForTests();
 	sidebarStore._resetForTests();
 	triggeredSlotsStore.clear();
 	browserModeStore.setBrowseMode('midi');
@@ -98,7 +101,8 @@ beforeEach(() => {
 	replaceTree(1, [track('tracks/1'), track('tracks/2')] as never);
 	session.selectTrackOptimistically(2);
 	mac = { buttons: [DRUM, BASS_BUTTON, MIC], got: [] };
-	prepare.mockReset().mockResolvedValue({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: true });
+	prepare.mockReset().mockResolvedValue({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: true, requestId: 'made' });
+	discard.mockReset().mockResolvedValue(true);
 	vi.stubGlobal('fetch', async (url: unknown, init?: RequestInit) => {
 		const path = String(url).split('?')[0];
 		if (path.endsWith('index.json')) return Response.json(INDEX);
@@ -299,52 +303,186 @@ describe("the path in the browser's bar", () => {
 	});
 });
 
-describe('the folders a button slides out (ADR-585)', () => {
-	const at = (_: Element, x: number, y = 50) => ({ pointerId: 1, pointerType: 'touch', clientX: x, clientY: y });
-	const squares = (view: HTMLElement) => [...view.querySelectorAll('.slide-tile')].map((t) => t.textContent?.trim());
-	/** Down on Bass, laid out where a real sidebar would have it, and slid right until its folders are out. */
-	async function slidOut() {
+describe('one press on the sidebar (ADR-585)', () => {
+	const at = (x: number, y = 50) => ({ pointerId: 1, pointerType: 'touch', clientX: x, clientY: y });
+	const squares = (view: HTMLElement) => [...view.querySelectorAll('.slide-tile span')].map((t) => t.textContent?.trim());
+	const files = () => loads().map((c) => c[1]).filter(Boolean);
+	const ROWS: Record<string, number> = { Drum: 0, Bass: 100, Mic: 200 };
+	const ACID: DefaultPatch = { ...bass('Hard/Acid'), folder: ['Hard'] };
+
+	/** Down on a button, laid out where a real sidebar would have it. */
+	async function down(name: string) {
 		const view = await mount();
-		const bassButton = view.button('Bass');
-		bassButton.getBoundingClientRect = () => new DOMRect(16, 0, 120, 100);
-		await fireEvent.pointerDown(bassButton, at(bassButton, 60));
-		await fireEvent.pointerMove(window, at(bassButton, 100));
+		for (const [n, top] of Object.entries(ROWS)) {
+			const node = view.button(n);
+			if (node) node.getBoundingClientRect = () => new DOMRect(16, top, 120, 99);
+		}
+		await fireEvent.pointerDown(view.button(name), at(60, ROWS[name] + 50));
+		return view;
+	}
+	async function slidOut() {
+		const view = await down('Bass');
+		await fireEvent.pointerMove(window, at(100, 150));
 		await vi.waitFor(() => expect(squares(view.container)).toEqual(['Warm', 'Hard']));
-		return { ...view, bassButton };
+		return view;
 	}
 
-	it('opens the one the finger lifts on, without loading the patch', async () => {
-		const { container, bassButton, tile } = await slidOut();
-		await fireEvent.pointerMove(window, at(bassButton, 300));
-		expect(container.querySelector('.slide-tile.over')?.textContent?.trim()).toBe('Hard');
-		await fireEvent.pointerUp(window, at(bassButton, 300));
+	it('opens the folder the finger lifts on, without loading the button\'s patch', async () => {
+		const { container, tile } = await slidOut();
+		await fireEvent.pointerMove(window, at(300, 150));
+		expect(container.querySelector('.slide-tile.over span')?.textContent).toBe('Hard');
+		await fireEvent.pointerUp(window, at(300, 150));
 		await vi.waitFor(() => expect(tile('Acid')).toBeTruthy());
 		expect(squares(container)).toEqual([]);
-		expect(loads().map((c) => c[1])).not.toContain('/lib/Bass/Warm/Sub.adg');
+		expect(files()).toEqual([]);
 	});
 
-	it('does nothing when the finger lifts away from them', async () => {
-		const { container, bassButton, isOpen } = await slidOut();
-		await fireEvent.pointerUp(window, at(bassButton, 700, 700));
+	it("loads the folder's own patch where it has one, and opens on it", async () => {
+		mac.buttons = [DRUM, { ...BASS_BUTTON, folderPatches: [{ path: ['Hard'], patch: ACID }] }, MIC];
+		const { container, tile } = await slidOut();
+		expect([...container.querySelectorAll('.slide-tile small')].map((n) => n.textContent)).toEqual(['Acid']);
+		await fireEvent.pointerUp(window, at(300, 150));
+		await vi.waitFor(() => expect(tile('Acid')?.classList.contains('loaded')).toBe(true));
+		expect(loads()).toEqual([['midi', '/lib/Bass/Hard/Acid.adg', 'tracks/2']]);
+	});
+
+	it('loads it from a closed browser that was left on Clip', async () => {
+		browserModeStore.setBrowseMode('audio');
+		mac.buttons = [DRUM, { ...BASS_BUTTON, folderPatches: [{ path: ['Hard'], patch: ACID }] }, MIC];
+		await slidOut();
+		await fireEvent.pointerUp(window, at(300, 150));
+		await vi.waitFor(() => expect(files()).toEqual(['/lib/Bass/Hard/Acid.adg']));
+	});
+
+	it('does nothing when the finger lifts away from everything', async () => {
+		const { container, isOpen } = await slidOut();
+		await fireEvent.pointerUp(window, at(700, 700));
 		await tick();
 		expect(squares(container)).toEqual([]);
 		expect(isOpen()).toBe(false);
 		expect(loads()).toEqual([]);
 	});
 
-	it('is still a tap when the finger comes back to the button', async () => {
-		const { bassButton, tile } = await slidOut();
-		await fireEvent.pointerUp(window, at(bassButton, 60));
-		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
-		expect(loads().map((c) => c[1])).toEqual(['/lib/Bass/Warm/Sub.adg']);
-	});
-
 	it('goes away with a cancelled touch', async () => {
-		const { container, bassButton, isOpen } = await slidOut();
-		await fireEvent.pointerCancel(window, at(bassButton, 300));
+		const { container, isOpen } = await slidOut();
+		await fireEvent.pointerCancel(window, at(300, 150));
 		await tick();
 		expect(squares(container)).toEqual([]);
 		expect(isOpen()).toBe(false);
+	});
+
+	it('slides on to another button, whose folders come out and whose patch a lift loads', async () => {
+		const { container, button: named, tile } = await down('Drum');
+		await fireEvent.pointerMove(window, at(60, 150));
+		expect(named('Bass').classList.contains('sliding')).toBe(true);
+		expect(named('Drum').classList.contains('sliding')).toBe(false);
+		await vi.waitFor(() => expect(squares(container)).toEqual(['Warm', 'Hard']));
+		await fireEvent.pointerUp(window, at(60, 150));
+		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		expect(files()).toEqual(['/lib/Bass/Warm/Sub.adg']);
+	});
+
+	it('ignores a second finger', async () => {
+		const { button: named } = await down('Drum');
+		await fireEvent.pointerDown(named('Bass'), { ...at(60, 150), pointerId: 2 });
+		await fireEvent.pointerUp(window, { ...at(60, 150), pointerId: 2 });
+		await tick();
+		expect(loads()).toEqual([]);
+	});
+
+	describe('the track a touch makes', () => {
+		// The selected track has a clip, so it cannot take another sound.
+		beforeEach(() => {
+			const slots = new Map([['tracks/2/slots/0', { slotPath: 'tracks/2/slots/0', state: 'stopped' }]]);
+			replaceTree(2, [track('tracks/1'), track('tracks/2', { slots })] as never);
+			session.selectTrackOptimistically(2);
+		});
+
+		it('is there before the finger lifts, and takes what it lifts on', async () => {
+			await down('Bass');
+			expect(loads()).toEqual([['midi', '', 'new']]);
+			await fireEvent.pointerUp(window, at(60, 150));
+			await vi.waitFor(() => expect(loads()).toHaveLength(2));
+			expect(loads()[1]).toEqual(['midi', '/lib/Bass/Warm/Sub.adg', 'tracks/3']);
+		});
+
+		it('is one track, however slow Live is and however many buttons are crossed', async () => {
+			let made = (_: { trackPath: string; trackIndex: number; wasCreated: boolean; requestId: string }) => {};
+			prepare.mockReturnValueOnce(new Promise((resolve) => (made = resolve)));
+			await down('Drum');
+			await fireEvent.pointerMove(window, at(60, 150));
+			await fireEvent.pointerUp(window, at(60, 150));
+			await tick();
+			expect(loads()).toEqual([['midi', '', 'new']]);
+			made({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: true, requestId: 'made' });
+			await vi.waitFor(() => expect(loads()).toHaveLength(2));
+			expect(loads()[1]).toEqual(['midi', '/lib/Bass/Warm/Sub.adg', 'tracks/3']);
+		});
+
+		it('is an audio track on an audio button, once', async () => {
+			await down('Mic');
+			expect(loads()).toEqual([['audio', '', 'new']]);
+			await fireEvent.pointerUp(window, at(60, 250));
+			await tick();
+			expect(loads()).toHaveLength(1);
+		});
+
+		it('is an audio track when the finger slides on to one and lifts', async () => {
+			await down('Bass');
+			await fireEvent.pointerMove(window, at(60, 250));
+			expect(loads()).toHaveLength(1);
+			await fireEvent.pointerUp(window, at(60, 250));
+			await vi.waitFor(() => expect(loads().at(-1)).toEqual(['audio', '', 'new']));
+			// The MIDI track goes first: it is before the audio one, which would move.
+			expect(discard.mock.calls).toEqual([['made']]);
+			expect(discard.mock.invocationCallOrder[0]).toBeLessThan(prepare.mock.invocationCallOrder[1]);
+		});
+
+		it('goes again when the finger lifts on nothing, or the touch is cancelled', async () => {
+			await down('Bass');
+			await fireEvent.pointerUp(window, at(700, 700));
+			await vi.waitFor(() => expect(discard.mock.calls).toEqual([['made']]));
+			cleanup();
+			await down('Bass');
+			await fireEvent.pointerCancel(window, at(60, 150));
+			await vi.waitFor(() => expect(discard).toHaveBeenCalledTimes(2));
+		});
+
+		it('is the next touch\'s when that one comes before Live has made it', async () => {
+			let made = (_: { trackPath: string; trackIndex: number; wasCreated: boolean; requestId: string }) => {};
+			prepare.mockReturnValueOnce(new Promise((resolve) => (made = resolve)));
+			const { button: named } = await down('Drum');
+			await fireEvent.pointerUp(window, at(700, 700));
+			await fireEvent.pointerDown(named('Bass'), at(60, 150));
+			made({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: true, requestId: 'made' });
+			await fireEvent.pointerUp(window, at(60, 150));
+			await vi.waitFor(() => expect(loads()).toEqual([['midi', '', 'new'], ['midi', '/lib/Bass/Warm/Sub.adg', 'tracks/3']]));
+			expect(discard).not.toHaveBeenCalled();
+		});
+
+		it('stays where the finger lifts on a button or a folder, whatever a later press does', async () => {
+			const { button: named } = await slidOut();
+			await fireEvent.pointerUp(window, at(300, 150));
+			await tick();
+			await fireEvent.pointerDown(named('Mic'), at(60, 250));
+			await fireEvent.pointerUp(window, at(60, 250));
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(discard).not.toHaveBeenCalled();
+		});
+
+		it('an audio track goes when the finger slides off its button, and the MIDI one comes after', async () => {
+			let gone = (_: boolean) => {};
+			discard.mockReturnValueOnce(new Promise((resolve) => (gone = resolve)));
+			await down('Mic');
+			await fireEvent.pointerMove(window, at(60, 150));
+			await fireEvent.pointerUp(window, at(60, 150));
+			await vi.waitFor(() => expect(discard).toHaveBeenCalledTimes(1));
+			expect(loads()).toEqual([['audio', '', 'new']]);
+			gone(true);
+			await vi.waitFor(() => expect(loads()).toHaveLength(3));
+			expect(loads().slice(1)).toEqual([['midi', '', 'new'], ['midi', '/lib/Bass/Warm/Sub.adg', 'tracks/3']]);
+			expect(discard).toHaveBeenCalledTimes(1);
+		});
 	});
 });
 

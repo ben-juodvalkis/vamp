@@ -106,7 +106,7 @@ describe('prepareForPreset', () => {
 
         emitAck(rid, 'tracks/3', true);
         const result = await promise;
-        expect(result).toEqual({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: true });
+        expect(result).toEqual({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: true, requestId: rid });
     });
 
     it('sends the target_track_path when replace-instrument mode pins a track', async () => {
@@ -122,7 +122,7 @@ describe('prepareForPreset', () => {
         // Replace acks with was_created=0 — instrument swapped in place.
         emitAck(rid, 'tracks/3', false);
         const result = await promise;
-        expect(result).toEqual({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: false });
+        expect(result).toEqual({ trackPath: 'tracks/3', trackIndex: 3, wasCreated: false, requestId: rid });
     });
 
     it('rejects on nack', async () => {
@@ -176,7 +176,7 @@ describe('prepareForPreset', () => {
 
         emitAck(rid2, 'tracks/2', false);  // reuse
         const result2 = await p2;
-        expect(result2).toEqual({ trackPath: 'tracks/2', trackIndex: 2, wasCreated: false });
+        expect(result2).toEqual({ trackPath: 'tracks/2', trackIndex: 2, wasCreated: false, requestId: rid2 });
     });
 
     it('runs distinct trackTypes concurrently (not serialized)', async () => {

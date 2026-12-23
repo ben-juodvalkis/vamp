@@ -47,6 +47,7 @@ class StubSlot:
         self.has_clip = has_clip
         self.audio_clip_path = None
         self.delete_calls = 0
+        self.is_triggered = False
 
     def create_audio_clip(self, path):
         self.audio_clip_path = path
@@ -122,6 +123,13 @@ class StubSong:
             self._tracks.append(new)
         else:
             self._tracks.insert(index, new)
+
+    def delete_track(self, index):
+        if len(self._tracks) == 1:
+            raise RuntimeError("last track")
+        gone = self._tracks.pop(index)
+        if self.view.selected_track is gone:
+            self.view.selected_track = self._tracks[-1]
 
     def duplicate_track(self, index):
         # Live inserts the copy directly after the source (index + 1).
@@ -1527,3 +1535,96 @@ def test_a_native_instrument_loads_by_its_class_with_no_file():
     component.handle_prepare(args=("req-n", "midi", "", "", "native:Operator", "Operator"), source_addr=None)
     assert [p for _t, p in load.calls][0] == "native:Operator"
     assert len(recorder.acks()) == 1
+
+
+# --- discard (ADR-585) ----------------------------------------------------
+
+
+def _touched(track_type="midi", device_load=None):
+    """A set of two tracks, the first selected, and a third a touch made.
+    Live selects a track it creates."""
+    first, second = StubTrack(True, slots=[StubSlot(True)]), StubTrack(True)
+    song = StubSong([first, second], selected=first)
+    component, recorder = make_component(song, device_load)
+    component.handle_prepare(["made", track_type, "", "new"], None)
+    made = song.tracks[2]
+    song.view.selected_track = made
+    recorder.emissions.clear()
+    return song, component, recorder, made
+
+
+def _discard(component, recorder, request_id="d1", made_by="made"):
+    component.handle_discard([request_id, made_by], None)
+    address, args = recorder.emissions[-1]
+    return address.rsplit("/", 1)[1], args
+
+
+@pytest.mark.parametrize("track_type", ["midi", "audio"])
+def test_discard_deletes_the_track_a_touch_made_and_selects_the_one_before(track_type):
+    song, component, recorder, made = _touched(track_type)
+    first = song.tracks[0]
+    assert _discard(component, recorder) == ("ack", ("d1",))
+    assert len(song.tracks) == 2 and made not in song.tracks
+    assert song.view.selected_track is first
+
+
+def test_discard_finds_its_track_after_the_others_moved():
+    song, component, recorder, made = _touched()
+    song._tracks.pop(0)
+    after = StubTrack(True)
+    song._tracks.append(after)
+    keep = [t for t in song.tracks if t is not made]
+    assert _discard(component, recorder)[0] == "ack"
+    assert song.tracks == keep
+
+
+def _clip(track):
+    track.clip_slots[3].has_clip = True
+
+
+def _queued(track):
+    track.clip_slots[0].is_triggered = True
+
+
+def _arranged(track):
+    track.arrangement_clips = [object()]
+
+
+def _instrument(track):
+    device = StubDevice("Operator")
+    device.type = 1
+    track.devices.append(device)
+
+
+@pytest.mark.parametrize("fill", [_clip, _queued, _arranged, _instrument])
+def test_discard_leaves_a_track_that_holds_something(fill):
+    song, component, recorder, made = _touched()
+    fill(made)
+    kind, args = _discard(component, recorder)
+    assert (kind, args[1]) == ("nack", "not-empty")
+    assert made in song.tracks
+
+
+def test_discard_leaves_a_track_live_will_not_read():
+    song, component, recorder, made = _touched()
+    made.clip_slots = None
+    kind, args = _discard(component, recorder)
+    assert (kind, args[1]) == ("nack", "discard-failed")
+    assert made in song.tracks
+
+
+def test_discard_only_knows_tracks_it_made():
+    song, component, recorder, made = _touched()
+    component.handle_prepare(["reused", "midi", "", ""], None)
+    for made_by in ("reused", "tracks/1", ""):
+        kind, args = _discard(component, recorder, "d-" + made_by, made_by)
+        assert (kind, args[1]) == ("nack", "no-track")
+    assert len(song.tracks) == 3
+
+
+def test_discard_twice_deletes_once_and_a_retransmit_replays():
+    song, component, recorder, _ = _touched()
+    assert _discard(component, recorder)[0] == "ack"
+    assert _discard(component, recorder)[0] == "ack"
+    assert _discard(component, recorder, "d2")[1][1] == "no-track"
+    assert len(song.tracks) == 2

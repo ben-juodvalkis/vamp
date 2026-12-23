@@ -1363,12 +1363,27 @@
 	}
 
 	// ── The folders a button slides out (ADR-585) ──
-	/** The folders where the button opens, of what the switch shows; of its instruments where it has none of that. */
+	/** Whether a press on this button is about its instruments, as its tap is: wherever a tap would load a patch. */
+	const slidesInstruments = (vendor: BrowserVendor) => tapLoadsDefault() && placeHas(vendor.vendorId, PRESET_GROUPS);
+
+	/** A finger on a folder button: the MIDI track its sound will land on. Not on the button already open, whose tap loads nothing. */
+	function touchButton(id: string) {
+		const vendor = findVendorById(placeVendors, id);
+		if (!vendor || !isPlaceVendor(vendor) || !slidesInstruments(vendor)) return;
+		if (isExpanded && !isScale && selectedVendorId === id) return;
+		placeDefault.touch(audioLeaving);
+	}
+	/** An audio track on its way out: the finger slid off its button. */
+	let audioLeaving: Promise<void> | null = null;
+	const audioLeft = () => void (audioLeaving = audioPart.takeBack());
+	const touchEnd = (onFolder: boolean) => (onFolder ? placeDefault.keep() : placeDefault.takeBack());
+
+	/** The folders where the button opens: of its instruments where a tap would load one, else of what the switch shows. */
 	async function foldersIn(id: string): Promise<SlideChoice[]> {
 		const vendor = findVendorById(placeVendors, id);
 		if (!vendor || !isPlaceVendor(vendor)) return [];
 		const replacing = browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip();
-		const chosen = groupsForMode(browserModeStore.browseMode);
+		const chosen = slidesInstruments(vendor) ? PRESET_GROUPS : groupsForMode(browserModeStore.browseMode);
 		const groups = placeHas(vendor.vendorId, chosen) ? chosen : replacing ? [] : PRESET_GROUPS;
 		if (!groups.length) return [];
 		// The Place on screen is never the one dropped to make room.
@@ -1378,20 +1393,29 @@
 		let path = topOf(vendor);
 		let names = await adapter.foldersHolding(path, groups);
 		// Among samples a Place's root holds just its Samples folder, as in `loadCurrentLevel`.
-		if (groups === chosen && amongSamplesIn(browserModeStore.browseMode) && path.length === 0 && names.length === 1) {
+		if (groups !== PRESET_GROUPS && amongSamplesIn(browserModeStore.browseMode) && path.length === 0 && names.length === 1) {
 			path = [names[0]];
 			names = await adapter.foldersHolding(path, groups);
 		}
-		return names.map((name) => ({ name, path: [...path, name] }));
+		return names.map((name) => {
+			const inside = [...path, name];
+			const patch = groups === PRESET_GROUPS && tapLoadsDefault() ? sidebarStore.folderPatchOf(id, inside) : null;
+			return { name, path: inside, loads: patch?.name };
+		});
 	}
 
-	/** One of them chosen: the browser opens there, as if walked to. The button's patch is not loaded. */
+	/** One of them chosen: its own patch loads and the browser opens on it, or with none the browser opens there, as if walked to. */
 	function openFolder(id: string, path: string[]) {
 		const vendor = findVendorById(placeVendors, id);
 		if (!vendor) return;
+		const instruments = slidesInstruments(vendor);
+		const patch = instruments && isPlaceVendor(vendor) ? sidebarStore.folderPatchOf(id, path) : null;
+		if (patch) placeDefault.choose(vendor, patch);
 		isExpanded = true;
 		browserModeStore.isPersistent = true;
-		selectCategory(vendor, { at: path, verify: true });
+		if (instruments && browserModeStore.browseMode !== 'midi') browserModeStore.setBrowseMode('midi');
+		if (patch) openOnPatch(vendor, patch);
+		else selectCategory(vendor, { at: path, verify: true });
 	}
 
 	// ── What a folder button's tap loads (ADR-577) ──
@@ -1417,7 +1441,9 @@
 	}
 
 	function isDefault(p: Preset): boolean {
-		return currentIsPlace && sidebarStore.patchOf(selectedVendorId)?.fullPath === p.fullPath;
+		const { pickingFolder } = browserModeStore;
+		const patch = pickingFolder ? sidebarStore.folderPatchOf(selectedVendorId, pickingFolder) : sidebarStore.patchOf(selectedVendorId);
+		return currentIsPlace && patch?.fullPath === p.fullPath;
 	}
 
 	function defaultPress(p: Preset): PressOptions {
@@ -1444,6 +1470,13 @@
 	function pickPatch(p: Preset) {
 		const button = sidebarStore.byId(browserModeStore.pickingFor);
 		if (!button) return;
+		const folder = browserModeStore.pickingFolder;
+		if (folder) {
+			sidebarSetup.setFolderPatch(button.id, folder, patchFrom(p, currentPath));
+			handleClose();
+			sidebarSetup.back(button.id, `Letting go on ${folder.at(-1)} loads ${p.name}.`);
+			return;
+		}
 		setDefault(p);
 		handleClose();
 		sidebarSetup.back(button.id, `A tap on ${button.name} loads ${p.name}.`);
@@ -1466,8 +1499,10 @@
 		untrack(() => {
 			const vendor = findVendorById(placeVendors, at);
 			if (!vendor) return;
-			const held = sidebarStore.patchOf(at);
+			const folder = browserModeStore.pickingFolder;
+			const held = folder ? sidebarStore.folderPatchOf(at, folder) : sidebarStore.patchOf(at);
 			if (held) openOnPatch(vendor, held);
+			else if (folder) selectCategory(vendor, { at: folder, verify: true, prep: false });
 			else selectCategory(vendor, { prep: false });
 		});
 	});
@@ -1694,6 +1729,9 @@
 		openId={isExpanded && !isScale ? selectedVendorId : null}
 		{unavailable}
 		onTap={tapButton}
+		onTouch={touchButton}
+		onTouchEnd={touchEnd}
+		onAudioLeft={audioLeft}
 		{foldersIn}
 		onFolder={openFolder}
 		onClose={leaveBrowser}

@@ -12,7 +12,7 @@ import { browserNavigationStore } from '$lib/stores/v6/browserNavigationStore.sv
 import { settingsStore } from '$lib/stores/v6/settingsStore.svelte';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 import type { DefaultPatch, SidebarButton, SidebarEdit } from '$lib/types/sidebar';
-import { isInside, newAudioButton, newButtonId, newFolderButton } from '$lib/utils/sidebarButtons';
+import { isInside, newAudioButton, newButtonId, newFolderButton, withFolderPatch } from '$lib/utils/sidebarButtons';
 
 /** `at` while the page that adds a button shows. No button's id has a +. */
 export const ADD = '+';
@@ -29,9 +29,9 @@ class SidebarSetup {
 		this.removed = null;
 	}
 
-	/** Choose the patch this button's tap loads, in the browser. */
-	pick(id: string): void {
-		browserModeStore.pickButtonPatch(id);
+	/** Choose the patch this button's tap loads, or one of its folders does, in the browser. */
+	pick(id: string, folder: string[] | null = null): void {
+		browserModeStore.pickButtonPatch(id, folder);
 		settingsStore.stepAside();
 	}
 
@@ -67,6 +67,12 @@ class SidebarSetup {
 
 	setPatch(id: string, patch: DefaultPatch | null): void {
 		this.edit(id, { patch });
+	}
+
+	/** What letting go on `folder` in the button's slide-out loads; null just opens it. */
+	setFolderPatch(id: string, folder: string[], patch: DefaultPatch | null): void {
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'folder') this.edit(id, { folderPatches: withFolderPatch(button, folder, patch) });
 	}
 
 	/** Put the button before `before`, or at the end with null. */

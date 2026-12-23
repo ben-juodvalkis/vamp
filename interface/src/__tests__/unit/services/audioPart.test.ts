@@ -36,7 +36,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	vi.mocked(addTypeToTrack).mockReset().mockResolvedValue();
 	vi.mocked(openTypeWhenLanded).mockReturnValue(cancelView);
-	prepare.mockReset().mockResolvedValue({ trackPath: 'tracks/5', trackIndex: 5, wasCreated: true });
+	prepare.mockReset().mockResolvedValue({ trackPath: 'tracks/5', trackIndex: 5, wasCreated: true, requestId: 'made' });
 	live.selected = 'tracks/2';
 	live.empty = [];
 	live.tracks.clear();

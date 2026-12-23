@@ -88,6 +88,7 @@ from typing import Callable, Optional, Tuple
 
 from ._common import coerce_str, LOM_ERRORS
 from . import alc_resolver
+from .drum_vm_functions import DEVICE_TYPE_INSTRUMENT, device_type
 from .TrackMetadataComponent import (  # ADR-439: written here, on a load's ack path
     TRACK_PRESET_DATA_KEY,
     TRACK_PRESET_UNSET,
@@ -126,6 +127,10 @@ V3_TRACK_DUPLICATE_ADDRESS = "/looping/v3/track/duplicate"
 V3_TRACK_DUPLICATE_ACK_ADDRESS = "/looping/v3/track/duplicate/ack"
 V3_TRACK_DUPLICATE_NACK_ADDRESS = "/looping/v3/track/duplicate/nack"
 
+V3_TRACK_DISCARD_ADDRESS = "/looping/v3/track/discard"
+V3_TRACK_DISCARD_ACK_ADDRESS = "/looping/v3/track/discard/ack"
+V3_TRACK_DISCARD_NACK_ADDRESS = "/looping/v3/track/discard/nack"
+
 
 # --- error codes ----------------------------------------------------------
 
@@ -141,6 +146,11 @@ NEW_TRACK_TARGET = "new"
 NACK_LOAD_FAILED = "load-failed"
 NACK_NO_TRACK = "no-track"
 NACK_DUPLICATE_FAILED = "duplicate-failed"
+NACK_NOT_EMPTY = "not-empty"
+NACK_DISCARD_FAILED = "discard-failed"
+
+# How many of the tracks made with NEW_TRACK_TARGET can still be discarded.
+_MADE_MAX_ENTRIES = 8
 
 
 # --- LRU cache config -----------------------------------------------------
@@ -226,6 +236,9 @@ class TrackPrepareComponent:
         # request_id → (timestamp, address, args) of the last ack/nack.
         # Insertion-ordered for cheap LRU eviction.
         self._lru: "dict[str, Tuple[float, str, tuple]]" = {}
+        # request_id of a NEW_TRACK_TARGET prepare → (the track it made, the
+        # track that was selected before): what ``handle_discard`` may delete.
+        self._made: "dict[str, tuple]" = {}
         self._disconnected = False
         logger.info(
             "TrackPrepareComponent: ready (input_channel=%r, sequencer=%r)",
@@ -315,11 +328,17 @@ class TrackPrepareComponent:
                     "read song.tracks raised: %s: %s" % (type(e).__name__, e),
                 )
                 return
+            selected_index = self._selected_track_index(tracks)
             created = self._create(track_type, tracks, request_id)
             if created is None:
                 # _create already nacked.
                 return
             track, was_created, target_index = created
+            self._made[request_id] = (
+                track, None if selected_index is None else tracks[selected_index],
+            )
+            while len(self._made) > _MADE_MAX_ENTRIES:
+                self._made.pop(next(iter(self._made)))
         elif target_track_path:
             # Replace-instrument mode: load onto this exact track,
             # bypassing reuse-vs-create. Live swaps the instrument in the
@@ -540,6 +559,84 @@ class TrackPrepareComponent:
             self._clear_all_clips(tracks_post[new_index], new_path)
 
         self._ack_duplicate(request_id, new_path)
+
+    # --- discard handler -------------------------------------------------
+
+    def handle_discard(self, args, source_addr) -> None:
+        """``[request_id, made_by]`` — delete the track that the prepare
+        ``made_by`` created (ADR-585): a finger that touched a sidebar
+        button and left it.
+
+        The track is named by the request that made it, never by index: an
+        index can have come to mean another track by the time this arrives,
+        and Live keeps no undo step for a delete from here. For the same
+        reason a track that has come to hold anything stays: a clip, a take
+        waiting for its bar, or an instrument. An audio button's own effect
+        does not count.
+        """
+        if self._disconnected:
+            return
+        request_id = _coerce_str(args[0]) if len(args) == 2 else ""
+        if not request_id:
+            logger.warning("TrackPrepareComponent: malformed discard %r; dropping", args)
+            return
+        cached = self._lru_get(request_id)
+        if cached is not None:
+            self._emit(*cached)
+            return
+
+        made_by = _coerce_str(args[1])
+        made = self._made.get(made_by)
+        if made is None:
+            self._reply_discard(request_id, NACK_NO_TRACK, "no track made by %r" % made_by)
+            return
+        track, selected_before = made
+        try:
+            tracks = list(self._song.tracks)
+            index = self._index_in(tracks, track)
+            if index is None:
+                self._reply_discard(request_id, NACK_NO_TRACK, "already gone")
+                return
+            if self._holds_something(track):
+                self._reply_discard(request_id, NACK_NOT_EMPTY, "tracks/%d is in use" % index)
+                return
+            was_selected = self._selected_track_index(tracks) == index
+            self._song.delete_track(index)
+        except _LOM_ERRORS as e:
+            # Unreadable is not known to be empty; and Live refuses to
+            # delete a set's last track.
+            self._reply_discard(request_id, NACK_DISCARD_FAILED, "%s: %s" % (type(e).__name__, e))
+            return
+        self._made.pop(made_by, None)
+        logger.info("TrackPrepareComponent: discarded tracks/%d", index)
+        if was_selected and selected_before is not None:
+            self._select_track(selected_before)
+        self._reply_discard(request_id)
+
+    def _reply_discard(self, request_id: str, code: str = "", detail: str = "") -> None:
+        address = V3_TRACK_DISCARD_NACK_ADDRESS if code else V3_TRACK_DISCARD_ACK_ADDRESS
+        payload = (request_id, code, detail[:160]) if code else (request_id,)
+        self._lru_put(request_id, address, payload)
+        self._emit(address, payload)
+
+    @staticmethod
+    def _holds_something(track) -> bool:
+        """Whether deleting ``track`` could lose anything. Raises when Live
+        will not say, unlike ``_track_has_any_clips``."""
+        if any(slot.has_clip or slot.is_triggered for slot in track.clip_slots):
+            return True
+        if len(track.arrangement_clips) > 0:
+            return True
+        return any(device_type(d) == DEVICE_TYPE_INSTRUMENT for d in track.devices)
+
+    @staticmethod
+    def _index_in(tracks, track) -> Optional[int]:
+        """Where ``track`` is now, by LOM identity (see ``_selected_track_index``)."""
+        wanted = _safe_int_id(track) if _safe_int_id is not None else None
+        for i, t in enumerate(tracks):
+            if t is track or (wanted is not None and _safe_int_id(t) == wanted):
+                return i
+        return None
 
     def _clear_all_clips(self, track, track_path: str) -> None:
         """Delete every clip on ``track``.

@@ -171,3 +171,11 @@ describe('the patch a new user starts with', () => {
 		expect(starterPatch([tree('FX', [item('Whoosh', { kind: 'sample' })])])).toBeNull();
 	});
 });
+
+it('folder patches are saved with their button, without any that are not one', () => {
+	const kept = { path: ['Warm'], patch: patch('Sub') };
+	const change = { op: 'edit', id: 'b1', set: { folderPatches: [kept, { path: [], patch: patch('Sub') }, { path: ['Hard'], patch: 3 }] } };
+	expect(parseSidebarChange(change)).toEqual({ op: 'edit', id: 'b1', set: { folderPatches: [kept] } });
+	writeSidebar(sidebarFile, [{ ...bass, folderPatches: [{ ...kept, patch: { ...kept.patch, missing: true } }] }]);
+	expect(readSidebar(sidebarFile)).toEqual([{ ...bass, folderPatches: [kept] }]);
+});

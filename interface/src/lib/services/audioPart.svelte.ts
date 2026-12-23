@@ -18,7 +18,7 @@ import { logger } from '$lib/utils/logger';
 import { addTypeToTrack } from './chainEffects.svelte';
 import { openTypeView, openTypeWhenLanded } from './effectView.svelte';
 import { setTrackInput, setTrackName } from './trackCommands';
-import { NEW_TRACK_TARGET, prepareForPreset } from './trackPreparation';
+import { discardTrack, NEW_TRACK_TARGET, prepareForPreset } from './trackPreparation';
 
 /** The store follows a new track by a moment: until then a second tap is known from here. */
 const SETTLE_MS = 2000;
@@ -28,8 +28,25 @@ class AudioPart {
 	pending = $state.raw<string | null>(null);
 	private last: { id: string; at: number } | null = null;
 
-	async tap(button: AudioButton): Promise<void> {
-		if (this.pending) return;
+	/** The last tap still at work, and the request that made its track, if it made one. */
+	private running: Promise<void> = Promise.resolve();
+	private made: string | null = null;
+
+	tap(button: AudioButton): Promise<void> {
+		if (this.pending) return this.running;
+		this.made = null;
+		return (this.running = this.start(button));
+	}
+
+	/** The finger that tapped slid off to something else (ADR-585): the track that tap made goes, while it is empty. */
+	async takeBack(): Promise<void> {
+		await this.running;
+		const { made } = this;
+		this.made = null;
+		if (made && (await discardTrack(made))) this.last = null;
+	}
+
+	private async start(button: AudioButton): Promise<void> {
 		if (this.last?.id === button.id && Date.now() - this.last.at < SETTLE_MS) return;
 		const ready = this.readyTrack(button);
 		if (ready) {
@@ -41,7 +58,8 @@ class AudioPart {
 		this.pending = button.id;
 		let cancelView = () => {};
 		try {
-			const { trackPath } = await prepareForPreset('audio', '', NEW_TRACK_TARGET);
+			const { trackPath, requestId } = await prepareForPreset('audio', '', NEW_TRACK_TARGET);
+			this.made = requestId;
 			this.last = { id: button.id, at: Date.now() };
 			setTrackName(trackPath, button.name);
 			this.route(trackPath, button);
@@ -76,6 +94,8 @@ class AudioPart {
 	_resetForTests(): void {
 		this.pending = null;
 		this.last = null;
+		this.made = null;
+		this.running = Promise.resolve();
 	}
 }
 

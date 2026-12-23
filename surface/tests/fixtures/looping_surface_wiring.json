@@ -558,6 +558,10 @@
    "TrackPrepareComponent.handle_duplicate"
   ],
   [
+   "/looping/v3/track/discard",
+   "TrackPrepareComponent.handle_discard"
+  ],
+  [
    "/looping/probe/schedule_run",
    "SchedulerProbe.handle_schedule_run"
   ],

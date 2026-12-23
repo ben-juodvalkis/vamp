@@ -19,6 +19,12 @@ export type DefaultPatch = Pick<
 export const SIDEBAR_COLORS = ['pink', 'orange', 'yellow', 'green', 'teal', 'blue', 'violet', 'magenta', 'grey'] as const;
 export type SidebarColor = (typeof SIDEBAR_COLORS)[number];
 
+/** What letting go on a folder in a button's slide-out loads (ADR-585): the folder's path in the Place, and its patch. */
+export interface FolderPatch {
+	path: string[];
+	patch: DefaultPatch;
+}
+
 /** A folder of sounds: one of Live's Places, categories or Collections. */
 export interface FolderButton {
 	id: string;
@@ -31,6 +37,8 @@ export interface FolderButton {
 	folder: string[];
 	/** What a tap loads; null just opens. */
 	patch: DefaultPatch | null;
+	/** What the folders it slides out load; one that is not here just opens. */
+	folderPatches?: FolderPatch[];
 	/** A new user's first button, whose patch the Mac picks once it has read the folder. */
 	starter?: true;
 }
@@ -50,7 +58,7 @@ export interface AudioButton {
 export type SidebarButton = FolderButton | AudioButton;
 
 /** What an edit may change; the kind, the id and the Place stay. */
-export type SidebarEdit = Partial<Pick<FolderButton, 'name' | 'color' | 'folder' | 'patch'> & Pick<AudioButton, 'input' | 'effect'>>;
+export type SidebarEdit = Partial<Pick<FolderButton, 'name' | 'color' | 'folder' | 'patch' | 'folderPatches'> & Pick<AudioButton, 'input' | 'effect'>>;
 
 /**
  * One change to the sidebar (ADR-579). Each names what it touches, and the

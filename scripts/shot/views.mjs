@@ -58,6 +58,16 @@ const SET_DEFAULT = [
 	{ press: presetTile('Crystal Fifths'), ms: 700 }
 ];
 
+/** The same patch made what letting go on Synth's Lead loads, on Synth's page in Settings (ADR-585). */
+const SET_FOLDER_PATCH = [
+	OPEN_SIDEBAR_SETUP,
+	{ click: sidebarRow('Synth') },
+	{ click: '[data-folder="Lead"]' },
+	{ click: '.folder-tile:has-text("Bright")' },
+	{ click: presetTile('Crystal Fifths') },
+	{ wait: 400 }
+];
+
 /** What was loaded lately, for the browser's Recent. */
 const RECENTS = {
 	'looping:recentInstruments:v3': JSON.stringify(
@@ -172,6 +182,16 @@ export const VIEWS = {
 		description: 'A finger on Synth, slid onto a folder in its slide-out (ADR-585). Needs --fixture-data.',
 		prefs: {},
 		steps: [{ drag: railPlace('Synth'), by: [230, 0], keep: true }]
+	},
+	'sidebar-folder-patches': {
+		description: 'Synth\'s page: what letting go on each of its folders loads (ADR-585). Needs --fixture-data.',
+		prefs: {},
+		steps: [...SET_FOLDER_PATCH]
+	},
+	'sidebar-slide-loads': {
+		description: 'A finger down on Key, slid on to Synth: its folders are out, Lead with a patch of its own (ADR-585). Needs --fixture-data.',
+		prefs: {},
+		steps: [...SET_FOLDER_PATCH, { click: '[data-debug="settings-close"]' }, { wait: 300 }, { drag: railPlace('Key'), by: [40, 90], keep: true }, { wait: 400 }]
 	},
 	'sidebar-list': {
 		description: 'Settings → Sidebar as it opens: the buttons in their order.',
@@ -1352,14 +1372,14 @@ export const TOURS = {
 				description: 'Settings on a phone (393x852): the list of sections, the theme at its foot',
 				viewport: { width: 393, height: 852 },
 				layout: false,
-				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-back"]' }]
+				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-close"]' }]
 			},
 			{
 				name: 'settings-phone-section',
 				description: 'Settings on a phone: one section (Grooves), with a way back',
 				viewport: { width: 393, height: 852 },
 				layout: false,
-				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-back"]' }, { click: '[data-tab="grooves"]' }]
+				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-close"]' }, { click: '[data-tab="grooves"]' }]
 			}
 		]
 	}

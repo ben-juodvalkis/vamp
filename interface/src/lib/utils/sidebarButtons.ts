@@ -8,6 +8,7 @@ import type {
 	AudioButton,
 	DefaultPatch,
 	FolderButton,
+	FolderPatch,
 	SidebarButton,
 	SidebarChange,
 	SidebarColor,
@@ -61,8 +62,8 @@ function edited(button: SidebarButton, set: SidebarEdit): SidebarButton {
 		const { input = button.input, effect = button.effect } = set;
 		return { ...button, name, color, input, effect };
 	}
-	const { folder = button.folder, patch = button.patch } = set;
-	const next = { ...button, name, color, folder, patch };
+	const { folder = button.folder, patch = button.patch, folderPatches = button.folderPatches } = set;
+	const next = { ...button, name, color, folder, patch, ...(folderPatches ? { folderPatches } : {}) };
 	// Chosen by the player now: the Mac no longer fills it in.
 	if ('patch' in set || 'folder' in set) delete next.starter;
 	return next;
@@ -98,4 +99,10 @@ export function patchFrom(preset: Preset, folder: readonly string[]): DefaultPat
 /** Whether two folder paths are the same folder. */
 export function sameFolder(a: readonly string[], b: readonly string[]): boolean {
 	return a.length === b.length && isInside(a, b);
+}
+
+/** The button's folder patches with `path`'s set to `patch`; null takes it off. */
+export function withFolderPatch(button: FolderButton, path: readonly string[], patch: DefaultPatch | null): FolderPatch[] {
+	const rest = (button.folderPatches ?? []).filter((f) => !sameFolder(f.path, path));
+	return patch ? [...rest, { path: [...path], patch }] : rest;
 }

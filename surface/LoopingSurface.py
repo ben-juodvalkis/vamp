@@ -197,6 +197,7 @@ from .components.SequencerComponent import (
 from .components.TrackPrepareComponent import (
     TrackPrepareComponent,
     V3_TRACK_PREPARE_ADDRESS,
+    V3_TRACK_DISCARD_ADDRESS,
     V3_TRACK_DUPLICATE_ADDRESS,
 )
 from .components.SimplerLoadComponent import (
@@ -2186,6 +2187,10 @@ class LoopingSurface(ControlSurface):
             self._transport.add_handler(
                 V3_TRACK_DUPLICATE_ADDRESS,
                 self._track_prepare_component.handle_duplicate,
+            )
+            self._transport.add_handler(
+                V3_TRACK_DISCARD_ADDRESS,
+                self._track_prepare_component.handle_discard,
             )
 
     def _setup_scheduler_probe(self) -> None:

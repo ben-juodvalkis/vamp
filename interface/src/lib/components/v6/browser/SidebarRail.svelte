@@ -3,12 +3,13 @@
   their order, set up in Settings → Sidebar (ADR-580). Recent is in the open
   browser's bar (ADR-584).
 
-  A folder button answers when the finger lifts: held or slid from, its
-  folders slide out beside it, and a lift on one opens it (ADR-585,
-  `slideOut.svelte.ts`). The phone has no room beside it, so there it only
-  taps. Any other button answers at touch-down. A sidebar too long for the screen scrolls,
-  so there it answers on release (the rule the strips' mute follows, ADR-427
-  addendum 2). While a button's patch is being picked nothing here plays, and
+  One press covers the whole sidebar (ADR-585, `slideOut.svelte.ts`): touching
+  a button makes its track, the finger can slide on to another button, a
+  folder button's folders slide out beside it, and what it lifts on is what
+  loads. An audio button pressed directly does all it does at touch-down. The
+  phone has no room beside its sidebar, so there a button only taps. A sidebar
+  too long for the screen scrolls, so there nothing happens before the release
+  (the rule the strips' mute follows, ADR-427 addendum 2). While a button's patch is being picked nothing here plays, and
   the slot at the top is the X alone.
 -->
 <script lang="ts">
@@ -33,6 +34,9 @@
 		openId,
 		unavailable,
 		onTap,
+		onTouch,
+		onTouchEnd,
+		onAudioLeft,
 		foldersIn,
 		onFolder,
 		onClose,
@@ -45,6 +49,12 @@
 		unavailable: (button: SidebarButton) => boolean;
 		/** A button tapped to play. */
 		onTap: (id: string) => void;
+		/** A finger on a folder button, before it has chosen anything. */
+		onTouch: (id: string) => void;
+		/** The finger lifted: whether on a folder button or a folder of one. Resolves once a track it leaves behind has gone. */
+		onTouchEnd: (onFolder: boolean) => Promise<void>;
+		/** The finger slid off the audio button it had tapped. */
+		onAudioLeft: () => void;
 		/** The folders a folder button slides out. */
 		foldersIn: (id: string) => Promise<readonly SlideChoice[]>;
 		/** One of them chosen. */
@@ -73,7 +83,26 @@
 		void tick().then(measure);
 	});
 
-	const slide = new SlideOut((id) => foldersIn(id));
+	const slide = new SlideOut(
+		(id) => foldersIn(id),
+		(id) => {
+			leaveAudio();
+			onTouch(id);
+		}
+	);
+	/** The finger is still on the audio button that answered it at touch-down. */
+	let onAudio = false;
+	function leaveAudio() {
+		if (onAudio) onAudioLeft();
+		onAudio = false;
+	}
+	/** The finger the slide-out follows. */
+	let finger: number | null = null;
+	const buttonBoxes = () =>
+		[...(rail?.querySelectorAll<HTMLElement>('[data-sidebar-button]') ?? [])].map((node) => ({
+			id: node.dataset.sidebarButton!,
+			box: node.getBoundingClientRect()
+		}));
 	const slideFrom = $derived(sidebarStore.byId(slide.id));
 	let phone = $state(false);
 	$effect(() => {
@@ -84,7 +113,7 @@
 		const { id } = button;
 		if (picking) return { disabled: true };
 		const touchAction = scrolls ? 'pan-y' : 'none';
-		if (phone || button.kind === 'audio') return { onPress: () => onTap(id), fireOn: scrolls ? 'up' : 'down', touchAction };
+		if (phone) return { onPress: () => onTap(id), fireOn: scrolls ? 'up' : 'down', touchAction };
 		return {
 			touchAction,
 			slop: Infinity,
@@ -92,15 +121,30 @@
 			onPress: ({ pointerType }) => {
 				if (pointerType === 'key') onTap(id);
 			},
-			onDown: ({ x, event }) => {
-				const node = event?.target instanceof Element ? event.target.closest('[data-sidebar-button]') : null;
-				if (node) slide.down(id, node.getBoundingClientRect(), x);
+			onDown: ({ pointerId, x }) => {
+				if (finger !== null) return;
+				finger = pointerId;
+				slide.down(id, buttonBoxes(), x);
+				if (scrolls) return;
+				onAudio = button.kind === 'audio';
+				if (onAudio) onTap(id);
+				else onTouch(id);
 			},
-			onRelease: ({ reason, event }) => {
-				if (reason !== 'up' || !(event instanceof MouseEvent)) return slide.close();
-				const chosen = slide.up(event.clientX, event.clientY);
-				if (chosen === 'tap') onTap(id);
-				else if (chosen) onFolder(id, chosen.path);
+			onRelease: ({ pointerId, reason, event }) => {
+				if (finger !== pointerId) return;
+				finger = null;
+				const end = reason === 'up' && event instanceof MouseEvent ? slide.up(event.clientX, event.clientY) : null;
+				slide.close();
+				if (!end) leaveAudio();
+				const answered = onAudio;
+				onAudio = false;
+				const audio = sidebarStore.byId(end?.id)?.kind === 'audio';
+				const settled = onTouchEnd(!!end && !audio);
+				if (!end || answered) return;
+				if (end.choice) onFolder(end.id, end.choice.path);
+				// Its track is made once the one the touch made has gone: that moves the tracks past it.
+				else if (audio) void settled.then(() => onTap(end.id));
+				else onTap(end.id);
 			}
 		};
 	}
@@ -109,7 +153,7 @@
 	const nameSize = (name: string) => Math.max(11, Math.min(17, 150 / Math.max(...name.split(/\s+/).map((w) => w.length))));
 </script>
 
-<svelte:window onpointermove={(e) => slide.id && slide.move(e.clientX, e.clientY)} />
+<svelte:window onpointermove={(e) => e.pointerId === finger && slide.move(e.clientX, e.clientY)} />
 
 <div class="vendor-buttons places-rail" class:expanded role="group" aria-label="Sidebar" bind:this={rail}>
 	<!-- The first slot: Record, or while the browser is open its X and Lock. -->
@@ -140,7 +184,7 @@
 			class="selection-button category-button"
 			class:audio-button={button.kind === 'audio'}
 			class:selected={openId === button.id}
-			class:sliding={slide.layout !== null && slide.id === button.id}
+			class:sliding={slide.asked && slide.id === button.id}
 			class:unavailable={unavailable(button)}
 			class:is-pending={audioPart.pending === button.id}
 			style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}
@@ -174,6 +218,7 @@
 		{#each slide.choices.slice(0, fits) as choice, i (choice.name)}
 			<div class="slide-tile" class:over={slide.over === i} style:font-size="{nameSize(choice.name)}px">
 				<span>{choice.name}</span>
+				{#if choice.loads}<small>{choice.loads}</small>{/if}
 			</div>
 		{/each}
 	</div>
@@ -264,7 +309,8 @@
 
 	/* ── The slide-out (ADR-585) ── */
 	.selection-button.sliding { background: var(--category-color); }
-	.selection-button.sliding .category-name { color: var(--flat-clip-text); }
+	.selection-button.sliding .category-name,
+	.selection-button.sliding .audio-button-icon { color: var(--flat-clip-text); }
 	/* Over the open browser and the status strip; the finger is the button's. */
 	.slide-shade,
 	.slide-out {
@@ -279,7 +325,8 @@
 	.slide-out { display: grid; }
 	.slide-tile {
 		display: grid;
-		place-items: center;
+		place-content: center;
+		gap: 4px;
 		padding: 6px;
 		border: 2px solid var(--category-color);
 		border-radius: 2px;
@@ -294,6 +341,17 @@
 		max-width: 100%;
 		overflow-wrap: anywhere;
 	}
+	.slide-tile small {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		font-size: 11px;
+		font-weight: 400;
+		color: var(--label);
+	}
+	.slide-tile.over small { color: inherit; }
 	.slide-tile.over {
 		background: var(--category-color);
 		color: var(--flat-clip-text);

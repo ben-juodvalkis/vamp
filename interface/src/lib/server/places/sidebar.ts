@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 import { DEVICE_PRESETS } from '$lib/config/devicePresets';
-import { SIDEBAR_COLORS, type AudioButton, type DefaultPatch, type SidebarButton, type SidebarChange, type SidebarColor, type SidebarEdit } from '$lib/types/sidebar';
+import { SIDEBAR_COLORS, type AudioButton, type DefaultPatch, type FolderPatch, type SidebarButton, type SidebarChange, type SidebarColor, type SidebarEdit } from '$lib/types/sidebar';
 import { logger } from '$lib/utils/logger';
 import { loadsAsInstrument } from '$lib/utils/placeKinds';
 import { SIDEBAR_NAME_MAX, newFolderButton } from '$lib/utils/sidebarButtons';
@@ -39,6 +39,15 @@ export function parsePatch(value: unknown): DefaultPatch | null {
 	return ['name', 'path', 'fullPath', 'type'].every((f) => isText(patch[f])) && patch.name ? (patch as DefaultPatch) : null;
 }
 
+/** `value` as a button's folder patches, without any that are not one. */
+function parseFolderPatches(value: unknown): FolderPatch[] {
+	return (Array.isArray(value) ? value : []).flatMap((entry) => {
+		const { path, patch: saved } = asRecord(entry);
+		const patch = parsePatch(saved);
+		return patch && texts(path).length ? [{ path: texts(path), patch }] : [];
+	});
+}
+
 /** `value` as a button; null when it is not one. */
 export function parseButton(value: unknown): SidebarButton | null {
 	const v = asRecord(value);
@@ -49,7 +58,8 @@ export function parseButton(value: unknown): SidebarButton | null {
 		return { ...base, kind: 'audio', input: isText(v.input) ? v.input : '', effect: isEffect(v.effect) ? v.effect : '' };
 	}
 	if (v.kind !== 'folder' || !isText(v.place) || !v.place) return null;
-	return { ...base, kind: 'folder', place: v.place, folder: texts(v.folder), patch: parsePatch(v.patch), ...(v.starter === true ? { starter: true } : {}) };
+	const folderPatches = parseFolderPatches(v.folderPatches);
+	return { ...base, kind: 'folder', place: v.place, folder: texts(v.folder), patch: parsePatch(v.patch), ...(folderPatches.length ? { folderPatches } : {}), ...(v.starter === true ? { starter: true } : {}) };
 }
 
 /** `value` as a change; a string says what is wrong with it. */
@@ -81,6 +91,7 @@ export function parseSidebarChange(value: unknown): SidebarChange | string {
 		set.patch = from.patch === null ? null : parsePatch(from.patch);
 		if (from.patch !== null && !set.patch) return 'patch must have a name, path, fullPath and type';
 	}
+	if ('folderPatches' in from) set.folderPatches = parseFolderPatches(from.folderPatches);
 	if ('input' in from) {
 		if (!isText(from.input)) return 'input must be a name, or blank';
 		set.input = from.input;

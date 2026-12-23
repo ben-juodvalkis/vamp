@@ -15,7 +15,7 @@
 	import { trackInk } from '$lib/utils/formatters/trackFormatters';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
 	import { groupCounts } from '$lib/utils/placeKinds';
-	import { newFolderButton, SIDEBAR_NAME_MAX } from '$lib/utils/sidebarButtons';
+	import { newFolderButton, sameFolder, SIDEBAR_NAME_MAX } from '$lib/utils/sidebarButtons';
 	import { sidebarSetup as actions } from './sidebarActions.svelte';
 	import { sourceGroups, sourceLine } from './sidebarSources';
 
@@ -76,6 +76,20 @@
 		const adapter = getAdapter(placeVendorId(place.id)) as PlacesAdapter;
 		void Promise.all([...folder, ''].map((_, i) => adapter.allFolders(folder.slice(0, i)))).then((found) => {
 			if (mine === reading) levels = found;
+		});
+	});
+	/** The folders the button slides out (ADR-585): those with instruments, where it opens. */
+	let slideFolders = $state.raw<string[]>([]);
+	let readingSlide = 0;
+	$effect(() => {
+		const mine = ++readingSlide;
+		if (button?.kind !== 'folder' || !place) {
+			slideFolders = [];
+			return;
+		}
+		const adapter = getAdapter(placeVendorId(place.id)) as PlacesAdapter;
+		void adapter.foldersHolding(button.folder, ['instruments', 'kits']).then((found) => {
+			if (mine === readingSlide) slideFolders = found;
 		});
 	});
 	const folderGone = $derived(
@@ -158,6 +172,25 @@
 		<p>This folder holds no instruments, so a tap just opens it.</p>
 	{:else if b.starter && !b.patch}
 		<p>Vamp picks one as soon as the Mac has read the folder.</p>
+	{/if}
+
+	{#if slideFolders.length}
+		<h4>Letting go on a folder loads</h4>
+		<p class="lead">Hold the button in the sidebar and slide to a folder. One without a patch just opens.</p>
+		<div class="sources" role="group" aria-label="Letting go on a folder loads">
+			{#each slideFolders as name (name)}
+				{@const path = [...b.folder, name]}
+				{@const patch = b.folderPatches?.find((f) => sameFolder(f.path, path))?.patch}
+				<div class="folder-patch">
+					<button class="source" data-folder={name} onclick={() => actions.pick(b.id, path)}>
+						<span class="source-text">{name}<small>{patch ? (patch.missing ? `${patch.name} (not found now)` : patch.name) : 'Choose a patch…'}</small></span>
+					</button>
+					{#if patch}
+						<button class="chip" aria-label="{name}: load nothing" onclick={() => actions.setFolderPatch(b.id, path, null)}>Clear</button>
+					{/if}
+				</div>
+			{/each}
+		</div>
 	{/if}
 {/snippet}
 
@@ -368,6 +401,13 @@
 		touch-action: manipulation;
 		cursor: pointer;
 	}
+	.lead { margin-bottom: var(--spacing-sm); }
+	.folder-patch {
+		display: flex;
+		gap: var(--spacing-xs);
+		min-width: 0;
+	}
+	.folder-patch .source { flex: 1; }
 	.source-bar {
 		flex: none;
 		align-self: stretch;
