@@ -6,7 +6,9 @@ supersede ADR-485's "the FX section is the chain" as the section's default
 face; the chain and its palette (ADR-523, ADR-548) stay, one tap away.
 Amended by ADR-569: a + in the corner opens the palette over the rows,
 and ADR-576: the chain strip over them lists every device (ADR-570 before it).
-ADR-581 made Guitar and Bass one place, two units wide.
+ADR-581 made Guitar and Bass one place, two units wide. Since 2026-12-22
+(Ben) an audio track leads with Pedal, then Guitar/Bass, one unit each;
+Saturator has Pedal's old place on every track, and Roar comes before Drum.
 
 ## Context
 The chain (ADR-485) looks right but costs too much to play: an effect is a

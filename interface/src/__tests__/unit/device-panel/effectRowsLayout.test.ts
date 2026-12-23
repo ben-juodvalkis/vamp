@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EFFECT_ROWS, LEAD, ROW_UNITS } from '$lib/components/v6/device-panel/effectRowsLayout';
+import { ampFace, EFFECT_ROWS, LEAD, ROW_UNITS } from '$lib/components/v6/device-panel/effectRowsLayout';
 import { controlFor } from '$lib/components/v6/device-panel/deviceControls';
 
 describe('effect rows (ADR-563)', () => {
@@ -14,6 +14,16 @@ describe('effect rows (ADR-563)', () => {
 
 	it('puts Utility at the bottom row\'s right end, one row tall', () => {
 		expect(EFFECT_ROWS.find((p) => p.type === 'utility')).toMatchObject({ row: 2, col: ROW_UNITS, span: 1 });
+	});
+
+	it('leads an audio track with Pedal, and has Saturator then Roar then Drum on every track', () => {
+		expect(LEAD.audio.map((p) => [p.type, p.col])).toEqual([['pedal', 1], ['guitar', 2]]);
+		expect(EFFECT_ROWS.filter((p) => p.row === 1).slice(-3).map((p) => p.type)).toEqual(['saturator', 'roar', 'drum']);
+	});
+
+	it('names and colours a loaded Guitar/Bass for the amp that is on', () => {
+		expect(ampFace(0)).toEqual({ label: 'Guitar', ink: '#ffa529' });
+		expect(ampFace(127)).toEqual({ label: 'Bass', ink: '#886ce4' });
 	});
 
 	it('places no two effects on one cell', () => {

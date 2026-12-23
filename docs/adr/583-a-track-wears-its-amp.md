@@ -20,6 +20,8 @@ amp, so every control moved on a switch.
 - **The view's sections never move.** Amp, Gain, the middle, and Tone at the
   right, its three knobs in one column. The middle is the Spring/Room and
   Tremolo pads on the guitar, and Bass Mix across the same width on the bass.
+- **The effect rows' Guitar/Bass place reads Guitar in orange or Bass in
+  purple** once a rack is loaded; its slider is Gain on both.
 - **One Gain, macro 1, for both amps**, in the view and on the tile. The rack
   sends it to both.
 

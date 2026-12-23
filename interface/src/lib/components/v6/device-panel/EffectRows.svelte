@@ -14,13 +14,14 @@
 	 * Laid out by Ben in the Effect rows planner (2026-12-11): twelve
 	 * units across, an effect one or two of them wide, Utility one of them
 	 * at the top row's right end. The top row's first two
-	 * places follow the track: Guitar/Bass on an audio track, Random
+	 * places follow the track: Pedal and Guitar/Bass on an audio track, Random
 	 * and Arp on a MIDI one.
 	 *
 	 * Each place names itself inside its control, at the foot, as plain
 	 * text (Ben, 2026-12-11): it is no switch. Device On is the central
 	 * view's power button (ADR-564). A place is drawn in its family's ink,
-	 * the palette chips' (dynamics gold, tone azure, …), not the track's.
+	 * the palette chips' (dynamics gold, tone azure, …), not the track's;
+	 * a loaded Guitar/Bass in its amp's name and colour (`ampFace`).
 	 */
 	import type { Component } from 'svelte';
 	import { setContext } from 'svelte';
@@ -59,7 +60,8 @@
 	import { landingEffects } from '$lib/stores/v6/landingEffects.svelte';
 	import ChainPalette from './chain/ChainPalette.svelte';
 	import { effectInkHex, type PaletteKind } from '$lib/services/effectPalette';
-	import { EFFECT_ROWS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
+	import { GUITAR_BASS } from './deviceControls';
+	import { ampFace, EFFECT_ROWS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
 
 	interface Props {
 		/** Show the whole chain in place of the rows. */
@@ -192,6 +194,14 @@
 		return selectedTrackStore.getFxGridSlot(type, scopeKey);
 	}
 
+	/** A place's name and ink: its type's, or a loaded Guitar/Bass rack's amp. */
+	function faceOf(place: RowPlace, device: DeviceRecord | null | undefined): { label?: string; ink?: string } {
+		if (place.type === 'guitar' && device) {
+			return ampFace(selectedTrackStore.paramValueArmed(selectedTrackStore.paramPath(device, GUITAR_BASS.chain)));
+		}
+		return { label: place.label, ink: effectInkHex(place.type) };
+	}
+
 	function isOn(type: DeviceTypeKey): boolean {
 		const device = slotOf(type).device;
 		if (!device) return false;
@@ -217,6 +227,7 @@
 	{#each places as place (place.type)}
 		{@const slot = slotOf(place.type)}
 		{@const tile = tileOf(place.type)}
+		{@const face = faceOf(place, slot.device)}
 		<div
 			class="place"
 			class:ghost={slot.state === 'ghost'}
@@ -224,10 +235,10 @@
 			class:off={!!slot.device && !isOn(place.type)}
 			style:grid-row={place.row + 1}
 			style:grid-column="{place.col} / span {place.span}"
-			style:--family-ink={effectInkHex(place.type)}
+			style:--family-ink={face.ink}
 			data-effect={place.type}
 		>
-			<TileInk ink={effectInkHex(place.type)} narrow={place.span === 1}>
+			<TileInk ink={face.ink} narrow={place.span === 1}>
 				<div class="face" role="presentation">
 					{#if tile}
 						<tile.Tile device={slot.device} position={tile.position} />
@@ -237,7 +248,7 @@
 				</div>
 			</TileInk>
 			<div class="name-tag">
-				<span class="name" lang="en">{place.label}</span>
+				<span class="name" lang="en">{face.label}</span>
 			</div>
 		</div>
 	{/each}

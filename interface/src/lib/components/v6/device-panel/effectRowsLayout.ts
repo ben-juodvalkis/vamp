@@ -6,6 +6,8 @@
  * right end.
  */
 import type { DeviceTypeKey } from '$lib/config/fxGridLayout';
+import constants from '$config/constants.json';
+import { isBassChain } from './deviceControls';
 
 export interface RowPlace {
 	type: DeviceTypeKey;
@@ -29,6 +31,7 @@ export const LABELS: Partial<Record<DeviceTypeKey, string>> = {
 	filter: 'Filter',
 	drum: 'Drum',
 	pedal: 'Pedal',
+	saturator: 'Saturator',
 	roar: 'Roar',
 	tremolo: 'Trem',
 	chorus: 'Chorus',
@@ -53,25 +56,28 @@ function row(r: number, from: number, items: [DeviceTypeKey, number][]): RowPlac
 	});
 }
 
-/** The top row's first two units follow the track: the amps on audio, a pair of MIDI effects on MIDI. */
+/** The top row's first two units follow the track: Pedal and the amps on audio, a pair of MIDI effects on MIDI. */
 export const LEAD: { audio: RowPlace[]; midi: RowPlace[] } = {
-	audio: row(1, 1, [['guitar', 2]]),
+	audio: row(1, 1, [
+		['pedal', 1],
+		['guitar', 1]
+	]),
 	midi: row(1, 1, [
 		['random', 1],
 		['arpeggiator', 1]
 	])
 };
 
-/** Every place but the lead (columns 1–2 of the top row). Ben's layout of 2026-12-11, 17:17. */
+/** Every place but the lead (columns 1–2 of the top row). Ben's layout of 2026-12-11, 17:17; Saturator in Pedal's place and Roar before Drum since 2026-12-22. */
 export const EFFECT_ROWS: RowPlace[] = [
 	...row(1, 3, [
 		['squash', 1],
 		['ott', 1],
 		['eq', 2],
 		['filter', 2],
-		['pedal', 1],
-		['drum', 1],
-		['roar', 1]
+		['saturator', 1],
+		['roar', 1],
+		['drum', 1]
 	]),
 	...row(2, 1, [
 		['tremolo', 2],
@@ -84,6 +90,13 @@ export const EFFECT_ROWS: RowPlace[] = [
 		['utility', 1]
 	])
 ];
+
+/** The Guitar/Bass place's name and ink while a rack is loaded: the amp its switch is on (ADR-583). */
+export function ampFace(chain: number | undefined): { label: string; ink: string } {
+	return isBassChain(chain)
+		? { label: 'Bass', ink: constants.vendors.amps.bass.color }
+		: { label: 'Guitar', ink: constants.vendors.amps.guitar.color };
+}
 
 /** Utility's place, which the Chain button sits on. */
 export const UTILITY_PLACE = EFFECT_ROWS.find((p) => p.type === 'utility')!;

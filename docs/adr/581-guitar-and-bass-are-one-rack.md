@@ -17,7 +17,7 @@ app listed neither the file nor its switch, so a sidebar button could not load i
 - **Bass is offered nowhere**: not in the palette, the effect rows, or a sidebar
   button's effects. A Mac with no saved sidebar starts with Guitar and Mic.
 - **Guitar/Bass is two units wide** in the effect rows on an audio track, where
-  the pair was.
+  the pair was. (One unit since 2026-12-22, with Pedal at its left: ADR-563.)
 - **Its view starts with an Amp pair, Guitar over Bass** (macro 9: 0 or 127). Guitar shows
   Gain, Spring/Room, Tremolo and Tone; Bass shows Mix (macro 10) and Tone, the
   macros that reach it. The tile's slider is the Gain or the Mix, whichever amp
