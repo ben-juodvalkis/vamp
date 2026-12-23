@@ -8,6 +8,7 @@ const live = vi.hoisted(() => ({
 	tracks: new Map<string, { preset?: string; slots: Map<string, unknown> }>()
 }));
 vi.mock('$lib/components/v6/browser/utils/presetLoader', () => ({ loadPresetWithVariant: vi.fn() }));
+vi.mock('$lib/services/instrumentDisplayCoordinator.svelte', () => ({ instrumentDisplayCoordinator: { showInstrumentOn: vi.fn() } }));
 vi.mock('$lib/services/trackPreparation', () => ({ NEW_TRACK_TARGET: 'new' }));
 vi.mock('$lib/stores/v6/clipStateStore.svelte', () => ({ clipStateStore: { get emptyMidiTracks() { return live.empty; } } }));
 vi.mock('$lib/stores/v6/selectedTrackStore.svelte', () => ({
@@ -21,6 +22,7 @@ vi.mock('$lib/utils/logger', () => ({
 
 import { PlaceDefault } from '$lib/components/v6/browser/placeDefault';
 import { loadPresetWithVariant } from '$lib/components/v6/browser/utils/presetLoader';
+import { instrumentDisplayCoordinator } from '$lib/services/instrumentDisplayCoordinator.svelte';
 import { recentInstrumentsStore } from '$lib/stores/v6/recentInstrumentsStore.svelte';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
 import type { DefaultPatch } from '$lib/types/sidebar';
@@ -117,12 +119,13 @@ describe('when nothing loads', () => {
 		expect(load).not.toHaveBeenCalled();
 	});
 
-	it('its patch is already on the track', async () => {
+	it('its patch is already on the track, whose view it shows', async () => {
 		defaults.tap(BASS);
 		await settle();
 		await catchUp('tracks/3', 'Sub');
 		expect(defaults.tap(BASS)).toBeNull();
 		expect(loads()).toHaveLength(1);
+		expect(instrumentDisplayCoordinator.showInstrumentOn).toHaveBeenCalledWith('tracks/3');
 	});
 
 	it('the track holds another patch picked from the folder before the page was opened', async () => {

@@ -1,7 +1,7 @@
 /**
  * The sidebar's audio buttons (ADR-578, ADR-579): one tap makes an audio
  * track ready to record, named for the button, on the button's input, with
- * its effect.
+ * its effect, whose view it opens.
  *
  * Every tap is a new track, except that a second tap on a button before its
  * track has a clip stays on that track: it sets the input again and adds
@@ -16,6 +16,7 @@ import type { AudioButton } from '$lib/types/sidebar';
 import { regularTrackIndexOf } from '$lib/utils/livePaths';
 import { logger } from '$lib/utils/logger';
 import { addTypeToTrack } from './chainEffects.svelte';
+import { openTypeView, openTypeWhenLanded } from './effectView.svelte';
 import { setTrackInput, setTrackName } from './trackCommands';
 import { NEW_TRACK_TARGET, prepareForPreset } from './trackPreparation';
 
@@ -31,16 +32,25 @@ class AudioPart {
 		if (this.pending) return;
 		if (this.last?.id === button.id && Date.now() - this.last.at < SETTLE_MS) return;
 		const ready = this.readyTrack(button);
-		if (ready) return this.route(ready, button);
+		if (ready) {
+			this.route(ready, button);
+			if (button.effect) openTypeView(ready, button.effect);
+			return;
+		}
 
 		this.pending = button.id;
+		let cancelView = () => {};
 		try {
 			const { trackPath } = await prepareForPreset('audio', '', NEW_TRACK_TARGET);
 			this.last = { id: button.id, at: Date.now() };
 			setTrackName(trackPath, button.name);
 			this.route(trackPath, button);
-			if (button.effect) await addTypeToTrack(trackPath, button.effect);
+			if (button.effect) {
+				cancelView = openTypeWhenLanded(trackPath, button.effect);
+				await addTypeToTrack(trackPath, button.effect);
+			}
 		} catch (err) {
+			cancelView();
 			logger.error('Audio part failed', { component: 'audioPart', button: button.name, err: String(err) });
 			v3ErrorBannerStore.show('preset-load-failed', button.name, err instanceof Error ? err.message : String(err));
 		} finally {

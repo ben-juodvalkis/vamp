@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const live = vi.hoisted(() => ({ selected: 'tracks/2', empty: [] as number[], tracks: new Map<string, { name: string }>() }));
 vi.mock('$lib/services/trackPreparation', () => ({ prepareForPreset: vi.fn(), NEW_TRACK_TARGET: 'new' }));
 vi.mock('$lib/services/chainEffects.svelte', () => ({ addTypeToTrack: vi.fn() }));
+vi.mock('$lib/services/effectView.svelte', () => ({ openTypeView: vi.fn(), openTypeWhenLanded: vi.fn() }));
 vi.mock('$lib/services/trackCommands', () => ({ setTrackInput: vi.fn(), setTrackName: vi.fn() }));
 vi.mock('$lib/stores/v6/clipStateStore.svelte', () => ({ clipStateStore: { get emptyAudioTracks() { return live.empty; } } }));
 vi.mock('$lib/stores/v6/selectedTrackStore.svelte', () => ({
@@ -17,6 +18,7 @@ vi.mock('$lib/utils/logger', () => ({
 
 import { audioPart } from '$lib/services/audioPart.svelte';
 import { addTypeToTrack } from '$lib/services/chainEffects.svelte';
+import { openTypeView, openTypeWhenLanded } from '$lib/services/effectView.svelte';
 import { setTrackInput, setTrackName } from '$lib/services/trackCommands';
 import { prepareForPreset } from '$lib/services/trackPreparation';
 import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
@@ -28,10 +30,12 @@ const GUITAR = audio('g', 'Guitar', '3/4', 'guitar');
 const BASS = audio('b', 'Bass', '', 'bass');
 const MIC = audio('m', 'Mic', '1');
 const prepare = vi.mocked(prepareForPreset);
+const cancelView = vi.fn();
 
 beforeEach(() => {
 	vi.clearAllMocks();
 	vi.mocked(addTypeToTrack).mockReset().mockResolvedValue();
+	vi.mocked(openTypeWhenLanded).mockReturnValue(cancelView);
 	prepare.mockReset().mockResolvedValue({ trackPath: 'tracks/5', trackIndex: 5, wasCreated: true });
 	live.selected = 'tracks/2';
 	live.empty = [];
@@ -47,6 +51,7 @@ describe('a tap', () => {
 		expect(setTrackName).toHaveBeenCalledWith('tracks/5', 'Guitar');
 		expect(setTrackInput).toHaveBeenCalledWith('tracks/5', '3/4');
 		expect(addTypeToTrack).toHaveBeenCalledWith('tracks/5', 'guitar');
+		expect(openTypeWhenLanded).toHaveBeenCalledWith('tracks/5', 'guitar');
 	});
 
 	it('loads no device for Mic, and leaves the input alone when none was chosen', async () => {
@@ -64,6 +69,7 @@ describe('a tap', () => {
 		expect(v3ErrorBannerStore.show).toHaveBeenCalledWith('preset-load-failed', 'Guitar', 'Not in your effects folder');
 		expect(setTrackInput).toHaveBeenCalledWith('tracks/5', '3/4');
 		expect(audioPart.pending).toBeNull();
+		expect(cancelView).toHaveBeenCalled();
 	});
 });
 
@@ -83,6 +89,7 @@ describe('a second tap', () => {
 		await audioPart.tap(GUITAR);
 		expect(prepare).not.toHaveBeenCalled();
 		expect(setTrackInput).toHaveBeenCalledWith('tracks/5', '3/4');
+		expect(openTypeView).toHaveBeenCalledWith('tracks/5', 'guitar');
 		live.empty = [];
 		await audioPart.tap(GUITAR);
 		expect(prepare).toHaveBeenCalledTimes(1);

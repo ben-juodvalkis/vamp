@@ -24,6 +24,7 @@ vi.mock('$lib/utils/logger', () => ({
 vi.mock('$lib/stores/v6/selectedTrackStore.svelte', () => ({
 	selectedTrackStore: {
 		get devicesByPath() { return []; },
+		get selectedTrackPath() { return 'tracks/0'; },
 		get trackIndex() { return 0; },
 		get trackType() { return 'midi' as const; }
 	}
@@ -111,7 +112,8 @@ describe('instrumentDisplayCoordinator — instrument view request', () => {
 			currentInstrument: null,
 			lastProcessedTrackIndex: null,
 			skipNextAutoViewSwitch: false,
-			instrumentViewRequestedAt: null
+			instrumentViewRequestedAt: null,
+			requestedFrom: { trackIndex: null, instrument: '' }
 		});
 	});
 
@@ -213,7 +215,42 @@ describe('instrumentDisplayCoordinator — instrument view request', () => {
 		// Suppress, then a load: the load is newer.
 		instrumentDisplayCoordinator.suppressAutoViewSwitch();
 		instrumentDisplayCoordinator.requestInstrumentView();
+		const landed = { name: 'Drift', className: 'Drift' };
+		findInstrument.mockReturnValue(landed);
 		await update(3, 'midi', DEVICES);
+		expect(setView).toHaveBeenCalledWith('instrument', 'wavetable', { instrument: landed });
+	});
+
+	it.each([
+		['a MIDI track with its own instrument', 'midi' as const, INSTRUMENT],
+		['an audio track', 'audio' as const, null]
+	])('waits for the new track when %s is still selected as Live makes it', async (_what, type, old) => {
+		await settleOn(3, { type: 'clip' });
+		findInstrument.mockReturnValue(old);
+		await update(3, type, DEVICES);
+		setViewDirect({ type: 'clip' });
+		setView.mockClear();
+
+		instrumentDisplayCoordinator.requestInstrumentView();
+		// The tree with the new track in it, before the selection moves.
+		await update(3, type, DEVICES);
+		expect(setView).not.toHaveBeenCalled();
+		// The new track, empty, then its instrument.
+		findInstrument.mockReturnValue(null);
+		await update(4, 'midi', [] as never[]);
+		const landed = { name: 'Drift', className: 'Drift' };
+		findInstrument.mockReturnValue(landed);
+		await update(4, 'midi', DEVICES);
+		expect(setView).toHaveBeenCalledTimes(1);
+		expect(setView).toHaveBeenCalledWith('instrument', 'wavetable', { instrument: landed });
+	});
+
+	it('shows the instrument already on the selected track when asked for that track, and for no other', async () => {
+		await settleOn(0, { type: 'clip' });
+		findInstrument.mockReturnValue(INSTRUMENT);
+		await instrumentDisplayCoordinator.showInstrumentOn('tracks/7');
+		expect(setView).not.toHaveBeenCalled();
+		await instrumentDisplayCoordinator.showInstrumentOn('tracks/0');
 		expect(setView).toHaveBeenCalledWith('instrument', 'wavetable', { instrument: INSTRUMENT });
 	});
 });

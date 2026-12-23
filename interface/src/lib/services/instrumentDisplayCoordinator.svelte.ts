@@ -22,6 +22,11 @@ import { logger } from '$lib/utils/logger';
  */
 const INSTRUMENT_VIEW_REQUEST_WINDOW_MS = 15000;
 
+/** Which instrument this is, to tell one that landed from the one already there. */
+function instrumentKey(instrument: InstrumentInfo | null): string {
+  return instrument ? `${instrument.className}|${instrument.name}` : '';
+}
+
 class InstrumentDisplayCoordinator {
   private currentInstrument: InstrumentInfo | null = null;
   // Disposer returned by $effect.root(). Holding it is the ONLY way to stop
@@ -33,6 +38,8 @@ class InstrumentDisplayCoordinator {
   private skipNextAutoViewSwitch: boolean = false; // One-shot flag to respect explicit view choices
   // Timestamp of a pending requestInstrumentView() (null = none armed).
   private instrumentViewRequestedAt: number | null = null;
+  // The track selected when it was armed, and the instrument on it then ('' for none).
+  private requestedFrom: { trackIndex: number | null; instrument: string } = { trackIndex: null, instrument: '' };
 
   /**
    * Mark that the user explicitly chose a view (e.g., tapping mini sequencer)
@@ -61,6 +68,7 @@ class InstrumentDisplayCoordinator {
    */
   requestInstrumentView() {
     this.instrumentViewRequestedAt = Date.now();
+    this.requestedFrom = { trackIndex: this.lastProcessedTrackIndex, instrument: instrumentKey(this.currentInstrument) };
     // Newest gesture wins, mirroring suppressAutoViewSwitch: loading an
     // instrument is an explicit ask to look at it.
     this.skipNextAutoViewSwitch = false;
@@ -80,6 +88,26 @@ class InstrumentDisplayCoordinator {
       return false;
     }
     return true;
+  }
+
+  /**
+   * Show the instrument on `trackPath` now, if that track is selected and has
+   * one: a load that was just acknowledged there (the same patch again changes
+   * nothing Live reports, so no update would), or a sidebar button whose sound
+   * is already on it. On any other track a request stays armed for the update
+   * that brings the track.
+   */
+  async showInstrumentOn(trackPath: string): Promise<void> {
+    if (selectedTrackStore.selectedTrackPath !== trackPath || selectedTrackStore.trackType !== 'midi') return;
+    const instrument = instrumentService.findInstrumentInDeviceList(selectedTrackStore.devicesByPath);
+    if (!instrument) return;
+    // Whatever lands next follows by itself: the instrument view is up.
+    this.instrumentViewRequestedAt = null;
+    const type = await instrumentService.identifyInstrumentTypeAsync(instrument, selectedTrackStore.trackIndex);
+    if (selectedTrackStore.selectedTrackPath !== trackPath) return;
+    this.currentInstrument = instrument;
+    currentInstrumentStore.setInstrument(instrument, type);
+    centralDisplayStore.setView('instrument', type, { instrument });
   }
 
   /**
@@ -154,6 +182,9 @@ class InstrumentDisplayCoordinator {
     // the empty-device update that precedes the instrument has to leave it
     // standing for the update that actually carries the instrument.
     const instrumentViewRequested = this.hasPendingInstrumentViewRequest();
+    // A load that makes a track updates the one still selected first (the tree
+    // comes before the selection). That is not the landing: the request waits.
+    const stillWhereRequested = instrumentViewRequested && trackIndex === this.requestedFrom.trackIndex;
 
     logger.debug('Processing track change', {
       component: 'instrumentDisplayCoordinator',
@@ -187,7 +218,7 @@ class InstrumentDisplayCoordinator {
       logger.debug('Master track - leaving view unchanged', { component: 'instrumentDisplayCoordinator' });
       // Nothing here can satisfy a pending request; drop it rather than let it
       // fire on some later, unrelated selection.
-      this.instrumentViewRequestedAt = null;
+      if (!stillWhereRequested) this.instrumentViewRequestedAt = null;
       this.currentInstrument = null;
       currentInstrumentStore.clear();
       return;
@@ -196,7 +227,7 @@ class InstrumentDisplayCoordinator {
     // AUDIO TRACK: clip view, unless it holds a pattern rack (the Shaker)
     if (trackType === 'audio') {
       // An audio track never carries an instrument — retire any armed request.
-      this.instrumentViewRequestedAt = null;
+      if (!stillWhereRequested) this.instrumentViewRequestedAt = null;
       const patternRack = instrumentService.findPatternRackInDeviceList(devices);
       if (patternRack) {
         logger.debug('Audio track with a pattern rack', { component: 'instrumentDisplayCoordinator', patternRack });
@@ -222,6 +253,7 @@ class InstrumentDisplayCoordinator {
     if (instrument) {
       logger.debug('Found instrument:', { component: 'instrumentDisplayCoordinator', instrument });
       this.currentInstrument = instrument;
+      const landed = !stillWhereRequested || instrumentKey(instrument) !== this.requestedFrom.instrument;
 
       // Identify instrument type (async for nested detection)
       const instrumentType = await instrumentService.identifyInstrumentTypeAsync(instrument, trackIndex);
@@ -234,8 +266,8 @@ class InstrumentDisplayCoordinator {
       // update if already showing instrument. The request is consumed here —
       // the instrument it was waiting for has arrived.
       const currentView = centralDisplayStore.view;
-      this.instrumentViewRequestedAt = null;
-      if (isNewTrack || instrumentViewRequested || currentView.type === 'instrument') {
+      if (landed) this.instrumentViewRequestedAt = null;
+      if (isNewTrack || (instrumentViewRequested && landed) || currentView.type === 'instrument') {
         logger.debug('Showing instrument view', { component: 'instrumentDisplayCoordinator', isNewTrack, instrumentViewRequested });
         centralDisplayStore.setView('instrument', instrumentType, { instrument });
       } else {

@@ -245,6 +245,8 @@ function landPresetOnTrack(opts: {
     // re-derived next session.
     applyAutoRoleOnPrepareAck(opts);
     presetLandingStore.markLanded(opts.trackPath);
+    // An audio track has no instrument to show: this does nothing there.
+    void instrumentDisplayCoordinator.showInstrumentOn(opts.trackPath);
 }
 
 /**

@@ -8,6 +8,7 @@
  * just seen appear; a default that replaced the sound of a track elsewhere
  * would not be noticed.
  */
+import { instrumentDisplayCoordinator } from '$lib/services/instrumentDisplayCoordinator.svelte';
 import { NEW_TRACK_TARGET } from '$lib/services/trackPreparation';
 import { clipStateStore } from '$lib/stores/v6/clipStateStore.svelte';
 import { presetLandingStore } from '$lib/stores/v6/presetLandingStore.svelte';
@@ -43,7 +44,7 @@ export class PlaceDefault {
 	 * Load the button's patch. Answers it, for the browser to open on its
 	 * folder; null when there is nothing to load, because the button has none
 	 * or the track already holds a sound picked through it (a second look
-	 * must not undo the pick).
+	 * must not undo the pick), whose view it shows instead.
 	 */
 	tap(button: PatchButton): DefaultPatch | null {
 		const patch = sidebarStore.patchOf(button.id);
@@ -56,7 +57,10 @@ export class PlaceDefault {
 			return patch;
 		}
 		const target = this.target();
-		if (target && this.holdsSoundOf(button, patch, target)) return null;
+		if (target && this.holdsSoundOf(button, patch, target)) {
+			void instrumentDisplayCoordinator.showInstrumentOn(target);
+			return null;
+		}
 		void this.load(button, patch, target);
 		return patch;
 	}

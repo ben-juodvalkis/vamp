@@ -14,7 +14,8 @@ import { matchesSlot } from '$lib/utils/deviceSlotMatch';
 import { fxChainStore, RACK_PICK } from '$lib/stores/v6/fxChainStore.svelte';
 import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
 import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
-import type { DeviceRecord } from '$lib/stores/v3/normalized.svelte';
+import { v3Store, type DeviceRecord } from '$lib/stores/v3/normalized.svelte';
+import type { DeviceTypeKey } from '$lib/config/fxGridLayout';
 import { openDeviceView } from './deviceViewRouter.svelte';
 import { isViewRegistered } from '$lib/components/v6/central/viewRegistry';
 import { CHAIN_DEVICE_VIEW } from '$lib/components/v6/central/views/chainDeviceView';
@@ -85,24 +86,58 @@ export function devicesAtTarget(target: string): DeviceRecord[] {
 	return target ? selectedTrackStore.padDevices(target) : selectedTrackStore.devicesByPath;
 }
 
+/** The last device of `type` on a selected track's chain; null while another track is selected. */
+function typeOnSelected(trackPath: string, type: DeviceTypeKey): DeviceRecord | null {
+	if (selectedTrackStore.selectedTrackPath !== trackPath) return null;
+	return selectedTrackStore.devicesByPath.filter((d) => matchesSlot(d, DEVICE_PRESETS[type])).at(-1) ?? null;
+}
+
+/** Show the view of the `type` device on the selected track, when it has one. */
+export function openTypeView(trackPath: string, type: DeviceTypeKey): void {
+	const device = typeOnSelected(trackPath, type);
+	if (device) openEffectView(device, { pickScope: trackPath, padScoped: false });
+}
+
+/**
+ * Before loading `type` onto a track Live has just made: show its view once
+ * that track is selected and the device is on it. One already at that path is
+ * the track the new one pushed along, which the store still has there: it has
+ * to go first. Returns a cancel.
+ */
+export function openTypeWhenLanded(trackPath: string, type: DeviceTypeKey): () => void {
+	const devicesThere = () => [...(v3Store.tracks.get(trackPath)?.devices.values() ?? [])];
+	let displaced = devicesThere().some((d) => matchesSlot(d, DEVICE_PRESETS[type]));
+	return whenLanded(type, () => {
+		if (displaced) displaced = devicesThere().some((d) => matchesSlot(d, DEVICE_PRESETS[type]));
+		return displaced ? null : typeOnSelected(trackPath, type);
+	}, { pickScope: trackPath, padScoped: false });
+}
+
 export function openViewWhenLanded(opts: { trackPath: string; padPath: string; name: string }): () => void {
 	const rackChain = isRackChainTarget(opts.padPath);
 	const chain = () => devicesAtTarget(opts.padPath);
 	const before = chain().filter((d) => d.name === opts.name).length;
+	return whenLanded(opts.name, () => {
+		const matches = chain().filter((d) => d.name === opts.name);
+		return matches.length > before ? matches[matches.length - 1] : null;
+	}, { pickScope: (!rackChain && opts.padPath) || opts.trackPath, padScoped: !rackChain && !!opts.padPath });
+}
+
+/** Open the view of the device `find` answers, once it answers one. Returns a cancel. */
+function whenLanded(name: string, find: () => DeviceRecord | null, scope: Parameters<typeof openEffectView>[1]): () => void {
 	let done = false;
 	const stop = $effect.root(() => {
 		$effect(() => {
 			if (done) return;
-			const matches = chain().filter((d) => d.name === opts.name);
-			const device = matches.length > before ? matches[matches.length - 1] : null;
+			const device = find();
 			if (!device) return;
 			done = true;
-			openEffectView(device, { pickScope: (!rackChain && opts.padPath) || opts.trackPath, padScoped: !rackChain && !!opts.padPath });
+			openEffectView(device, scope);
 			queueMicrotask(cancel);
 		});
 	});
 	const timer = setTimeout(() => {
-		if (!done) logger.warn('Effect load: the device never landed', { component: 'effectView', name: opts.name });
+		if (!done) logger.warn('Effect load: the device never landed', { component: 'effectView', name });
 		cancel();
 	}, LAND_TIMEOUT_MS);
 	let cancelled = false;
