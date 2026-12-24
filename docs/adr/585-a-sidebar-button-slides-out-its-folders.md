@@ -27,7 +27,8 @@ the track there from the touch, and have a folder load a patch of its own.
   button. A selected MIDI track that can still take a sound is used instead, as
   ADR-577 has it. No track is made ahead among samples or effects, during a
   replace, or on the button already open.
-- **Lifting on a folder loads its patch** and opens the browser on it. The
+- **Lifting on a folder loads its patch** and opens the browser on that folder,
+  even when the patch is further inside it. The
   patch is chosen per folder in Settings → Sidebar, on the button's page, and
   its name is on the square. A folder without one loads the first preset in it: its own
   first by name, else the first in its first folder that has one.

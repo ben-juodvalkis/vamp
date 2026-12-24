@@ -356,6 +356,16 @@ describe('one press on the sidebar (ADR-585)', () => {
 		expect(loads()).toEqual([['midi', '/lib/Bass/Warm/Round.adg', 'tracks/2']]);
 	});
 
+	it('opens on the folder let go on when its patch is further inside', async () => {
+		const deep = { ...bass('Hard/Deep/Growl'), folder: ['Hard', 'Deep'] };
+		mac.buttons = [DRUM, { ...BASS_BUTTON, folderPatches: [{ path: ['Hard'], patch: deep }] }, MIC];
+		const { container, tile } = await slidOut();
+		await fireEvent.pointerUp(window, at(300, 150));
+		await vi.waitFor(() => expect(files()).toEqual(['/lib/Bass/Hard/Deep/Growl.adg']));
+		await vi.waitFor(() => expect(tile('Acid')).toBeTruthy());
+		expect([...container.querySelectorAll('.crumb[aria-current]')].map((n) => n.textContent?.trim())).toEqual(['Hard']);
+	});
+
 	it('loads it from a closed browser that was left on Clip', async () => {
 		browserModeStore.setBrowseMode('audio');
 		mac.buttons = [DRUM, { ...BASS_BUTTON, folderPatches: [{ path: ['Hard'], patch: ACID }] }, MIC];

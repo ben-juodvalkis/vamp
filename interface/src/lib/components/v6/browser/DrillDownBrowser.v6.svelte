@@ -1418,7 +1418,7 @@
 		return first && patchFrom(first.preset, first.folder);
 	}
 
-	/** One of them chosen: its patch loads and the browser opens on it, or with none the browser opens there, as if walked to. */
+	/** One of them chosen: its patch loads and the browser opens on that folder, however far inside it the patch is. */
 	function openFolder(id: string, { path, patch: loads }: SlideChoice) {
 		const button = sidebarStore.byId(id);
 		if (button?.kind === 'audio') return playAudio(button, button.choices?.[Number(path[0])]);
@@ -1430,7 +1430,7 @@
 		isExpanded = true;
 		browserModeStore.isPersistent = true;
 		if (instruments && browserModeStore.browseMode !== 'midi') browserModeStore.setBrowseMode('midi');
-		if (patch) openOnPatch(vendor, patch);
+		if (patch) openOnPatch(vendor, patch, path);
 		else selectCategory(vendor, { at: path, verify: true });
 	}
 
@@ -1524,10 +1524,10 @@
 	});
 
 	/** Open a button on a patch's folder, its tile outlined. */
-	function openOnPatch(vendor: BrowserVendor, patch: DefaultPatch) {
+	function openOnPatch(vendor: BrowserVendor, patch: DefaultPatch, at = patch.folder) {
 		// `loadedPresetPath` is matched against a tile's RELATIVE `path`.
 		browserNavigationStore.loadedPresetPath = patch.path;
-		selectCategory(vendor, { at: patch.folder, verify: true, prep: false });
+		selectCategory(vendor, { at, verify: true, prep: false });
 	}
 
 	// ── A take on the selected track closes the browser (the pedal, ADR-577) ──
