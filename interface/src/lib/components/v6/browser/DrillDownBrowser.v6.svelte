@@ -21,7 +21,7 @@
       from their own section.
     - The sidebar is the player's own buttons (ADR-579, `SidebarRail`), set up
       in Settings → Sidebar (ADR-580).
-    - Tapping a folder button loads its patch and opens on that patch's folder
+    - Tapping a folder button loads its patch and opens at the top of its folder
       (ADR-577, `placeDefault`); one without a patch opens where it was left.
       A take starting on the selected track closes the browser.
     - Hold an instrument or kit tile to make it what the button loads; the star
@@ -1359,7 +1359,7 @@
 			return;
 		}
 		if (browserModeStore.browseMode !== 'midi') browserModeStore.setBrowseMode('midi');
-		openOnPatch(vendor, patch);
+		openOnPatch(vendor, patch, topOf(vendor));
 	}
 
 	// ── The folders a button slides out (ADR-585) ──
@@ -1523,7 +1523,7 @@
 		});
 	});
 
-	/** Open a button on a patch's folder, its tile outlined. */
+	/** Open a button at `at` with a patch's tile outlined: where the tap or the finger pointed, or the patch's own folder when choosing another. */
 	function openOnPatch(vendor: BrowserVendor, patch: DefaultPatch, at = patch.folder) {
 		// `loadedPresetPath` is matched against a tile's RELATIVE `path`.
 		browserNavigationStore.loadedPresetPath = patch.path;

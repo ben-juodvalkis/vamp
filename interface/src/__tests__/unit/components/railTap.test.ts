@@ -1,6 +1,6 @@
 /**
  * The browser's sidebar and tiles under a finger, in the real browser
- * component: a tap on a folder button loads its patch and opens on it, a take
+ * component: a tap on a folder button loads its patch and opens at its top, a take
  * closes the browser (ADR-577), and an audio button makes its track (ADR-578).
  * Setting the buttons up is `settings/sidebarSection.test.ts`.
  */
@@ -81,7 +81,13 @@ async function mount() {
 		[...view.container.querySelectorAll<HTMLElement>('[data-sidebar-button]')].find((b) => b.textContent?.trim() === name)!;
 	await vi.waitFor(() => expect(button('Bass').classList.contains('unavailable')).toBe(false));
 	const tile = (name: string) => [...view.container.querySelectorAll('.preset-tile')].find((t) => t.textContent?.includes(name));
-	return { ...view, button, tile, isOpen: () => !!view.container.querySelector('.pane') };
+	/** Into a folder from the level above it. */
+	const walk = async (name: string) => {
+		const folder = () => [...view.container.querySelectorAll('.folder-tile')].find((t) => t.textContent?.includes(name));
+		await vi.waitFor(() => expect(folder()).toBeTruthy());
+		await pressTap(folder()!);
+	};
+	return { ...view, button, tile, walk, isOpen: () => !!view.container.querySelector('.pane') };
 }
 async function hold(node: Element) {
 	await fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'touch' });
@@ -128,19 +134,21 @@ afterEach(() => {
 });
 
 describe('a tap on a folder button with a patch', () => {
-	it('loads the patch and opens the browser on its folder, preparing no other track', async () => {
-		const { button, tile, isOpen } = await mount();
+	it('loads the patch and opens the browser at the top of its folder, preparing no other track', async () => {
+		const { button, tile, walk, isOpen } = await mount();
 		await pressTap(button('Bass'));
-		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
 		expect(isOpen()).toBe(true);
-		expect(tile('Sub')?.classList.contains('loaded')).toBe(true);
-		expect(tile('Moog')).toBeUndefined();
+		expect(tile('Round')).toBeUndefined();
 		expect(loads()).toEqual([['midi', '/lib/Bass/Warm/Sub.adg', 'tracks/2']]);
+		await walk('Warm');
+		await vi.waitFor(() => expect(tile('Sub')?.classList.contains('loaded')).toBe(true));
 	});
 
 	it('then a pick loads and closes the browser, unless it is locked', async () => {
-		const { button, tile, isOpen } = await mount();
+		const { button, tile, walk, isOpen } = await mount();
 		await pressTap(button('Bass'));
+		await walk('Warm');
 		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
 		browserModeStore.isLocked = true;
 		await pressTap(tile('Round')!);
@@ -151,13 +159,18 @@ describe('a tap on a folder button with a patch', () => {
 		expect(isOpen()).toBe(false);
 	});
 
-	it('goes to the top on a second tap, loading nothing again', async () => {
-		const { button, tile } = await mount();
+	it('goes back to the top on a tap from further in, and closes on one there, loading nothing again', async () => {
+		const { button, tile, walk, isOpen } = await mount();
 		await pressTap(button('Bass'));
+		await walk('Warm');
 		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
 		await pressTap(button('Bass'));
 		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
-		expect(loads()).toHaveLength(1);
+		expect(isOpen()).toBe(true);
+		await pressTap(button('Bass'));
+		expect(isOpen()).toBe(false);
+		// Walking in readies a track, as from any top (ADR-397); no sound loads twice.
+		expect(loads().map((c) => c[1]).filter(Boolean)).toEqual(['/lib/Bass/Warm/Sub.adg']);
 	});
 
 	it('loads nothing while an instrument is being replaced', async () => {
@@ -182,13 +195,13 @@ it('a tap on a button without a patch only opens it, in the folder it is set to 
 
 it('two buttons on one folder each open and load their own', async () => {
 	const acid = { ...bass('Hard/Acid'), folder: ['Hard'] };
-	mac.buttons = [BASS_BUTTON, { ...button('h', 'Bass'), name: 'Acid line', patch: acid }];
+	mac.buttons = [BASS_BUTTON, { ...button('h', 'Bass'), name: 'Acid line', folder: ['Hard'], patch: acid }];
 	const { button: named, tile } = await mount();
 	await pressTap(named('Bass'));
-	await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+	await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
 	await pressTap(named('Acid line'));
 	await vi.waitFor(() => expect(tile('Acid')).toBeTruthy());
-	expect(tile('Round')).toBeUndefined();
+	expect(tile('Moog')).toBeUndefined();
 	await vi.waitFor(() => expect(loads().at(-1)?.[1]).toBe('/lib/Bass/Hard/Acid.adg'));
 });
 
@@ -266,15 +279,16 @@ describe("Recent, in the browser's bar (ADR-584)", () => {
 		await pressTap(button('Drum'));
 		expect(recent(container)).toBeNull();
 		await pressTap(button('Bass'));
-		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
 		recentInstrumentsStore.addInstrument(bass('Moog') as never, 'place:bass');
 		await vi.waitFor(() => expect(recent(container)).not.toBeNull());
 	});
 
 	it('shows the list, and a second tap goes back to the folder, loading nothing', async () => {
 		recentInstrumentsStore.addInstrument(bass('Moog') as never, 'place:bass');
-		const { container, button, tile, isOpen } = await mount();
+		const { container, button, tile, walk, isOpen } = await mount();
 		await pressTap(button('Bass'));
+		await walk('Warm');
 		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
 		const before = loads().length;
 		await fireEvent.click(recent(container)!);
@@ -290,8 +304,9 @@ describe("Recent, in the browser's bar (ADR-584)", () => {
 
 describe("the path in the browser's bar", () => {
 	it('makes a button of each folder above, and none of the one you are in', async () => {
-		const { container, button, tile } = await mount();
+		const { container, button, tile, walk } = await mount();
 		await pressTap(button('Bass'));
+		await walk('Warm');
 		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
 		const names = (selector: string) => [...container.querySelectorAll(selector)].map((c) => c.textContent?.trim());
 		expect(names('button.crumb')).toEqual(['Bass']);
@@ -398,7 +413,7 @@ describe('one press on the sidebar (ADR-585)', () => {
 		expect(named('Drum').classList.contains('sliding')).toBe(false);
 		await vi.waitFor(() => expect(squares(container)).toEqual(['Warm', 'Hard']));
 		await fireEvent.pointerUp(window, at(60, 150));
-		await vi.waitFor(() => expect(tile('Round')).toBeTruthy());
+		await vi.waitFor(() => expect(tile('Moog')).toBeTruthy());
 		expect(files()).toEqual(['/lib/Bass/Warm/Sub.adg']);
 	});
 

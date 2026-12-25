@@ -26,8 +26,8 @@ Touch-first (iPad Safari).
   to that button instead of loading, nothing loads or prepares, the other
   buttons do nothing, and the tap or the X goes back to Settings
   (`sidebarSetup.back`).
-- **A tap on a folder button loads its patch and opens on the patch's folder**
-  (ADR-577). `tapRailCategory` asks `placeDefault.tap({ id, vendorId })`
+- **A tap on a folder button loads its patch and opens at the top of the
+  button's folder** (ADR-577, 585), however far inside it the patch is. `tapRailCategory` asks `placeDefault.tap({ id, vendorId })`
   (`placeDefault.ts`: onto the *selected* track while it has no clip, else a new
   one; null when the button has no patch or the track already holds a pick made
   through it), then `openOnPatch`, which prepares no track of its own

@@ -32,7 +32,9 @@ the track there from the touch, and have a folder load a patch of its own.
   patch is chosen per folder in Settings → Sidebar, on the button's page, and
   its name is on the square. A folder without one loads the first preset in it: its own
   first by name, else the first in its first folder that has one.
-  Lifting on the button is its tap, unchanged.
+  Lifting on the button is its tap. That loads the button's patch and opens at
+  the top of the button's folder, not on the patch's own as in ADR-577: the
+  browser opens where the finger pointed. So a second tap there closes it.
 - **A touch that ends on no sound takes its track away again**: lifted away
   from everything, cancelled, or slid on to a button of the other kind.
   Live keeps no undo step for a track deleted by Vamp, so the surface deletes
