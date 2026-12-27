@@ -127,7 +127,7 @@
 
 	// LFO X-axis display string from Live's GUI formatter. When the
 	// Time/Sync toggle is in "Sync" mode (lfoSync >= 3) the active
-	// X-axis param is the integer rate (param 18, "1/16" .. "1/4");
+	// X-axis param is the integer rate (param 18, "16 / 16" .. "1 / 16");
 	// in "Time" mode it's the continuous time/freq (param 16, "Hz" or
 	// seconds). `paramDisplay()` returns undefined until the user has
 	// dragged the relevant param at least once — that's the surface's
@@ -150,7 +150,7 @@
 			const x = Math.max(0, Math.min(1, t));
 			if (n === 'Rate') {
 				fx.sendParam(16, 1 - x); // LFO Time, inverted
-				fx.sendParam(18, Math.round(16 - x * 12)); // the synced division, 16 (slow) to 4
+				fx.sendParam(18, Math.round(16 - x * 15)); // LFO 16th: 16/16 (slow) to 1/16
 			} else if (n === 'Amount') fx.sendParam(12, x);
 		}
 	};
