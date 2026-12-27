@@ -15,7 +15,7 @@
  * imports in both `.svelte` components and other `.svelte.ts` modules.
  */
 
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { resolvedTheme } from '$lib/stores/theme';
 
 let _reactiveMode = $state<'dark' | 'light'>('dark');

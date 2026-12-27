@@ -15,7 +15,7 @@
  * The file is fetched once, the first time a view asks, and decoded table
  * by table as asked. User tables (the User category) are not in it.
  */
-import { base } from '$app/paths';
+import { asset } from '$app/paths';
 import { logger } from '$lib/utils/logger';
 
 export interface WavetableBundle {
@@ -34,7 +34,7 @@ export interface WavetableBundle {
 export type WavetableFrames = Float32Array[];
 
 /** Under the app's base path: the browser demo is served from one (ADR-502). */
-export const FACTORY_URL = `${base}/wavetables/factory.json`;
+export const FACTORY_URL = asset('wavetables/factory.json');
 
 export function decodeTable(bundle: WavetableBundle, encoded: string): WavetableFrames {
 	const bin = atob(encoded);

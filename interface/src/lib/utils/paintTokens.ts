@@ -22,7 +22,7 @@
  * strings (or a `trackInk()` output) — never `var()`.
  */
 
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { resolvedTheme } from '$lib/stores/theme';
 
 export interface PaintTokens {

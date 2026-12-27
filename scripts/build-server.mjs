@@ -124,7 +124,7 @@ function sourceImports(dir) {
 	}
 }
 sourceImports(join(root, 'interface', 'src'));
-for (const name of ['@sveltejs/kit', 'svelte', 'devalue', 'workbox-precaching']) if (existsSync(join(root, 'node_modules', name))) bundled.add(name);
+for (const name of ['@sveltejs/kit', 'svelte', 'devalue']) if (existsSync(join(root, 'node_modules', name))) bundled.add(name);
 
 // 5. The entry, bundled: it reads the config through the bridge's own
 // constants.js (one overlay of constants.local.json, not a copy of the merge)

@@ -23,7 +23,7 @@ const path = require('path');
 const { compareVersions } = require('./open-live.js');
 
 const ROOT = path.resolve(__dirname, '..');
-const NODE_FLOOR = '22.13.0';
+const NODE_FLOOR = '22.17.0';
 
 function step(title) {
     console.log(`\n▶ ${title}`);

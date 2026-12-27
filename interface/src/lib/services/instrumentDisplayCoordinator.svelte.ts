@@ -10,7 +10,7 @@ import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
 import { currentInstrumentStore } from '$lib/stores/v6/currentInstrumentStore.svelte';
 import { captureStore } from '$lib/stores/v6/captureStore.svelte';
 // import { formatPresetPath } from '$lib/utils/presetPathFormatter';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { logger } from '$lib/utils/logger';
 
 /**

@@ -241,7 +241,6 @@ function buildInputs() {
 		{ path: i('interface', 'static'), tree: true },
 		{ path: i('config'), tree: true },
 		{ path: i('interface', 'vite.config.ts') },
-		{ path: i('interface', 'svelte.config.js') },
 		{ path: i('interface', 'tsconfig.json') },
 		{ path: i('interface', 'package.json') },
 		{ path: i('package-lock.json') }

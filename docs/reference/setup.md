@@ -12,7 +12,7 @@ organization.
 ### Required
 
 - **macOS** 13.0 (Ventura) or later
-- **Node.js** 22.13+ (`node:sqlite`; `engines` in `package.json` says the same) —
+- **Node.js** 22.17+ (SvelteKit 3; `engines` in `package.json` says the same) —
   [nodejs.org](https://nodejs.org/)
 - **Ableton Live 12.4 Suite**
 

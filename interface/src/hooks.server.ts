@@ -5,9 +5,10 @@
  * the server's start no slower than today's warm start, when the catalog
  * was built before the servers came up).
  */
-import { building } from '$app/environment';
+import { building } from '$app/env';
 import { placesService } from '$lib/server/places/service';
-import { json, type Handle } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { gatedApiRoute, trustOf } from '$lib/server/pairing/service';
 
 // The gate's serve step (scripts/gate.sh) loads `/` from the build for a few

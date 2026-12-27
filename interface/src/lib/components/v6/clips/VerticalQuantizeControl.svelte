@@ -11,7 +11,7 @@
 	 * the touch also puts it on the view's first tile at Amount 0
 	 * (`services/grooveChooser`).
 	 */
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { clipGrooveStore } from '$lib/stores/v6/clipGrooveStore.svelte';
 	import { onMount } from 'svelte';
 	import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';

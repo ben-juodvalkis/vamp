@@ -22,11 +22,11 @@ vi.mock('$lib/utils/logger', () => ({
 	logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }));
 
-// `browser` is FALSE under vitest — SvelteKit's `$app/environment` resolves to
+// `browser` is FALSE under vitest — SvelteKit's `$app/env` resolves to
 // the server build here — and both coordinators open with `if (!browser)
 // return`. Without this mock `initialize()` is a no-op and a lifecycle test
 // passes by never having started anything.
-vi.mock('$app/environment', () => ({ browser: true, dev: true, building: false, version: 'test' }));
+vi.mock('$app/env', () => ({ browser: true, dev: true, building: false, version: 'test' }));
 
 import { tick } from 'svelte';
 import { clipDisplayCoordinator } from '$lib/services/clipDisplayCoordinator.svelte';

@@ -9,7 +9,7 @@ vi.mock('$lib/utils/logger', () => ({
 	logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }));
 // `browser` is false under vitest; the coordinator does nothing without it.
-vi.mock('$app/environment', () => ({ browser: true, dev: true, building: false, version: 'test' }));
+vi.mock('$app/env', () => ({ browser: true, dev: true, building: false, version: 'test' }));
 
 const focusCalls: string[] = [];
 vi.mock('$lib/services/clipCommands', () => ({

@@ -35,7 +35,7 @@ About 15 minutes. You need a terminal, and Live open for part of it.
 
 - **macOS 13** or later
 - **Ableton Live 12.4 Suite**
-- **Node.js 22.13** or later
+- **Node.js 22.17** or later
 
 ```bash
 sw_vers -productVersion

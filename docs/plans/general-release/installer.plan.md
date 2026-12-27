@@ -30,7 +30,7 @@ No Node, no git, no Terminal. Updates arrive by themselves. The two Live steps s
 
 | Piece | What it is | What it assumes about the repo |
 |---|---|---|
-| **The page server** | SvelteKit, served by `vite preview` on :8889 (`npm run ipad`) | The custom adapter `vamp-preview` writes nothing (`interface/svelte.config.js`): the build runs inside the checkout's `node_modules`, **465 MB** of development packages. `vite.config.ts` passes `/bridge-socket` upgrades to the bridge (ADR-488) |
+| **The page server** | SvelteKit, served by `vite preview` on :8889 (`npm run ipad`) | The custom adapter `vamp-preview` adds only the service worker (`interface/vite.config.ts`): the build runs inside the checkout's `node_modules`, **465 MB** of development packages. `vite.config.ts` passes `/bridge-socket` upgrades to the bridge (ADR-488) |
 | **The bridge** | Node, `interface/bridge/`, on 8081/8890 | `config/` beside it (`utils/constants.js`: `CONFIG_DIR` is `../../../config`), `config/.ws-secret` (`utils/wsSecret.js`), `logs/` at the repo root (`utils/logger.js`, `handlers/liveSaveAs.js`) |
 | **Their supervision** | `scripts/setup-ipad.js` under `concurrently`, itself run by Vamp for Mac (ADR-490) | `npm`, a login shell's `PATH`, the checkout as working directory |
 | **Server state** | `interface/src/lib/server/runtimeConfig.ts: repoRoot()` and 7 callers | Writes into the checkout: `logs/places.json`, `logs/grooves.json`, `scripts/.cache/` (catalogs, thumbnails, kind cache), `config/.paired-devices.json`. Reads `scripts/open-live.js` and `Vamp Devices/` from it |

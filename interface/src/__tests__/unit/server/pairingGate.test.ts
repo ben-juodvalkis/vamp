@@ -18,7 +18,7 @@ import { createDeviceStore } from '$lib/server/pairing/devices';
 import { createPairingRequests, type PairingEvent } from '$lib/server/pairing/requests';
 import { DEVICE_COOKIE, _setPairingForTests } from '$lib/server/pairing/service';
 
-vi.mock('$app/environment', () => ({ building: true }));
+vi.mock('$app/env', () => ({ building: true }));
 
 class FakeCookies {
 	jar = new Map<string, string>();

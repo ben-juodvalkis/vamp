@@ -28,8 +28,8 @@ const ROOT = path.resolve(__dirname, '..');
 const SURFACE_DIR = path.join(ROOT, 'surface');
 const INSTALL_SH = path.join(SURFACE_DIR, 'install.sh');
 
-/** similar sounds use `node:sqlite`, unflagged in 22.13 (plan.md §2). */
-const NODE_FLOOR = '22.13.0';
+/** similar sounds use `node:sqlite`, unflagged in 22.13 (plan.md §2); SvelteKit 3 needs 22.17. */
+const NODE_FLOOR = '22.17.0';
 /** The release floor: Live 12.4 Suite (plan.md §8). */
 const LIVE_FLOOR = '12.4';
 

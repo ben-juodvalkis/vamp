@@ -1,10 +1,13 @@
 import tailwindcss from '@tailwindcss/vite';
-import { sveltekit } from '@sveltejs/kit/vite';
+import adapterNode from '@sveltejs/adapter-node';
+import type { Adapter } from '@sveltejs/kit';
+import { sveltekit, type Config as KitConfig } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { copyFileSync, rmSync } from 'node:fs';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
-import { SvelteKitPWA } from '@vite-pwa/sveltekit';
-import constants from '../config/constants.json';
+import constants from '../config/constants.json' with { type: 'json' };
 import type { Plugin } from 'vite';
 
 /**
@@ -48,8 +51,7 @@ function revalidateOptimizedDeps(): Plugin {
  * it on the page port. Another `npm run build` there a minute later (another
  * session's) replaced every hashed file under it: the iPad, which had loaded
  * the page from the first build, asked for a file that was gone, the server
- * crashed on it, and Vamp for iPad sat at "Loading Vamp…". The live folder
- * can't move (the PWA plugin below works on `.svelte-kit/output` alone), so a
+ * crashed on it, and Vamp for iPad sat at "Loading Vamp…". So a
  * build there is refused while the page port answers, unless it is the live
  * build itself (`VAMP_LIVE_BUILD=1`: scripts/staleness.mjs, `npm run rebuild`).
  * A build with its own folder (LOOPING_KIT_OUT_DIR, the demo) is not affected.
@@ -58,17 +60,23 @@ function guardLiveBuild(): Plugin {
 	return {
 		name: 'looping:guard-live-build',
 		apply: 'build',
-		enforce: 'pre',
-		async config() {
-			const env = process.env;
-			if (env.LOOPING_KIT_OUT_DIR || env.VAMP_DEMO_BUILD === '1' || env.VAMP_LIVE_BUILD === '1') return;
-			const port = constants.padLink.pagePort;
-			if (!(await portAnswers(port))) return;
-			throw new Error(
-				`Vamp's page server (:${port}) is serving .svelte-kit/output, and a build there ` +
-					`would pull files from under the iPad. Build into your own folder instead ` +
-					`(LOOPING_KIT_OUT_DIR=.svelte-kit/<name> npm run build), or stop Vamp first.`
-			);
+		// The first thing that runs once a build really starts, before SvelteKit
+		// clears the output folder. Not the `config` hook: `svelte-kit sync`
+		// (npm install, npm run check, the gate) loads this config as a build
+		// too, and it is safe while the iPad is being served.
+		buildApp: {
+			order: 'pre',
+			async handler() {
+				const env = process.env;
+				if (env.LOOPING_KIT_OUT_DIR || env.VAMP_DEMO_BUILD === '1' || env.VAMP_LIVE_BUILD === '1') return;
+				const port = constants.padLink.pagePort;
+				if (!(await portAnswers(port))) return;
+				throw new Error(
+					`Vamp's page server (:${port}) is serving .svelte-kit/output, and a build there ` +
+						`would pull files from under the iPad. Build into your own folder instead ` +
+						`(LOOPING_KIT_OUT_DIR=.svelte-kit/<name> npm run build), or stop Vamp first.`
+				);
+			}
 		}
 	};
 }
@@ -86,6 +94,98 @@ function portAnswers(port: number): Promise<boolean> {
 	});
 }
 
+/**
+ * The demo's static output: the client bundle and a fallback page that boots
+ * it on any path. What adapter-static does in SPA mode, without the
+ * dependency.
+ */
+const demoAdapter = (out: string): Adapter => ({
+	name: 'vamp-demo',
+	async adapt(builder) {
+		rmSync(out, { recursive: true, force: true });
+		builder.writeClient(out);
+		builder.writePrerendered(out);
+		await builder.generateFallback(`${out}/index.html`);
+	}
+});
+
+/**
+ * The build a checkout serves with `vite preview` (npm run ipad), which reads
+ * `<outDir>/output` itself, so there is no adapter output to write. It only
+ * swaps SvelteKit's caching service worker for one that unregisters itself
+ * and clears its caches, so an iPad never keeps an old build. (The PWA plugin
+ * did this until its version 2 dropped the option.) No worker in dev either
+ * way: one that serves app chunks cache-first pins stale JS there.
+ */
+const previewAdapter: Adapter = {
+	name: 'vamp-preview',
+	adapt(builder) {
+		copyFileSync(
+			fileURLToPath(new URL('./src/service-worker/unregister.js', import.meta.url)),
+			`${builder.getClientDirectory()}/service-worker.js`
+		);
+	}
+};
+
+/** SvelteKit's configuration (svelte.config.js until SvelteKit 3). */
+const kitConfig: KitConfig = {
+	// Consult https://svelte.dev/docs/kit/integrations
+	// for more information about preprocessors
+	preprocess: vitePreprocess(),
+
+	// Three builds. A checkout's own is `previewAdapter`. adapter-auto warned
+	// on every build that it found no platform, which read as a failure to
+	// anyone starting Vamp.
+	// The installed app's standalone server (`scripts/build-server.mjs`,
+	// installer.plan.md Phase 2) builds with adapter-node into `build/`.
+	// The browser demo (`npm run demo:build`, ADR-502) is a static
+	// single-page app in `build-demo/`: the client, and an `index.html`
+	// fallback for every path. It has no server; `$lib/demo` answers the
+	// socket and `/api/*` in the page.
+	adapter:
+		process.env.VAMP_SERVER_BUILD === '1'
+			? adapterNode({ out: 'build' })
+			: process.env.VAMP_DEMO_BUILD === '1'
+				? demoAdapter('build-demo')
+				: previewAdapter,
+	// The pre-push gate (scripts/gate.sh) runs svelte-check, vitest and
+	// the build at once. Each process writes generated files into
+	// its outDir when it starts, so sharing one folder would let one read a file
+	// another has just truncated. The gate syncs the default folder
+	// once, then gives each its own under `.svelte-kit/`. Everything
+	// else uses the default.
+	// The demo never uses the default: `.svelte-kit/output` is what
+	// `vite preview` serves the iPad, and a demo build there, with its
+	// `/vamp/demo` base, answers 404 at `/` (2026-11-09).
+	outDir:
+		process.env.LOOPING_KIT_OUT_DIR ||
+		(process.env.VAMP_DEMO_BUILD === '1' ? '.svelte-kit/demo-build' : '.svelte-kit'),
+	// The demo is served from someone else's site (benjuodvalkis.com's
+	// `/vamp/demo/`), so it takes that path as its base and registers no
+	// service worker: one there would cache the demo on a site that
+	// isn't Vamp's. Every other build is unchanged.
+	...(process.env.VAMP_DEMO_BUILD === '1' && {
+		paths: { base: (process.env.VAMP_DEMO_BASE ?? '') as '' | `/${string}` },
+		serviceWorker: { register: false }
+	}),
+	// One generated file is outside outDir: `node_modules/$app/tsconfig.json`,
+	// which `interface/tsconfig.json` extends. It names outDir in `rootDirs`,
+	// so the gate's parallel steps would keep rewriting it under each other.
+	// Naming the default folder in all of them leaves it unwritten after the
+	// gate's first sync. (Only `./$types` imports read it; Vamp has none.)
+	...(process.env.LOOPING_KIT_OUT_DIR && {
+		typescript: {
+			config: (config) => {
+				config.compilerOptions.rootDirs = ['../..', '../../.svelte-kit/types'];
+				return config;
+			}
+		}
+	}),
+	// The page never reads SvelteKit's `updated`, so it has no reason to ask
+	// the server for a newer version every hour (SvelteKit 3's default).
+	version: { pollInterval: 0 }
+};
+
 /** Tests that load the repo's CommonJS scripts or run ESLint: plain threads (see `projects`). */
 const NODE_TOOL_TESTS = [
 	'src/__tests__/unit/scripts/openLive.test.ts',
@@ -94,6 +194,22 @@ const NODE_TOOL_TESTS = [
 ];
 
 export default defineConfig({
+	// tsconfig.json's `paths` repeats these for TypeScript. They were
+	// SvelteKit's `alias` option, which version 3 deprecates.
+	resolve: {
+		alias: {
+			// SvelteKit 3 no longer provides `$lib`; declaring it keeps every
+			// import as it was.
+			$lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+			// `$config` resolves to repo-root `config/` so deep components
+			// can `import constants from '$config/constants.json'` instead
+			// of climbing six levels of `../`. Code-quality audit follow-up.
+			$config: fileURLToPath(new URL('../config', import.meta.url)),
+			// The screenshot harness's mock surface and fixtures, which the
+			// browser demo runs in the page (`$lib/demo`).
+			$shot: fileURLToPath(new URL('../scripts/shot', import.meta.url))
+		}
+	},
 	test: {
 		// Point `svelte/reactivity` at its CLIENT build under vitest.
 		//
@@ -218,57 +334,13 @@ export default defineConfig({
 		guardLiveBuild(),
 		revalidateOptimizedDeps(),
 		tailwindcss(),
-		sveltekit(),
-		// Not in the browser demo (ADR-502), which registers no service worker.
-		process.env.VAMP_DEMO_BUILD !== '1' &&
-		SvelteKitPWA({
-			// Off for a build with its own folder (the gate, the release server).
-			// The plugin works on `.svelte-kit/output` whichever folder the build
-			// writes to: it deleted service-worker.js from under the iPad's running
-			// page server, which crashed on the next request for it (2026-11-09).
-			// Those builds keep SvelteKit's own worker, as they already did.
-			disable: !!process.env.LOOPING_KIT_OUT_DIR,
-			srcDir: 'src',
-			filename: 'service-worker.ts',
-			mode: process?.env?.NODE_ENV === 'production' ? 'production' : 'development',
-			scope: '/',
-			base: '/',
-			selfDestroying: process?.env?.NODE_ENV === 'production',
-			strategies: 'injectManifest',
-			registerType: 'autoUpdate',
-			includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
-			kit: {
-				includeVersionFile: true
-			},
-			manifest: false, // Use static manifest.json instead
-			devOptions: {
-				// Disabled in dev: the injectManifest service worker serves
-				// app chunks cache-first, so under `vite dev` it pins stale JS
-				// and a hard reload (Cmd-Shift-R) can't clear it — only
-				// unregistering the SW does. This masked code changes during
-				// development (edits appeared not to take effect). The SW is
-				// still built + active for the iPad PWA, which runs the
-				// production build via `vite preview` (npm run ipad), and is
-				// verified there. Re-enable only to debug the SW itself.
-				enabled: false,
-				suppressWarnings: process?.env?.NODE_ENV === 'development',
-				type: 'module',
-				navigateFallback: '/'
-			}
-		})
+		sveltekit(kitConfig)
 	],
 	build: {
 		rollupOptions: {
 			// Exclude audio files from dependency analysis during build
-			external: (id) => {
-				return id.includes('.wav') || 
-					   id.includes('.aif') || 
-					   id.includes('.aiff') || 
-					   id.includes('.flac') || 
-					   id.includes('.mp3') ||
-					   id.includes('/ableton/Presets/') ||
-					   id.includes('/scripts/device-creation/templates/');
-			}
+			// (patterns, not a function: SvelteKit adds its own entries to the list).
+			external: [/\.(wav|aif|flac|mp3)/, /\/ableton\/Presets\//, /\/scripts\/device-creation\/templates\//]
 		}
 	}
 });

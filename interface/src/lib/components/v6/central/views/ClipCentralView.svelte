@@ -22,7 +22,7 @@ import { logger } from '$lib/utils/logger';
 	import RecordButton from '$lib/components/v6/controls/RecordButton.svelte';
 	import { currentInstrumentStore } from '$lib/stores/v6/currentInstrumentStore.svelte';
 	import { sequencerStore } from '$lib/stores/v6/sequencerStore.svelte';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { onDestroy } from 'svelte';
 	import { v3Store } from '$lib/stores/v3/normalized.svelte';
 	import { rgbToHex } from '$lib/utils/formatters/trackFormatters';

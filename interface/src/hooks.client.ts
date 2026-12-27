@@ -1,4 +1,4 @@
-import type { ClientInit } from '@sveltejs/kit';
+import type { ClientInit } from '@sveltejs/kit/hooks';
 
 /**
  * The browser demo (ADR-502) installs its in-page Live before the layout

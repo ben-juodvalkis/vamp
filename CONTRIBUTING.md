@@ -25,7 +25,7 @@ This project follows a simple code of conduct:
 
 Before contributing, ensure you have:
 - macOS 13 or later
-- Node.js 22.13 or later
+- Node.js 22.17 or later
 - Ableton Live 12.4 Suite (for testing)
 - Basic understanding of the project architecture (see [docs/reference/architecture.md](docs/reference/architecture.md))
 

@@ -14,9 +14,6 @@
     "osc": "^2.4.5",
     "ws": "^8.23.0"
   },
-  "devDependencies": {
-    "@sveltejs/adapter-node": "^5.4.0"
-  },
   "optionalDependencies": {
     "@julusian/midi": "3.6.1"
   }

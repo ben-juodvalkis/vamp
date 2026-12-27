@@ -13,7 +13,7 @@ import { untrack } from 'svelte';
 import { session } from '$lib/stores/session.svelte';
 import { centralDisplayStore } from '$lib/stores/v6/centralDisplayStore.svelte';
 import { playingClipsStore } from '$lib/stores/v6/playingClipsStore.svelte';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 import { logger } from '$lib/utils/logger';
 
 /** `playingClipsStore` status: 0 stopped, 1 playing, 2 recording. */
