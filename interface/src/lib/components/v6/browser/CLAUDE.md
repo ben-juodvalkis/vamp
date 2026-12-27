@@ -11,8 +11,13 @@ Touch-first (iPad Safari).
   of the open browser's bar (ADR-584); a second tap goes back to the folder. A button is a folder
   or an audio track (`types/sidebar.ts`); the list is the Mac's
   (`sidebarStore`, `/api/sidebar`), and every button is known by its `id`.
-  Playing, a button answers at touch-down (on release only where the sidebar is
-  too long for the screen and scrolls). While open, the Record slot swaps to a
+  Playing, one press covers the whole sidebar (`slideOut.svelte.ts`, ADR-585;
+  not on the phone): touching a button makes its track, the finger can slide on
+  to another button, a folder button's folders come out beside it, and what it
+  lifts on loads: a folder's own patch (`folderPatches`, else the first preset in it), or the button's. A
+  touch that ends on no sound takes its track back (`placeDefault.takeBack`,
+  `audioPart.takeBack` → `discardTrack`). Where the sidebar is too long for the
+  screen and scrolls, everything waits for the release. While open, the Record slot swaps to a
   red **X** that closes and the **Lock** beside it, two equal fields level with
   the top bar's controls.
 - **The buttons are set up in Settings → Sidebar** (ADR-580,
@@ -21,8 +26,8 @@ Touch-first (iPad Safari).
   to that button instead of loading, nothing loads or prepares, the other
   buttons do nothing, and the tap or the X goes back to Settings
   (`sidebarSetup.back`).
-- **A tap on a folder button loads its patch and opens on the patch's folder**
-  (ADR-577). `tapRailCategory` asks `placeDefault.tap({ id, vendorId })`
+- **A tap on a folder button loads its patch and opens at the top of the
+  button's folder** (ADR-577, 585), however far inside it the patch is. `tapRailCategory` asks `placeDefault.tap({ id, vendorId })`
   (`placeDefault.ts`: onto the *selected* track while it has no clip, else a new
   one; null when the button has no patch or the track already holds a pick made
   through it), then `openOnPatch`, which prepares no track of its own
@@ -33,8 +38,10 @@ Touch-first (iPad Safari).
 - **Hold an instrument or kit tile to make it what the open button loads**
   (`defaultPress`); the star marks it. Those tiles are on `use:press`; the
   other tiles keep their `onclick`.
-- **An audio button** (ADR-578): `services/audioPart.svelte.ts` makes the audio
-  track, names and routes it and loads its effect.
+- **An audio button** (ADR-578, ADR-586): `services/audioPart.svelte.ts` makes the
+  audio track at the touch (`touch`), then names and routes it and loads its
+  effect for what the finger lifts on (`play`): the button, or one of the
+  `choices` it slides out.
 - **Opening a Place resumes its button's last location; tapping the Place that's
   already open on screen restarts at its top** (`topOf`: the folder the button
   opens in, ADR-579, else the Place's root; the player can still go up above it).
@@ -481,6 +488,7 @@ source and the Phase 4 switch that chose between them.
 
 | File | Role |
 |------|------|
+| `slideOut.svelte.ts` | The folders a sidebar button slides out (ADR-585): the finger's state, and where the squares go. |
 | `SidebarRail.svelte` | The sidebar (ADR-579): Record or the X and Lock, the player's buttons. |
 | `SidebarButtonIcon.svelte` | An audio button's icon, here and in Settings → Sidebar. |
 | `placeDefault.ts` | A button's patch loaded by the tap that opens it (ADR-577): onto which track, when not at all, and one load at a time with the last button tapped next. |

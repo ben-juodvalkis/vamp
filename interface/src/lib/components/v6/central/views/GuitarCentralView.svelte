@@ -1,17 +1,15 @@
 <script lang="ts">
   import { press } from '$lib/actions/press';
   /**
-   * The Guitar/Bass rack's view (`GuitarBass.adg`, the `guitar` slot).
+   * The Guitar amp's view (`Guitar.adg`, the `guitar` slot).
    *
-   * Two amps in one rack (ADR-581), and the Amp pair at the left picks the one
-   * that plays (macro 9). Every section keeps its place and size whichever
+   * A set can also hold `GuitarBass.adg`, two amps in one rack (ADR-581, undone
+   * by ADR-586): there an Amp pair at the left picks the one that plays (macro 9). Every section keeps its place and size whichever
    * plays (ADR-583): Gain, which drives both, and Tone (Bass, Mid, Treble,
    * centred on 63.5) at the right never change. Between them the guitar has
    * its Spring (X) / Room (Y) and Tremolo (rate X, amount Y) pads, and the
    * bass its Mix across the same width. Macros are 0..127 on the wire. On
    * the face grid (ADR-510).
-   *
-   * An older set's Guitar rack has the guitar alone, so it draws no Amp pair.
    *
    * NO {#if device} gate - always renders, handles its own state.
    */
@@ -35,7 +33,7 @@
   const gtrValue = (macro: number) => (guitar.paramValue(macro) ?? 0) / MACRO_MAX;
   const sendGtr = (macro: number, normalized: number) => guitar.sendParam(macro, normalized * MACRO_MAX);
 
-  const hasBass = $derived(guitar.device?.name !== 'Guitar');
+  const hasBass = $derived(guitar.device?.name === 'GuitarBass');
   const bass = $derived(hasBass && isBassChain(guitar.paramValue(GUITAR_BASS.chain)));
   const AMPS = [
     { title: 'Guitar', bass: false, chain: 0 },

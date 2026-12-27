@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ampFace, EFFECT_ROWS, LEAD, ROW_UNITS } from '$lib/components/v6/device-panel/effectRowsLayout';
+import { ampFace, ampPlace, EFFECT_ROWS, LEAD, ROW_UNITS } from '$lib/components/v6/device-panel/effectRowsLayout';
 import { controlFor } from '$lib/components/v6/device-panel/deviceControls';
 
 describe('effect rows (ADR-563)', () => {
@@ -24,6 +24,14 @@ describe('effect rows (ADR-563)', () => {
 	it('names and colours a loaded Guitar/Bass for the amp that is on', () => {
 		expect(ampFace(0)).toEqual({ label: 'Guitar', ink: '#ffa529' });
 		expect(ampFace(127)).toEqual({ label: 'Bass', ink: '#886ce4' });
+	});
+
+	it("gives the audio track's amp place to the Bass Amp where the chain has only that", () => {
+		const place = LEAD.audio[1];
+		const holding = (...types: string[]) => ampPlace(place, (t) => types.includes(t));
+		expect(holding()).toBe(place);
+		expect(holding('guitar', 'bass')).toBe(place);
+		expect(holding('bass')).toMatchObject({ type: 'bass', label: 'Bass', col: place.col, span: 1 });
 	});
 
 	it('places no two effects on one cell', () => {

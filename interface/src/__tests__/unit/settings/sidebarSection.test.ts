@@ -106,7 +106,7 @@ it('a tap on a row shows its page, and the playing sidebar has no + of its own',
 });
 
 it('adds a folder at the end and opens its page, where it is named and opened in a folder of its own', async () => {
-	const { container, rail, rows, page, add, getByLabelText, getByText } = await mount();
+	const { container, rail, rows, page, add, getByLabelText, getByRole } = await mount();
 	await add();
 	expect(page()).toBe('add');
 	await vi.waitFor(() => expect(container.querySelector('[data-source="place:/lib/Bass"]')?.textContent).toContain('In the sidebar. Tap for another'));
@@ -116,8 +116,8 @@ it('adds a folder at the end and opens its page, where it is named and opened in
 	await fireEvent.input(getByLabelText('Name'), { target: { value: 'Low' } });
 	await fireEvent.input(getByLabelText('Name'), { target: { value: ' ' } });
 	expect(rail()).toEqual(['Drum', 'Bass', 'Mic', 'Low']);
-	await vi.waitFor(() => expect(getByText('Hard')).toBeTruthy());
-	await fireEvent.click(getByText('Hard'));
+	await vi.waitFor(() => expect(getByRole('button', { name: 'Hard' })).toBeTruthy());
+	await fireEvent.click(getByRole('button', { name: 'Hard' }));
 	await fireEvent.click(getByLabelText('violet'));
 	await vi.waitFor(() => expect(mac.at(-1)).toMatchObject({ name: 'Low', folder: ['Hard'], color: 'violet', patch: null }));
 });
@@ -132,6 +132,19 @@ it('an audio button takes an effect', async () => {
 	await fireEvent.click(chip);
 	expect(chip.getAttribute('aria-pressed')).toBe('true');
 	await vi.waitFor(() => expect(mac.at(-1)).toMatchObject({ kind: 'audio', effect: 'reverb', input: '' }));
+});
+
+it('an audio button slides out tracks, each with a name and an effect of its own (ADR-586)', async () => {
+	const { container, row, getByText, getAllByLabelText } = await mount();
+	await pressTap(row('Mic'));
+	await fireEvent.click(getByText('Add a track'));
+	await fireEvent.input(getAllByLabelText('Name')[1], { target: { value: 'Bass DI' } });
+	await fireEvent.click([...container.querySelectorAll('.choice [aria-label="Effect"] .chip')].find((c) => c.textContent === 'Reverb')!);
+	await vi.waitFor(() => expect(mac.at(-1)).toEqual({ ...MIC, choices: [{ name: 'Bass DI', input: '', effect: 'reverb' }] }));
+	expect(container.querySelector('[data-choice="Bass DI"]')?.textContent).toContain('Reverb');
+	await fireEvent.click(getByText('Take Bass DI off'));
+	await vi.waitFor(() => expect(mac.at(-1)).toMatchObject({ choices: [] }));
+	expect(container.querySelector('.choice')).toBeNull();
 });
 
 it('removes a button, and Undo puts it back where it was', async () => {
@@ -191,5 +204,21 @@ describe('Choose another…', () => {
 		await fireEvent.click(view.getByLabelText('Back to the button'));
 		await backOnPage(view);
 		expect(sidebarStore.patchOf('b')).toMatchObject({ name: 'Sub' });
+	});
+
+	it('on a folder it slides out, the patch tapped is what letting go there loads; Clear takes it off', async () => {
+		const view = await mount();
+		await pressTap(view.row('Bass'));
+		const hard = () => view.container.querySelector<HTMLElement>('[data-folder="Hard"]');
+		await vi.waitFor(() => expect(hard()).toBeTruthy());
+		await fireEvent.click(hard()!);
+		await vi.waitFor(() => expect(view.tile('Acid')).toBeTruthy());
+		await pressTap(view.tile('Acid')!);
+		await backOnPage(view);
+		expect(sidebarStore.folderPatchOf('b', ['Hard'])).toMatchObject({ name: 'Acid', folder: ['Hard'] });
+		expect(sidebarStore.patchOf('b')).toMatchObject({ name: 'Sub' });
+		await vi.waitFor(() => expect(hard()?.textContent).toContain('Acid'));
+		await fireEvent.click(view.getByText('Clear'));
+		expect(sidebarStore.folderPatchOf('b', ['Hard'])).toBeNull();
 	});
 });

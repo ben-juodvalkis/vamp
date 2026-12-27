@@ -21,12 +21,12 @@
       from their own section.
     - The sidebar is the player's own buttons (ADR-579, `SidebarRail`), set up
       in Settings → Sidebar (ADR-580).
-    - Tapping a folder button loads its patch and opens on that patch's folder
+    - Tapping a folder button loads its patch and opens at the top of its folder
       (ADR-577, `placeDefault`); one without a patch opens where it was left.
       A take starting on the selected track closes the browser.
     - Hold an instrument or kit tile to make it what the button loads; the star
       marks it.
-    - Tapping an audio button makes an audio track (ADR-578, `audioPart`).
+    - An audio button makes an audio track (ADR-578, ADR-586, `audioPart`).
     - Key/scale mode is `ScalePicker` + `ScaleKeyControls`.
 -->
 <script lang="ts">
@@ -117,6 +117,7 @@
 	import { HoldPick, HOLD_MS } from './useHoldPick.svelte';
 	import { PlaceDefault } from './placeDefault';
 	import SidebarRail from './SidebarRail.svelte';
+	import type { SlideChoice } from './slideOut.svelte';
 	import { sidebarSetup } from '../settings/sidebarActions.svelte';
 	import { VirtualWindows, type WindowInput } from './useVirtualWindows.svelte';
 	import { isAudioThumbnailType } from '$lib/utils/waveformThumbnail';
@@ -611,6 +612,14 @@
 		browserNavigationStore.rememberPath(pathMemoryKey(selectedVendorId), vendorState.currentPath);
 	}
 
+	// The last few Places stay in memory, so a return to one draws at once; the
+	// one that falls out is dropped.
+	function keepInMemory(vendorId: string) {
+		const kept = keepRecent(keptVendors, vendorId, PLACES_KEPT_IN_MEMORY);
+		keptVendors = kept.list;
+		for (const id of kept.evicted) browserNavigationStore.clearVendorCache(id);
+	}
+
 	// `restore: true` resumes this button's remembered location instead of
 	// starting at the button's own folder. `tapRailCategory` passes it for every tap
 	// except the one on the Place that's already open on screen — that tap is the
@@ -628,11 +637,7 @@
 		vendor: BrowserVendor,
 		{ restore = false, at = null, verify = false, prep = true }: { restore?: boolean; at?: string[] | null; verify?: boolean; prep?: boolean } = {}
 	) {
-		// The last few Places stay in memory, so a return to one draws at once;
-		// the one that falls out is dropped.
-		const kept = keepRecent(keptVendors, vendor.vendorId, PLACES_KEPT_IN_MEMORY);
-		keptVendors = kept.list;
-		for (const id of kept.evicted) browserNavigationStore.clearVendorCache(id);
+		keepInMemory(vendor.vendorId);
 		// The switch carries across Places, so samples can be swept from one to
 		// the next — unless this Place has nothing for the current segment, where
 		// it would show an empty screen. Then it flips to one it can fill:
@@ -1309,7 +1314,7 @@
 	/** A tap on the sidebar while playing: one of the player's buttons. */
 	function tapButton(id: string) {
 		const button = sidebarStore.byId(id);
-		if (button?.kind === 'audio') return tapAudioButton(button);
+		if (button?.kind === 'audio') return playAudio(button);
 		const vendor = findVendorById(placeVendors, id);
 		if (vendor) return tapRailCategory(vendor);
 		if (button) {
@@ -1354,7 +1359,79 @@
 			return;
 		}
 		if (browserModeStore.browseMode !== 'midi') browserModeStore.setBrowseMode('midi');
-		openOnPatch(vendor, patch);
+		openOnPatch(vendor, patch, topOf(vendor));
+	}
+
+	// ── The folders a button slides out (ADR-585) ──
+	/** Whether a press on this button is about its instruments, as its tap is: wherever a tap would load a patch. */
+	const slidesInstruments = (vendor: BrowserVendor) => tapLoadsDefault() && placeHas(vendor.vendorId, PRESET_GROUPS);
+
+	/** A finger on a button: its audio track, or the MIDI track a folder button's sound will land on. Not on the button already open, whose tap loads nothing. */
+	function touchButton(id: string) {
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'audio') return audioPart.touch(button);
+		const vendor = findVendorById(placeVendors, id);
+		if (!vendor || !isPlaceVendor(vendor) || !slidesInstruments(vendor)) return;
+		if (isExpanded && !isScale && selectedVendorId === id) return;
+		placeDefault.touch(audioLeaving);
+	}
+	/** An audio track on its way out: the finger slid off its button. */
+	let audioLeaving: Promise<void> | null = null;
+	const audioLeft = () => void (audioLeaving = audioPart.takeBack());
+	const touchEnd = (onFolder: boolean) => (onFolder ? placeDefault.keep() : placeDefault.takeBack());
+
+	/** What the button slides out: an audio button's tracks, or the folders where it opens: of its instruments where a tap would load one, else of what the switch shows. */
+	async function foldersIn(id: string): Promise<SlideChoice[]> {
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'audio') return (button.choices ?? []).map(({ name, effect }, i) => ({ name, effect, path: [String(i)] }));
+		const vendor = findVendorById(placeVendors, id);
+		if (!vendor || !isPlaceVendor(vendor)) return [];
+		const replacing = browserModeStore.isReplacingInstrument || browserModeStore.isReplacingAudioClip();
+		const chosen = slidesInstruments(vendor) ? PRESET_GROUPS : groupsForMode(browserModeStore.browseMode);
+		const groups = placeHas(vendor.vendorId, chosen) ? chosen : replacing ? [] : PRESET_GROUPS;
+		if (!groups.length) return [];
+		// The Place on screen is never the one dropped to make room.
+		if (isExpanded && selectedVendor) keepInMemory(selectedVendor);
+		keepInMemory(vendor.vendorId);
+		const adapter = browserNavigationStore.getOrCreateVendorState(vendor.vendorId).adapter as PlacesAdapter;
+		let path = topOf(vendor);
+		let names = await adapter.foldersHolding(path, groups);
+		// Among samples a Place's root holds just its Samples folder, as in `loadCurrentLevel`.
+		if (groups !== PRESET_GROUPS && amongSamplesIn(browserModeStore.browseMode) && path.length === 0 && names.length === 1) {
+			path = [names[0]];
+			names = await adapter.foldersHolding(path, groups);
+		}
+		const loads = groups === PRESET_GROUPS && tapLoadsDefault();
+		return Promise.all(
+			names.map(async (name) => {
+				const inside = [...path, name];
+				return { name, path: inside, patch: loads ? await folderPatch(adapter, id, inside) : null };
+			})
+		);
+	}
+
+	/** What letting go on a folder loads: the patch set for it, else the first preset in it. */
+	async function folderPatch(adapter: PlacesAdapter, id: string, path: string[]): Promise<DefaultPatch | null> {
+		const chosen = sidebarStore.folderPatchOf(id, path);
+		if (chosen) return chosen;
+		const first = await adapter.firstPreset(path, PRESET_GROUPS);
+		return first && patchFrom(first.preset, first.folder);
+	}
+
+	/** One of them chosen: its patch loads and the browser opens on that folder, however far inside it the patch is. */
+	function openFolder(id: string, { path, patch: loads }: SlideChoice) {
+		const button = sidebarStore.byId(id);
+		if (button?.kind === 'audio') return playAudio(button, button.choices?.[Number(path[0])]);
+		const vendor = findVendorById(placeVendors, id);
+		if (!vendor) return;
+		const instruments = slidesInstruments(vendor);
+		const patch = instruments ? loads : null;
+		if (patch) placeDefault.choose(vendor, patch);
+		isExpanded = true;
+		browserModeStore.isPersistent = true;
+		if (instruments && browserModeStore.browseMode !== 'midi') browserModeStore.setBrowseMode('midi');
+		if (patch) openOnPatch(vendor, patch, path);
+		else selectCategory(vendor, { at: path, verify: true });
 	}
 
 	// ── What a folder button's tap loads (ADR-577) ──
@@ -1380,7 +1457,9 @@
 	}
 
 	function isDefault(p: Preset): boolean {
-		return currentIsPlace && sidebarStore.patchOf(selectedVendorId)?.fullPath === p.fullPath;
+		const { pickingFolder } = browserModeStore;
+		const patch = pickingFolder ? sidebarStore.folderPatchOf(selectedVendorId, pickingFolder) : sidebarStore.patchOf(selectedVendorId);
+		return currentIsPlace && patch?.fullPath === p.fullPath;
 	}
 
 	function defaultPress(p: Preset): PressOptions {
@@ -1407,6 +1486,13 @@
 	function pickPatch(p: Preset) {
 		const button = sidebarStore.byId(browserModeStore.pickingFor);
 		if (!button) return;
+		const folder = browserModeStore.pickingFolder;
+		if (folder) {
+			sidebarSetup.setFolderPatch(button.id, folder, patchFrom(p, currentPath));
+			handleClose();
+			sidebarSetup.back(button.id, `Letting go on ${folder.at(-1)} loads ${p.name}.`);
+			return;
+		}
 		setDefault(p);
 		handleClose();
 		sidebarSetup.back(button.id, `A tap on ${button.name} loads ${p.name}.`);
@@ -1429,17 +1515,19 @@
 		untrack(() => {
 			const vendor = findVendorById(placeVendors, at);
 			if (!vendor) return;
-			const held = sidebarStore.patchOf(at);
+			const folder = browserModeStore.pickingFolder;
+			const held = folder ? sidebarStore.folderPatchOf(at, folder) : sidebarStore.patchOf(at);
 			if (held) openOnPatch(vendor, held);
+			else if (folder) selectCategory(vendor, { at: folder, verify: true, prep: false });
 			else selectCategory(vendor, { prep: false });
 		});
 	});
 
-	/** Open a button on a patch's folder, its tile outlined. */
-	function openOnPatch(vendor: BrowserVendor, patch: DefaultPatch) {
+	/** Open a button at `at` with a patch's tile outlined: where the tap or the finger pointed, or the patch's own folder when choosing another. */
+	function openOnPatch(vendor: BrowserVendor, patch: DefaultPatch, at = patch.folder) {
 		// `loadedPresetPath` is matched against a tile's RELATIVE `path`.
 		browserNavigationStore.loadedPresetPath = patch.path;
-		selectCategory(vendor, { at: patch.folder, verify: true, prep: false });
+		selectCategory(vendor, { at, verify: true, prep: false });
 	}
 
 	// ── A take on the selected track closes the browser (the pedal, ADR-577) ──
@@ -1465,8 +1553,8 @@
 	});
 
 	// ── Audio buttons (ADR-578) ──
-	function tapAudioButton(button: Parameters<typeof audioPart.tap>[0]) {
-		void audioPart.tap(button);
+	function playAudio(...chosen: Parameters<typeof audioPart.play>) {
+		void audioPart.play(...chosen);
 		if (isExpanded) handlePostLoad();
 	}
 
@@ -1657,6 +1745,11 @@
 		openId={isExpanded && !isScale ? selectedVendorId : null}
 		{unavailable}
 		onTap={tapButton}
+		onTouch={touchButton}
+		onTouchEnd={touchEnd}
+		onAudioLeft={audioLeft}
+		{foldersIn}
+		onFolder={openFolder}
 		onClose={leaveBrowser}
 		onLockToggle={handleLockToggle}
 	/>

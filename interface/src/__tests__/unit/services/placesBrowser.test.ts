@@ -91,6 +91,25 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+describe('the first preset in a folder (ADR-585)', () => {
+	const first = async (path: string[]) => {
+		const found = await new PlacesAdapter('synth').firstPreset(path, ['instruments', 'kits']);
+		return found && [found.preset.name, found.folder];
+	};
+
+	it("is the folder's own first that can load, else the first further in", async () => {
+		expect(await first(['Lead'])).toEqual(['Aurora Lead', ['Lead']]);
+		// Not the plug-in that is not installed.
+		expect(await first(['Pads'])).toEqual(['Noisy VHS Tapes', ['Pads']]);
+		expect(await first([])).toEqual(['Aurora Lead', ['Lead']]);
+	});
+
+	it('is none among samples, or in a folder that is not there', async () => {
+		expect(await first(['Samples'])).toBeNull();
+		expect(await first(['Gone'])).toBeNull();
+	});
+});
+
 describe('PlacesAdapter', () => {
 	it('lists a Place’s folders, narrowed by the chosen chip from the folder counts alone', async () => {
 		const a = new PlacesAdapter('synth');

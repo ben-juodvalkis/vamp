@@ -3,6 +3,8 @@
 ## Status
 **Accepted** (2026-12-22). Extends [ADR-545](545-track-colour-is-the-instruments.md)
 to amps; amends [ADR-581](581-guitar-and-bass-are-one-rack.md)'s view.
+Since [ADR-586](586-one-audio-button-slides-out-guitar-bass-and-mic.md) the amps are separate
+racks; the colors and names stand, and the view is for a set that holds the merged one.
 
 ## Context
 ADR-545 colours a track by its instrument, so a guitar or bass track, which has

@@ -43,7 +43,7 @@ import { DEFAULT_PREFS_DIR, librarySources, readLiveLibrary, type LibrarySource,
 import { newestLibraryCfg } from '../libraryCfg';
 import { readSidebar, seedSidebar, sidebarMtime, starterPatch, writeSidebar } from './sidebar';
 import { applySidebarChange } from '$lib/utils/sidebarButtons';
-import type { SidebarButton, SidebarChange } from '$lib/types/sidebar';
+import type { DefaultPatch, SidebarButton, SidebarChange } from '$lib/types/sidebar';
 import {
 	SAMPLES_FOLDER,
 	aliasMapFrom,
@@ -1067,9 +1067,14 @@ export class PlacesService {
 	 * picked for it as soon as its folder has been read.
 	 */
 	sidebar(): SidebarButton[] {
-		return this.buttons.map((b) => {
-			if (b.kind !== 'folder') return b;
-			if (b.patch) return b.patch.fullPath.startsWith('/') && !existsSync(b.patch.fullPath) ? { ...b, patch: { ...b.patch, missing: true } } : b;
+		const marked = (patch: DefaultPatch): DefaultPatch =>
+			patch.fullPath.startsWith('/') && !existsSync(patch.fullPath) ? { ...patch, missing: true } : patch;
+		return this.buttons.map((button) => {
+			if (button.kind !== 'folder') return button;
+			const b = button.folderPatches
+				? { ...button, folderPatches: button.folderPatches.map((f) => ({ ...f, patch: marked(f.patch) })) }
+				: button;
+			if (b.patch) return { ...b, patch: marked(b.patch) };
 			const c = b.starter && this.catalogs.get(b.place);
 			return c ? { ...b, patch: starterPatch(Object.values(c.parts ?? c.tree.folders)) } : b;
 		});

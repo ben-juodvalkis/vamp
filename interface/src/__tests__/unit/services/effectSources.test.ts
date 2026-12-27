@@ -21,9 +21,9 @@ describe('effect sources', () => {
 		expect(effectsFolderName()).toBe('Shelf');
 	});
 
-	it('loads the Guitar/Bass rack, and a Guitar rack only where there is no merged one', () => {
+	it('loads the Guitar rack, and the Guitar/Bass one only where there is no Guitar', () => {
 		_setEffectsFolderForTests({ name: 'Shelf', source: 'place:Shelf', devices: { Guitar: 'Guitar/Guitar.adg', GuitarBass: 'Guitar/GuitarBass.adg' } });
-		expect(effectSource(DEVICE_PRESETS.guitar)?.rel).toBe('Guitar/GuitarBass.adg');
+		expect(effectSource(DEVICE_PRESETS.guitar)?.rel).toBe('Guitar/Guitar.adg');
 	});
 
 	it('names the file by its full path, which Live finds even when the Place was renamed in Live', () => {

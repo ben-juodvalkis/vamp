@@ -58,6 +58,16 @@ const SET_DEFAULT = [
 	{ press: presetTile('Crystal Fifths'), ms: 700 }
 ];
 
+/** The same patch made what letting go on Synth's Lead loads, on Synth's page in Settings (ADR-585). */
+const SET_FOLDER_PATCH = [
+	OPEN_SIDEBAR_SETUP,
+	{ click: sidebarRow('Synth') },
+	{ click: '[data-folder="Lead"]' },
+	{ click: '.folder-tile:has-text("Bright")' },
+	{ click: presetTile('Crystal Fifths') },
+	{ wait: 400 }
+];
+
 /** What was loaded lately, for the browser's Recent. */
 const RECENTS = {
 	'looping:recentInstruments:v3': JSON.stringify(
@@ -168,6 +178,21 @@ export const VIEWS = {
 		steps: [{ click: railPlace('Synth') }, { click: '.bar .recent' }, { wait: 300 }]
 	},
 	// Settings → Sidebar (ADR-580), with --fixture-data.
+	'sidebar-slide': {
+		description: 'A finger on Synth, slid onto a folder in its slide-out (ADR-585). Needs --fixture-data.',
+		prefs: {},
+		steps: [{ drag: railPlace('Synth'), by: [230, 0], keep: true }]
+	},
+	'sidebar-folder-patches': {
+		description: 'Synth\'s page: what letting go on each of its folders loads (ADR-585). Needs --fixture-data.',
+		prefs: {},
+		steps: [...SET_FOLDER_PATCH]
+	},
+	'sidebar-slide-loads': {
+		description: 'A finger down on Key, slid on to Synth: its folders are out, Lead with a patch of its own (ADR-585). Needs --fixture-data.',
+		prefs: {},
+		steps: [...SET_FOLDER_PATCH, { click: '[data-debug="settings-close"]' }, { wait: 300 }, { drag: railPlace('Key'), by: [40, 90], keep: true }, { wait: 400 }]
+	},
 	'sidebar-list': {
 		description: 'Settings → Sidebar as it opens: the buttons in their order.',
 		prefs: {},
@@ -194,9 +219,14 @@ export const VIEWS = {
 		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Synth') }, { click: '.chip:has-text("Choose a patch")' }]
 	},
 	'sidebar-audio': {
-		description: 'An audio button\'s page: Guitar, its input and its effect.',
+		description: 'An audio button\'s page: what it slides out, Bass open to change (ADR-586).',
 		prefs: {},
-		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Guitar') }]
+		steps: [OPEN_SIDEBAR_SETUP, { click: sidebarRow('Audio') }, { click: '[data-choice="Bass"]' }]
+	},
+	'sidebar-slide-audio': {
+		description: 'A finger on Audio, slid onto Bass in its slide-out (ADR-586). Needs --fixture-data.',
+		prefs: {},
+		steps: [{ drag: railPlace('Audio'), by: [230, 0], keep: true }, { wait: 300 }]
 	},
 	'sidebar-moved': {
 		description: 'Synth dragged up over three buttons.',
@@ -321,7 +351,7 @@ const FX_VIEWS = [
 	['Channel EQ', 'eq', 'Channel EQ'],
 	['Auto Filter', 'filter', 'Auto Filter'],
 	['Saturator', 'pedal', 'The Saturator view: Color · Output · Mix'],
-	['GuitarBass', 'guitar', 'The Guitar/Bass rack view: the Amp pair, Gain, Spring/Room, Tremolo, Tone'],
+	['Guitar', 'guitar', 'The Guitar amp view: Gain, Spring/Room, Tremolo, Tone'],
 	['Drum Buss', 'drum-buss', 'Drum Buss: the Drum XY, then its controls'],
 	['Glue Compressor', 'squash', 'Glue: SC Filter, Attack/Release/Ratio, Threshold + Makeup, Clip, as Live lays it out'],
 	['GlitchLoop', 'glitch', 'Glitch: GlitchLoop'],
@@ -410,7 +440,7 @@ const FACE_GROUPS = [
 	// The grid's tiles (ChainOverview's TILE_COMPONENTS).
 	['tiles', CHAIN_DEMO_TRACK, [
 		'Random', 'Channel EQ', 'Auto Filter', 'Saturator', 'Drum Buss', viewOnly('utility'), 'Variation', chainView('chorus'),
-		'Auto Pan Legacy', 'Echo', 'Reverb', 'GuitarBass', viewOnly('bass'), 'Octave', 'GlitchLoop', 'Glue Compressor'
+		'Auto Pan Legacy', 'Echo', 'Reverb', 'Guitar', viewOnly('bass'), 'Octave', 'GlitchLoop', 'Glue Compressor'
 	]],
 	// deviceControls entries with no grid tile (ControlTile).
 	['controls', CHAIN_DEMO_TRACK, [
@@ -1029,21 +1059,21 @@ export const TOURS = {
 				name: 'fx-pedal-general',
 				description: 'Guitar rack view, expression pedal switched off (no Wah in it either way since 2026-10-26)',
 				features: { expressionPedal: { enabled: false, available: false, reason: '' } },
-				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], 'GuitarBass']),
-				steps: [openInstrument(CHAIN_DEMO_TRACK), openCell('GuitarBass')]
+				scenePatch: (scene) => setTrackDevices(scene, CHAIN_DEMO_TRACK, [CHAIN_DEMO_DEVICES[0], 'Guitar']),
+				steps: [openInstrument(CHAIN_DEMO_TRACK), openCell('Guitar')]
 			},
 			// The Gtr tile opens the Guitar rack's view (one device per view
 			// since 2026-10-26). On the Guitar track (an audio track) the rack
 			// is loaded.
 			{
 				name: 'fx-guitar-loaded',
-				description: 'Guitar view on the Guitar track: the Guitar/Bass rack live, on its guitar',
-				steps: [selectTrack(3), openChip('GuitarBass')]
+				description: 'Guitar view on the Guitar track: the rack live',
+				steps: [selectTrack(3), openChip('Guitar')]
 			},
 			{
 				name: 'fx-guitar-bass',
-				description: 'The same rack switched to its bass amp: Mix and Tone',
-				steps: [selectTrack(3), openChip('GuitarBass'), { click: '.amps button:last-child' }, { wait: 300 }]
+				description: 'The Bass Amp on the same track: Mix and Tone',
+				steps: [selectTrack(3), openChip('Bass Amp')]
 			},
 			...FX_VIEWS.map(([device, name, description]) => ({
 				name: `fx-${name}`,
@@ -1347,14 +1377,14 @@ export const TOURS = {
 				description: 'Settings on a phone (393x852): the list of sections, the theme at its foot',
 				viewport: { width: 393, height: 852 },
 				layout: false,
-				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-back"]' }]
+				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-close"]' }]
 			},
 			{
 				name: 'settings-phone-section',
 				description: 'Settings on a phone: one section (Grooves), with a way back',
 				viewport: { width: 393, height: 852 },
 				layout: false,
-				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-back"]' }, { click: '[data-tab="grooves"]' }]
+				steps: [...SETTINGS_OPEN, { click: '[data-debug="settings-close"]' }, { click: '[data-tab="grooves"]' }]
 			}
 		]
 	}

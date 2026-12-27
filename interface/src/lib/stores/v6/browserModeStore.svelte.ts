@@ -70,6 +70,7 @@ function createBrowserModeStore() {
 	let replaceInstrumentPresetPath = $state<string | null>(null);
 	let audioClipReplaceTarget = $state<{ trackIndex: number; clipIndex: number } | null>(null);
 	let pickingFor = $state<string | null>(null);
+	let pickingFolder = $state.raw<string[] | null>(null);
 	let isLocked = $state(readLockedFromStorage());
 	// Source axis + audio load target — persisted so the performer's last
 	// choice survives reloads (the rail Audio toggle + the top load-as switch).
@@ -180,15 +181,20 @@ function createBrowserModeStore() {
 			isInstrumentPersistent = true;
 		},
 
-		/** Settings → Sidebar: choose the patch this button's tap loads (ADR-580). The browser opens on its folder, and the next instrument tile tapped is it. */
-		pickButtonPatch(id: string) {
+		/** Settings → Sidebar: choose the patch this button's tap loads (ADR-580), or with `folder` what that folder in its slide-out does (ADR-585). The browser opens on its folder, and the next instrument tile tapped is it. */
+		pickButtonPatch(id: string, folder: string[] | null = null) {
 			dropReplace();
 			isScalePersistent = false;
 			sourceMode = 'instruments';
 			writeStringToStorage(SOURCE_MODE_STORAGE_KEY, sourceMode);
 			setBrowseEffects(false);
 			pickingFor = id;
+			pickingFolder = folder;
 			isInstrumentPersistent = true;
+		},
+		/** The folder of that button's slide-out the patch is for; null for the button's own tap. */
+		get pickingFolder(): string[] | null {
+			return pickingFor === null ? null : pickingFolder;
 		},
 		endPick() {
 			pickingFor = null;

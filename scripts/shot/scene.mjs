@@ -147,10 +147,10 @@ const SLOT = { empty: 0, hasClip: 1, playing: 2, recording: 3 };
  * 2026-09-14: all 0..1 but L 16th, 1..16); the rest are fillers that keep
  * those indices where the real device has them.
  */
-/** GuitarBass.adg's macros as Live names them (2026-12-22), 0..127. */
+/** The Guitar rack's macros as Live names them (2026-12-22), 0..127. */
 function guitarRackParams() {
-	const names = ['Gain', 'Spring', 'Trem Rate', 'Trem Amount', 'Room', 'Bass', 'Mid', 'Treble', 'Guitar/Bass', 'Bass Mix'];
-	const values = [70, 30, 64, 50, 25, 63.5, 63.5, 63.5, 0, 127];
+	const names = ['Gain', 'Spring', 'Trem Rate', 'Trem Amount', 'Room', 'Bass', 'Mid', 'Treble'];
+	const values = [70, 30, 64, 50, 25, 63.5, 63.5, 63.5];
 	return [['Device On', 'On', 0, 1, 1, ''], ...names.map((n, i) => [n, n, 0, 127, values[i], ''])];
 }
 
@@ -479,7 +479,7 @@ const DEVICE_CLASS_NAMES = {
 	// The Guitar rack is an Audio Effect Rack; without the entry its slot
 	// reads ghost and the Pedal view's Guitar section draws nothing live.
 	Guitar: 'AudioEffectGroupDevice',
-	GuitarBass: 'AudioEffectGroupDevice',
+	Guitar: 'AudioEffectGroupDevice',
 	Utility: 'StereoGain',
 	Variation: 'BeatRepeat',
 	// The MIDI effects, so a pad load of one is typed 4 and placed before
@@ -1172,9 +1172,9 @@ const DEFAULT_TRACKS = [
 		kind: 'audio',
 		arm: 1,
 		volume: 0.7,
-		// The Guitar rack carries GuitarBass.adg's own macro names, so
+		// The Guitar rack carries its own macro names, so
 		// the Pedal view's Guitar section (Spring, Tremolo pad, Room) can be shot.
-		devices: ['Octave', 'Auto Filter', 'Echo', 'Bass Amp', { name: 'GuitarBass', params: guitarRackParams() }],
+		devices: ['Octave', 'Auto Filter', 'Echo', 'Bass Amp', { name: 'Guitar', params: guitarRackParams() }],
 		clips: {
 			0: { name: 'Loop 1', length: 8, state: SLOT.recording }
 		}

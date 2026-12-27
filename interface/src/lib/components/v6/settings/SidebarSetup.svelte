@@ -4,18 +4,20 @@
 -->
 <script lang="ts">
 	import Mic from '@lucide/svelte/icons/mic';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { SIDEBAR_COLOR_HEX } from '$lib/config/sidebarColors';
 	import { getAdapter, placeVendorId, type PlaceInfo, type PlacesAdapter } from '$lib/services/adapters';
 	import { fetchAudioInputs } from '$lib/services/audioInputs';
 	import { paletteBlocks, paletteLabel, paletteTail } from '$lib/services/effectPalette';
 	import type { PlacesSource } from '$lib/services/placesLive';
 	import { sidebarStore } from '$lib/stores/v6/sidebarStore.svelte';
-	import { SIDEBAR_COLORS, type AudioButton, type FolderButton, type SidebarButton } from '$lib/types/sidebar';
+	import { SIDEBAR_COLORS, type AudioButton, type AudioSetup, type FolderButton, type SidebarButton } from '$lib/types/sidebar';
 	import type { DeviceTypeKey } from '$lib/config/fxGridLayout';
 	import { trackInk } from '$lib/utils/formatters/trackFormatters';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
 	import { groupCounts } from '$lib/utils/placeKinds';
-	import { newFolderButton, SIDEBAR_NAME_MAX } from '$lib/utils/sidebarButtons';
+	import { newFolderButton, sameFolder, SIDEBAR_NAME_MAX } from '$lib/utils/sidebarButtons';
+	import SidebarButtonIcon from '../browser/SidebarButtonIcon.svelte';
 	import { sidebarSetup as actions } from './sidebarActions.svelte';
 	import { sourceGroups, sourceLine } from './sidebarSources';
 
@@ -42,7 +44,21 @@
 	$effect(() => {
 		void id;
 		draft = null;
+		openChoice = null;
 	});
+
+	/** Which of the tracks an audio button slides out is open to change, by its place in the list. */
+	let openChoice = $state<number | null>(null);
+	let choiceDraft = $state<string | null>(null);
+	function onChoiceName(e: Event & { currentTarget: HTMLInputElement }, at: number) {
+		choiceDraft = e.currentTarget.value;
+		const name = choiceDraft.trim();
+		if (button && name) actions.setChoice(button.id, at, { name });
+	}
+	function showChoice(at: number | null) {
+		openChoice = at;
+		choiceDraft = null;
+	}
 
 	// ── The folders Live lists ──
 	let find = $state('');
@@ -78,6 +94,20 @@
 			if (mine === reading) levels = found;
 		});
 	});
+	/** The folders the button slides out (ADR-585): those with instruments, where it opens. */
+	let slideFolders = $state.raw<string[]>([]);
+	let readingSlide = 0;
+	$effect(() => {
+		const mine = ++readingSlide;
+		if (button?.kind !== 'folder' || !place) {
+			slideFolders = [];
+			return;
+		}
+		const adapter = getAdapter(placeVendorId(place.id)) as PlacesAdapter;
+		void adapter.foldersHolding(button.folder, ['instruments', 'kits']).then((found) => {
+			if (mine === readingSlide) slideFolders = found;
+		});
+	});
 	const folderGone = $derived(
 		button?.kind === 'folder' && !!levels && button.folder.some((name, i) => levels![i] && !levels![i].includes(name))
 	);
@@ -101,7 +131,7 @@
 					: 'Live lists its inputs on an audio track, and this set has none. Add one, then come back.'
 	);
 	/** What a chooser offers: Live's names, and the saved one even where Live does not list it now. */
-	const inputChoices = (b: AudioButton) => [...new Set([...(inputs ?? []), ...(b.input ? [b.input] : [])])];
+	const inputChoices = (b: AudioSetup) => [...new Set([...(inputs ?? []), ...(b.input ? [b.input] : [])])];
 
 	/** The effects this Mac has, the amps' family first: what an input most often wants. */
 	const effects = $derived.by(() => {
@@ -109,9 +139,9 @@
 		const chips = [...blocks.flatMap((b) => b.rows.flat()), ...paletteTail().map((t) => t.fx)];
 		return new Set(chips.flatMap((fx) => (fx?.preset ? [fx.preset] : [])));
 	});
-	const effectName = (key: DeviceTypeKey) => (key === 'bass' ? 'Bass amp' : paletteLabel({ name: key, preset: key }));
+	const effectName = (key: DeviceTypeKey) => (key === 'guitar' ? 'Guitar amp' : key === 'bass' ? 'Bass amp' : paletteLabel({ name: key, preset: key }));
 	/** What a chooser offers: this Mac's effects, and the saved one even where it is not one of them. */
-	const effectChoices = (b: AudioButton) => new Set<DeviceTypeKey>([...(b.effect && !effects.has(b.effect) ? [b.effect] : []), ...effects]);
+	const effectChoices = (b: AudioSetup) => new Set<DeviceTypeKey>([...(b.effect && !effects.has(b.effect) ? [b.effect] : []), ...effects]);
 </script>
 
 {#snippet chip(label: string, on: boolean, choose: () => void, disabled = false)}
@@ -159,25 +189,97 @@
 	{:else if b.starter && !b.patch}
 		<p>Vamp picks one as soon as the Mac has read the folder.</p>
 	{/if}
+
+	{#if slideFolders.length}
+		<h4>Letting go on a folder loads</h4>
+		<p class="lead">Hold the button in the sidebar and slide to a folder. One without a patch of its own loads the first preset in it.</p>
+		<div class="sources" role="group" aria-label="Letting go on a folder loads">
+			{#each slideFolders as name (name)}
+				{@const path = [...b.folder, name]}
+				{@const patch = b.folderPatches?.find((f) => sameFolder(f.path, path))?.patch}
+				<div class="folder-patch">
+					<button class="source" data-folder={name} onclick={() => actions.pick(b.id, path)}>
+						<span class="source-text">{name}<small>{patch ? (patch.missing ? `${patch.name} (not found now)` : patch.name) : 'Choose a patch…'}</small></span>
+					</button>
+					{#if patch}
+						<button class="chip" aria-label="{name}: load the first preset in it" onclick={() => actions.setFolderPatch(b.id, path, null)}>Clear</button>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	{/if}
 {/snippet}
 
-{#snippet audioPage(b: AudioButton)}
+{#snippet inputAndEffect(s: AudioSetup, set: (change: Partial<AudioSetup>) => void)}
 	<h4>Input</h4>
 	<div class="chips" role="group" aria-label="Input">
-		{@render chip('Live’s default', !b.input, () => actions.edit(b.id, { input: '' }))}
-		{#each inputChoices(b) as name (name)}
-			{@render chip(name, b.input === name, () => actions.edit(b.id, { input: name }))}
+		{@render chip('Live’s default', !s.input, () => set({ input: '' }))}
+		{#each inputChoices(s) as name (name)}
+			{@render chip(name, s.input === name, () => set({ input: name }))}
 		{/each}
 	</div>
 	<p>{inputNote}</p>
 
 	<h4>Effect</h4>
 	<div class="chips" role="group" aria-label="Effect">
-		{@render chip('None', !b.effect, () => actions.edit(b.id, { effect: '' }))}
-		{#each effectChoices(b) as key (key)}
-			{@render chip(effectName(key), b.effect === key, () => actions.edit(b.id, { effect: key }))}
+		{@render chip('None', !s.effect, () => set({ effect: '' }))}
+		{#each effectChoices(s) as key (key)}
+			{@render chip(effectName(key), s.effect === key, () => set({ effect: key }))}
 		{/each}
 	</div>
+{/snippet}
+
+{#snippet audioPage(b: AudioButton)}
+	{@const choices = b.choices ?? []}
+	<h4>Slides out</h4>
+	<p class="lead">Hold the button in the sidebar and slide to one of these. A tap on the button makes the plain track set up under them.</p>
+	<div class="sources" role="group" aria-label="Slides out">
+		{#each choices as c, i (i)}
+			<button class="source" aria-expanded={openChoice === i} data-choice={c.name} onclick={() => showChoice(openChoice === i ? null : i)}>
+				<span class="choice-icon" aria-hidden="true"><SidebarButtonIcon button={c} /></span>
+				<span class="source-text">{c.name}<small>{c.input || 'Live’s default'} · {c.effect ? effectName(c.effect) : 'No effect'}</small></span>
+			</button>
+		{/each}
+		<button
+			class="source"
+			onclick={() => {
+				const at = choices.length;
+				actions.setChoice(b.id, at, {});
+				showChoice(at);
+			}}
+		>
+			<Plus size={24} strokeWidth={1.75} aria-hidden="true" />
+			<span class="source-text">Add a track</span>
+		</button>
+	</div>
+	{#if openChoice !== null && choices[openChoice]}
+		{@const at = openChoice}
+		{@const c = choices[at]}
+		<div class="choice" role="group" aria-label={c.name}>
+			<h4><label for="sidebar-choice-name">Name</label></h4>
+			<input
+				id="sidebar-choice-name"
+				maxlength={SIDEBAR_NAME_MAX}
+				autocomplete="off"
+				value={choiceDraft ?? c.name}
+				oninput={(e) => onChoiceName(e, at)}
+				onblur={() => (choiceDraft = null)}
+				onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+			/>
+			{@render inputAndEffect(c, (change) => actions.setChoice(b.id, at, change))}
+			<div class="foot">
+				<button
+					class="chip remove"
+					onclick={() => {
+						actions.setChoice(b.id, at, null);
+						showChoice(null);
+					}}>Take {c.name} off</button>
+			</div>
+		</div>
+	{/if}
+
+	<h3 class="own">A tap on the button</h3>
+	{@render inputAndEffect(b, (change) => actions.edit(b.id, change))}
 {/snippet}
 
 <div data-sidebar-setup={button ? button.kind : 'add'}>
@@ -368,6 +470,31 @@
 		touch-action: manipulation;
 		cursor: pointer;
 	}
+	.lead { margin-bottom: var(--spacing-sm); }
+	.folder-patch {
+		display: flex;
+		gap: var(--spacing-xs);
+		min-width: 0;
+	}
+	.folder-patch .source { flex: 1; }
+	.source[aria-expanded='true'] {
+		border-color: var(--foreground);
+		background: var(--popover);
+	}
+	.choice-icon { flex: none; }
+	.choice-icon :global(svg) {
+		display: block;
+		width: 24px;
+		height: 24px;
+	}
+	/* The open one's own settings, set off from the button's. */
+	.choice {
+		margin-top: var(--spacing-md);
+		padding: 0 var(--spacing-lg) var(--spacing-lg);
+		border: 1px solid var(--line-strong);
+		border-radius: 2px;
+	}
+	h3.own { margin-top: var(--spacing-xl); }
 	.source-bar {
 		flex: none;
 		align-self: stretch;

@@ -14,14 +14,14 @@
 	 * Laid out by Ben in the Effect rows planner (2026-12-11): twelve
 	 * units across, an effect one or two of them wide, Utility one of them
 	 * at the top row's right end. The top row's first two
-	 * places follow the track: Pedal and Guitar/Bass on an audio track, Random
+	 * places follow the track: Pedal and the amp on an audio track, Random
 	 * and Arp on a MIDI one.
 	 *
 	 * Each place names itself inside its control, at the foot, as plain
 	 * text (Ben, 2026-12-11): it is no switch. Device On is the central
 	 * view's power button (ADR-564). A place is drawn in its family's ink,
 	 * the palette chips' (dynamics gold, tone azure, …), not the track's;
-	 * a loaded Guitar/Bass in its amp's name and colour (`ampFace`).
+	 * a loaded amp in its own name and colour (`ampFace`).
 	 */
 	import type { Component } from 'svelte';
 	import { setContext } from 'svelte';
@@ -38,6 +38,7 @@
 	import { rgbToHex, trackInk } from '$lib/utils/formatters/trackFormatters';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
 	import GuitarControl from './GuitarControl.svelte';
+	import BassControl from './BassControl.svelte';
 	import PitchControl from './PitchControl.svelte';
 	import GlitchControl from './GlitchControl.svelte';
 	import SquashControl from './SquashControl.svelte';
@@ -61,7 +62,7 @@
 	import ChainPalette from './chain/ChainPalette.svelte';
 	import { effectInkHex, type PaletteKind } from '$lib/services/effectPalette';
 	import { GUITAR_BASS } from './deviceControls';
-	import { ampFace, EFFECT_ROWS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
+	import { ampFace, ampPlace, EFFECT_ROWS, LEAD, ROW_UNITS, UTILITY_PLACE, type RowPlace } from './effectRowsLayout';
 
 	interface Props {
 		/** Show the whole chain in place of the rows. */
@@ -83,6 +84,7 @@
 	/** The tile a type is drawn with: its own where it has one, else its control's. */
 	const OWN_TILES: Partial<Record<DeviceTypeKey, Component<any>>> = {
 		guitar: GuitarControl,
+		bass: BassControl,
 		octave: PitchControl,
 		glitchLoop: GlitchControl,
 		squash: SquashControl
@@ -96,7 +98,7 @@
 
 	const lead = $derived(selectedTrackStore.trackType === 'audio' ? LEAD.audio : LEAD.midi);
 	const places = $derived<RowPlace[]>([
-		...lead,
+		...lead.map((place) => ampPlace(place, (type) => !!slotOf(type).device)),
 		...EFFECT_ROWS
 	]);
 
@@ -194,8 +196,9 @@
 		return selectedTrackStore.getFxGridSlot(type, scopeKey);
 	}
 
-	/** A place's name and ink: its type's, or a loaded Guitar/Bass rack's amp. */
+	/** A place's name and ink: its type's, or a loaded amp's. */
 	function faceOf(place: RowPlace, device: DeviceRecord | null | undefined): { label?: string; ink?: string } {
+		if (place.type === 'bass') return ampFace(127);
 		if (place.type === 'guitar' && device) {
 			return ampFace(selectedTrackStore.paramValueArmed(selectedTrackStore.paramPath(device, GUITAR_BASS.chain)));
 		}

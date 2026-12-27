@@ -64,6 +64,8 @@ export interface PrepareResult {
     trackIndex: number;
     /** True when Python created a new track; false when it reused one. */
     wasCreated: boolean;
+    /** What `discardTrack` knows a track made with `NEW_TRACK_TARGET` by. */
+    requestId: string;
 }
 
 // --- single-flight per-trackType queue -----------------------------------
@@ -167,7 +169,7 @@ async function doPrepareForPreset(
                     component: 'trackPreparation',
                     requestId, trackPath, wasCreated,
                 });
-                return { value: { trackPath, trackIndex, wasCreated } };
+                return { value: { trackPath, trackIndex, wasCreated, requestId } };
             }
             const code = String(args[1] ?? '');
             const detail = String(args[2] ?? '');
@@ -181,6 +183,37 @@ async function doPrepareForPreset(
             error: new Error(`prepareForPreset timeout (${PREPARE_TIMEOUT_MS}ms) for ${trackType}`)
         })
     });
+}
+
+const DISCARD_ADDRESS = '/looping/v3/track/discard';
+const DISCARD_ACK_ADDRESS = '/looping/v3/track/discard/ack';
+const DISCARD_NACK_ADDRESS = '/looping/v3/track/discard/nack';
+/** Short: the next touch waits for it. A surface older than this address never answers. */
+const DISCARD_TIMEOUT_MS = 1500;
+
+/**
+ * Delete the track that the prepare `madeBy` created with `NEW_TRACK_TARGET`,
+ * while it is still empty (ADR-585). Answers whether it went; a track that
+ * stayed is only an empty track, so nothing is thrown.
+ */
+export async function discardTrack(madeBy: string): Promise<boolean> {
+    try {
+        return await oscRequest<boolean>({
+            address: DISCARD_ADDRESS,
+            requestId: nextRequestId('track'),
+            args: [madeBy],
+            replies: [DISCARD_ACK_ADDRESS, DISCARD_NACK_ADDRESS],
+            timeoutMs: DISCARD_TIMEOUT_MS,
+            onReply: (address, args) =>
+                address === DISCARD_ACK_ADDRESS
+                    ? { value: true }
+                    : { error: new Error(`${String(args[1] ?? '')}: ${String(args[2] ?? '')}`) },
+            onTimeout: () => ({ error: new Error('no answer') })
+        });
+    } catch (err) {
+        logger.info('discardTrack: the track stays', { component: 'trackPreparation', madeBy, err: String(err) });
+        return false;
+    }
 }
 
 /** @deprecated Use `nextRequestId` from `$lib/api/connection/oscRequest`. */

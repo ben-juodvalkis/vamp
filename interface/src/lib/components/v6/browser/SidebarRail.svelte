@@ -3,9 +3,12 @@
   their order, set up in Settings → Sidebar (ADR-580). Recent is in the open
   browser's bar (ADR-584).
 
-  A button answers at touch-down. A sidebar too long for the screen scrolls,
-  so there it answers on release (the rule the strips' mute follows, ADR-427
-  addendum 2). While a button's patch is being picked nothing here plays, and
+  One press covers the whole sidebar (ADR-585, `slideOut.svelte.ts`): touching
+  a button makes its track, the finger can slide on to another button, a
+  folder button's folders and an audio button's tracks (ADR-586) slide out
+  beside it, and what it lifts on is what loads. The phone has no room beside its sidebar, so there a button only taps. A sidebar
+  too long for the screen scrolls, so there nothing happens before the release
+  (the rule the strips' mute follows, ADR-427 addendum 2). While a button's patch is being picked nothing here plays, and
   the slot at the top is the X alone.
 -->
 <script lang="ts">
@@ -23,12 +26,18 @@
 	import { trackInk } from '$lib/utils/formatters/trackFormatters';
 	import { paintModeReactive } from '$lib/utils/paintMode.svelte';
 	import SidebarButtonIcon from './SidebarButtonIcon.svelte';
+	import { SLIDE_GAP, SLIDE_TILE, SlideOut, type SlideChoice } from './slideOut.svelte';
 
 	let {
 		expanded,
 		openId,
 		unavailable,
 		onTap,
+		onTouch,
+		onTouchEnd,
+		onAudioLeft,
+		foldersIn,
+		onFolder,
 		onClose,
 		onLockToggle
 	}: {
@@ -39,6 +48,16 @@
 		unavailable: (button: SidebarButton) => boolean;
 		/** A button tapped to play. */
 		onTap: (id: string) => void;
+		/** A finger on a button, before it has chosen anything. One that slid onto an audio button is not told until it lifts. */
+		onTouch: (id: string) => void;
+		/** The finger lifted: whether on a folder button or a folder of one. Resolves once a track it leaves behind has gone. */
+		onTouchEnd: (onFolder: boolean) => Promise<void>;
+		/** The finger left the audio button it had touched, choosing nothing. */
+		onAudioLeft: () => void;
+		/** What a button slides out. */
+		foldersIn: (id: string) => Promise<readonly SlideChoice[]>;
+		/** One of them chosen. */
+		onFolder: (id: string, choice: SlideChoice) => void;
 		onClose: () => void;
 		onLockToggle: () => void;
 	} = $props();
@@ -63,14 +82,78 @@
 		void tick().then(measure);
 	});
 
-	function playPress(id: string): PressOptions {
+	const slide = new SlideOut(
+		(id) => foldersIn(id),
+		(id) => {
+			leaveAudio();
+			if (sidebarStore.byId(id)?.kind !== 'audio') onTouch(id);
+		}
+	);
+	/** The finger is still on the audio button it touched, whose track is on its way. */
+	let onAudio = false;
+	function leaveAudio() {
+		if (onAudio) onAudioLeft();
+		onAudio = false;
+	}
+	/** The finger the slide-out follows. */
+	let finger: number | null = null;
+	const buttonBoxes = () =>
+		[...(rail?.querySelectorAll<HTMLElement>('[data-sidebar-button]') ?? [])].map((node) => ({
+			id: node.dataset.sidebarButton!,
+			box: node.getBoundingClientRect()
+		}));
+	const slideFrom = $derived(sidebarStore.byId(slide.id));
+	let phone = $state(false);
+	$effect(() => {
+		phone = !!rail?.closest('[data-phone-layout]');
+	});
+
+	function playPress(button: SidebarButton): PressOptions {
+		const { id } = button;
 		if (picking) return { disabled: true };
-		return { onPress: () => onTap(id), fireOn: scrolls ? 'up' : 'down', touchAction: scrolls ? 'pan-y' : 'none' };
+		const touchAction = scrolls ? 'pan-y' : 'none';
+		if (phone) return { onPress: () => onTap(id), fireOn: scrolls ? 'up' : 'down', touchAction };
+		return {
+			touchAction,
+			slop: Infinity,
+			// A finger's press is settled by where it lifts; this is the keyboard's.
+			onPress: ({ pointerType }) => {
+				if (pointerType === 'key') onTap(id);
+			},
+			onDown: ({ pointerId, x }) => {
+				if (finger !== null) return;
+				finger = pointerId;
+				slide.down(id, buttonBoxes(), x, scrolls);
+				if (scrolls) return;
+				onAudio = button.kind === 'audio';
+				onTouch(id);
+			},
+			onRelease: ({ pointerId, reason, event }) => {
+				if (finger !== pointerId) return;
+				finger = null;
+				const end = reason === 'up' && event instanceof MouseEvent ? slide.up(event.clientX, event.clientY) : null;
+				slide.close();
+				if (!end) leaveAudio();
+				const touched = onAudio;
+				onAudio = false;
+				const audio = sidebarStore.byId(end?.id)?.kind === 'audio';
+				const settled = onTouchEnd(!!end && !audio);
+				if (!end) return;
+				const choose = () => (end.choice ? onFolder(end.id, end.choice) : onTap(end.id));
+				// Slid onto, its track is made once the one the touch made has gone: that moves the tracks past it.
+				if (audio && !touched) void settled.then(choose);
+				else choose();
+			}
+		};
 	}
 
+	/** The square's name, smaller where its longest word would not fit. */
+	const nameSize = (name: string) => Math.max(11, Math.min(17, 150 / Math.max(...name.split(/\s+/).map((w) => w.length))));
 </script>
 
-<div class="vendor-buttons places-rail" class:expanded role="group" aria-label="Sidebar" bind:this={rail}>
+<svelte:window onpointermove={(e) => e.pointerId === finger && slide.move(e.clientX, e.clientY)} />
+
+<div class="vendor-buttons places-rail" class:expanded class:few={sidebarStore.buttons.length < 5} role="group" aria-label="Sidebar" bind:this={rail}>
 	<!-- The first slot: Record, or while the browser is open its X and Lock. -->
 	<div class="record-button-container" class:open={expanded}>
 		{#if expanded}
@@ -99,6 +182,7 @@
 			class="selection-button category-button"
 			class:audio-button={button.kind === 'audio'}
 			class:selected={openId === button.id}
+			class:sliding={slide.id === button.id}
 			class:unavailable={unavailable(button)}
 			class:is-pending={audioPart.pending === button.id}
 			style:--category-color={ink(SIDEBAR_COLOR_HEX[button.color])}
@@ -106,7 +190,7 @@
 			aria-busy={button.kind === 'audio' ? audioPart.pending === button.id : undefined}
 			data-sidebar-button={button.id}
 			data-kind={button.kind}
-			use:press={playPress(button.id)}
+			use:press={playPress(button)}
 		>
 			{#if button.kind === 'audio'}
 				<span class="audio-button-icon" aria-hidden="true"><SidebarButtonIcon {button} /></span>
@@ -115,6 +199,29 @@
 		</button>
 	{/each}
 </div>
+
+{#if slide.layout && slideFrom}
+	{@const { left, top, columns, fits } = slide.layout}
+	<div class="slide-shade" style:left="{left - SLIDE_GAP}px"></div>
+	<div
+		class="slide-out"
+		aria-hidden="true"
+		style:left="{left}px"
+		style:top="{top}px"
+		style:gap="{SLIDE_GAP}px"
+		style:grid-template-columns="repeat({Math.min(columns, fits)}, {SLIDE_TILE}px)"
+		style:grid-auto-rows="{SLIDE_TILE}px"
+		style:--category-color={ink(SIDEBAR_COLOR_HEX[slideFrom.color])}
+	>
+		{#each slide.choices.slice(0, fits) as choice, i (choice.path.join('/'))}
+			<div class="slide-tile" class:over={slide.over === i} style:font-size="{nameSize(choice.name)}px">
+				{#if choice.effect !== undefined}<SidebarButtonIcon button={{ effect: choice.effect }} />{/if}
+				<span>{choice.name}</span>
+				{#if choice.patch}<small>{choice.patch.name}</small>{/if}
+			</div>
+		{/each}
+	</div>
+{/if}
 
 <style>
 	.vendor-buttons {
@@ -133,16 +240,17 @@
 	/* Open, the sidebar keeps exactly its closed width, so no button moves. */
 	.vendor-buttons.expanded { width: var(--sidebar-width, 120px); }
 
-	/* Every slot starts from the touch floor and shares the rest, up to a
-	   height past which a short sidebar's buttons would only look stretched.
-	   Under the floor the sidebar scrolls. */
+	/* Every slot starts from the touch floor and shares the rest, down to the
+	   foot. Under the floor the sidebar scrolls. */
 	.selection-button,
 	.record-button-container {
 		flex: 1 1 var(--height-touch, 44px);
 		min-height: var(--height-touch, 44px);
-		max-height: 100px;
 		width: 100%;
 	}
+	/* A few buttons stretched that far would be slabs. */
+	.few .selection-button,
+	.few .record-button-container { max-height: 100px; }
 	.selection-button {
 		position: relative;
 		display: flex;
@@ -198,6 +306,61 @@
 		height: 1.5rem;
 	}
 	.is-pending { opacity: 0.5; }
+
+	/* ── The slide-out (ADR-585) ── */
+	.selection-button.sliding { background: var(--category-color); }
+	.selection-button.sliding .category-name,
+	.selection-button.sliding .audio-button-icon { color: var(--flat-clip-text); }
+	/* Over the open browser and the status strip; the finger is the button's. */
+	.slide-shade,
+	.slide-out {
+		position: fixed;
+		z-index: 1100;
+		pointer-events: none;
+	}
+	.slide-shade {
+		inset: 0;
+		background: rgb(0 0 0 / 0.6);
+	}
+	.slide-out { display: grid; }
+	.slide-tile {
+		display: grid;
+		place-content: center;
+		justify-items: center;
+		gap: 4px;
+		padding: 6px;
+		border: 2px solid var(--category-color);
+		border-radius: 2px;
+		background: color-mix(in oklab, var(--category-color) 14%, var(--surface-well));
+		color: var(--foreground);
+		font-weight: var(--font-weight-medium);
+		line-height: 1.15;
+		text-align: center;
+		overflow: hidden;
+	}
+	.slide-tile :global(svg) {
+		width: 2rem;
+		height: 2rem;
+	}
+	.slide-tile span {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+	.slide-tile small {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		font-size: 11px;
+		font-weight: 400;
+		color: var(--label);
+	}
+	.slide-tile.over small { color: inherit; }
+	.slide-tile.over {
+		background: var(--category-color);
+		color: var(--flat-clip-text);
+	}
 
 	/* ── The first slot ── */
 	.record-button-container {
