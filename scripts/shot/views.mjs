@@ -987,11 +987,29 @@ export const TOURS = {
 			// and velocity bar wears its pad's chain colour.
 			{
 				name: 'clip-notes-drums',
-				description: 'Note editor on the Drums track: pad names, the rows in their chain colours',
+				description: 'Note editor on the Drums track: sixteen of the kit\'s pads, played or not, in their chain colours (ADR-587)',
 				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },
 				// Drums is the selected track, so a Clip tap on its strip takes
 				// the Clip view to full screen (TrackStrip `clipViewUp`).
 				steps: [selectTrack(0)]
+			},
+			{
+				name: 'clip-notes-drums-page',
+				description: 'The same, the other page of the kit',
+				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },
+				steps: [selectTrack(0), { wait: 400 }, { click: '[data-kit-page="down"]' }]
+			},
+			{
+				name: 'clip-notes-drums-scroll',
+				description: 'The same, the names dragged up: the rows follow the finger to the lower pads',
+				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },
+				steps: [selectTrack(0), { wait: 400 }, { drag: '.pitch-gutter .key:has-text("Cowbell")', by: [0, -160], keep: true }]
+			},
+			{
+				name: 'clip-notes-drums-fold',
+				description: 'The same, Fold on: only the pads the clip plays',
+				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },
+				steps: [selectTrack(0), { wait: 400 }, { click: '.edit-chip:has-text("Fold")' }]
 			},
 			{
 				name: 'clip-notes-drums-solo',

@@ -63,6 +63,7 @@ export function useFocusedClip() {
 		return selectedTrackStore.subscribeProperty(drumRackPath, VM.members);
 	});
 	const census = $derived(drumRackPath ? parseVmMembers(selectedTrackStore.propertyValue(drumRackPath, VM.members)) : null);
+	const padNotes = $derived((census?.pads ?? []).map((p) => p.note));
 	const padLabels = $derived.by((): Map<number, string> => {
 		const out = new Map<number, string>();
 		for (const [note, text] of padTileLabels(census?.pads ?? [])) if (text.label) out.set(note, text.label);
@@ -248,6 +249,8 @@ export function useFocusedClip() {
 		get isMidi() { return isMidi; },
 		/** The clip's track plays a Drum Rack: each pitch is its own sound. */
 		get isDrumRack() { return drumRackPath !== undefined; },
+		/** The notes of the kit's pads; empty until its census arrives, or on any other track. */
+		get padNotes() { return padNotes; },
 		get padLabels() { return padLabels; },
 		get padColors() { return padColors; },
 		get wavFilePath() { return wavFilePath; },

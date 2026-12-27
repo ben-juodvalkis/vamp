@@ -49,6 +49,10 @@
 		clientDeltaToBeatDelta,
 		clientDeltaToPitchDelta,
 		foldLanes,
+		clampKitStart,
+		openingKitStart,
+		stepKitPage,
+		KIT_PAGE_ROWS,
 		grabResizesNote,
 		noteInCell,
 		formatBeatPosition,
@@ -72,6 +76,7 @@
 	import Waveform from './clipEditor/Waveform.svelte';
 	import EditToolbar from './clipEditor/EditToolbar.svelte';
 	import VelocitySliders from './clipEditor/VelocitySliders.svelte';
+	import KitPager from './clipEditor/KitPager.svelte';
 	import { portal } from '$lib/actions/portal';
 
 	interface Props {
@@ -88,6 +93,7 @@
 	const DRUM_PITCH_AXIS_W = 96; // wide enough for a pad's name
 	const TIME_AXIS_H = 22; // bar/beat ruler height (px)
 	const VELOCITY_COL_W = 112; // Even + Level down the roll's right edge (ADR-561)
+	const KIT_PAGER_H = 72; // the page buttons over them, on a kit of more than a page (ADR-587)
 	// A note dragged up or down this far sweeps the whole velocity range.
 	const VELOCITY_DRAG_PX = 240;
 
@@ -180,9 +186,42 @@
 	// The lane set is held still for the length of a note drag: moving the
 	// only note on a pitch would otherwise delete the lane under the finger
 	// and re-divide the height mid-gesture.
-	let fold = $state(true);
+	//
+	// A Drum Rack's clip keeps a Fold of its own, off by default (ADR-587):
+	// there it opens on the kit's pads, played or not.
+	let foldPitches = $state(true);
+	let foldKit = $state(false);
+	let fold = $derived(clip.isDrumRack ? foldKit : foldPitches);
+	function setFold(on: boolean) {
+		if (clip.isDrumRack) foldKit = on;
+		else foldPitches = on;
+	}
 	let liveFoldLanes = $derived(foldLanes(notes.map((n) => n.pitch)));
 	let heldFoldLanes = $state<number[] | null>(null);
+
+	// ── The kit's rows (ADR-587) ─────────────────────────────────────
+	// A Drum Rack's clip, unfolded: a row for every pad the kit holds, and
+	// for any note the clip plays that has no pad, KIT_PAGE_ROWS at a time.
+	// The page buttons, or a drag up or down on the names, show the rest.
+	// With Fold on and nothing to fold to, the kit is what there is to draw on.
+	let kitRows = $derived(clip.padNotes.length > 0 ? foldLanes([...clip.padNotes, ...notes.map((n) => n.pitch)]) : []);
+	let showKit = $derived(isMidi && kitRows.length > 0 && (!fold || notes.length === 0));
+	let kitPaged = $derived(showKit && kitRows.length > KIT_PAGE_ROWS);
+	let kitStartRow = $state(0);
+	let kitStart = $derived(clampKitStart(kitStartRow, kitRows.length));
+	let kitPage = $derived(kitRows.slice(kitStart, kitStart + KIT_PAGE_ROWS));
+	// A clip opens on the page most of its notes are on, once its notes and
+	// the kit are both in; from then on the page is the performer's.
+	let kitSeedKey = '';
+	$effect(() => {
+		if (kitRows.length === 0 || clip.notesLoadState !== 'loaded') return;
+		const key = clipPath ?? '';
+		if (key === kitSeedKey) return;
+		kitSeedKey = key;
+		untrack(() => {
+			kitStartRow = openingKitStart(kitRows, notes.map((n) => n.pitch));
+		});
+	});
 
 	// ── Solo rows (a note name, ADR-471) ─────────────────────────────
 	// The roll shows only the soloed pitches, as lanes the way Fold shows
@@ -208,6 +247,7 @@
 
 	let viewPitchWindow = $derived.by((): PitchWindow => {
 		if (isMidi && soloPitches.length > 0) return { ...pitchWindow, lanes: soloPitches };
+		if (showKit) return { ...pitchWindow, lanes: kitPage };
 		const lanes = heldFoldLanes ?? liveFoldLanes;
 		return fold && isMidi && lanes.length > 0 ? { ...pitchWindow, lanes } : pitchWindow;
 	});
@@ -307,8 +347,11 @@
 		if (contentW <= 0 || contentH <= 0) return out;
 		const win = viewPitchWindow;
 		const h = laneHeight(win, contentH);
+		// A note on another page of the kit has no row here.
+		const rows = win.lanes ? new Set(win.lanes) : null;
 		for (let i = 0; i < shownNotes.length; i++) {
 			const n = shownNotes[i];
+			if (rows && !rows.has(n.pitch)) continue;
 			const noteEnd = n.startBeats + n.durationBeats;
 			if (noteEnd <= beatWindow.startBeats || n.startBeats >= beatWindow.endBeats) continue;
 			if (!win.lanes && (n.pitch < win.lowPitch || n.pitch > win.highPitch)) continue;
@@ -370,6 +413,7 @@
 	let dragStartY = 0;
 	let dragStartBeatWindow: BeatWindow = { startBeats: 0, endBeats: 4 };
 	let dragStartPitchWindow: PitchWindow = { lowPitch: 48, highPitch: 72 };
+	let dragStartKitRow = 0;
 	let pinchStartDist = 0;
 	let pinchCenterX = 0;
 	let pinchCenterY = 0;
@@ -396,6 +440,7 @@
 			dragStartY = y;
 			dragStartBeatWindow = { ...beatWindow };
 			dragStartPitchWindow = { ...pitchWindow };
+			dragStartKitRow = kitStart;
 		} else if (activePointers.size === 2) {
 			beginPinch();
 		}
@@ -421,6 +466,7 @@
 			dragKind = null;
 			beatWindow = { ...dragStartBeatWindow };
 			pitchWindow = { ...dragStartPitchWindow };
+			kitStartRow = dragStartKitRow;
 		}
 	}
 
@@ -474,7 +520,11 @@
 			// Inverse-drag: window moves opposite the finger, so negate.
 			const deltaBeats = -clientDeltaToBeatDelta(x - dragStartX, contentW, dragStartBeatWindow);
 			beatWindow = panBeatWindow(dragStartBeatWindow, deltaBeats, clip.viewEnd, clip.viewStart);
-			if (isMidi && !folded) {
+			if (kitPaged && soloPitches.length === 0) {
+				// The rows follow the finger, as the unfolded roll's do.
+				const rows = Math.round(((y - dragStartY) / contentH) * KIT_PAGE_ROWS);
+				kitStartRow = clampKitStart(dragStartKitRow + rows, kitRows.length);
+			} else if (isMidi && !folded) {
 				const deltaPitch = clientDeltaToPitchDelta(y - dragStartY, contentH, dragStartPitchWindow);
 				pitchWindow = clampPitchWindow({
 					lowPitch: dragStartPitchWindow.lowPitch + deltaPitch,
@@ -504,6 +554,7 @@
 			dragStartY = only.y;
 			dragStartBeatWindow = { ...beatWindow };
 			dragStartPitchWindow = { ...pitchWindow };
+			dragStartKitRow = kitStart;
 		}
 	}
 
@@ -991,7 +1042,20 @@
 		</div>
 
 		{#if isMidi}
-			<div class="velocity-host" style="top: {TIME_AXIS_H}px; width: {VELOCITY_COL_W - 8}px;">
+			{#if kitPaged}
+				<div class="pager-host" style="top: {TIME_AXIS_H}px; width: {VELOCITY_COL_W - 8}px; height: {KIT_PAGER_H - 4}px;">
+					<KitPager
+						first={kitStart + 1}
+						last={kitStart + kitPage.length}
+						count={kitRows.length}
+						notesAbove={notes.some((n) => n.pitch > kitPage[kitPage.length - 1])}
+						notesBelow={notes.some((n) => n.pitch < kitPage[0])}
+						disabled={soloPitches.length > 0}
+						onStep={(dir) => (kitStartRow = stepKitPage(kitStart, dir, kitRows.length))}
+					/>
+				</div>
+			{/if}
+			<div class="velocity-host" style="top: {TIME_AXIS_H + (kitPaged ? KIT_PAGER_H : 0)}px; width: {VELOCITY_COL_W - 8}px;">
 				<VelocitySliders notes={shownNotes} {clipPath} scopeLabel={velocityScope} perPitch={clip.isDrumRack} />
 			</div>
 		{/if}
@@ -999,7 +1063,7 @@
 		{#if isMidi && toolbarTarget}
 			<div class="toolbar-host" use:portal={toolbarTarget}>
 				<EditToolbar
-					bind:fold
+					bind:fold={() => fold, setFold}
 					bind:gridDenom
 					bind:gridTriplet
 					canQuantize={shownNotes.length > 0}
@@ -1023,6 +1087,11 @@
 		position: absolute;
 		right: 0;
 		bottom: 0;
+	}
+
+	.pager-host {
+		position: absolute;
+		right: 0;
 	}
 
 	/* Nothing of its own: the toolbar fills the strip's slot. */
