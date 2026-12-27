@@ -56,6 +56,52 @@ export function foldLanes(pitches: number[]): number[] {
 	return Array.from(new Set(pitches)).sort((a, b) => a - b);
 }
 
+/** The rows a Drum Rack's clip shows at once: Live's own sixteen pads. */
+export const KIT_PAGE_ROWS = 16;
+
+/** The highest row a page may start on: the last page is still a full one. */
+function maxKitStart(count: number): number {
+	return Math.max(0, count - KIT_PAGE_ROWS);
+}
+
+export function clampKitStart(start: number, count: number): number {
+	return Math.max(0, Math.min(maxKitStart(count), Math.round(start)));
+}
+
+/**
+ * The page above (`dir` 1, higher notes) or below (-1) the one starting at
+ * `start`: on to the next multiple of a page, the last page pulled back so
+ * it is full (a 24-pad kit's pages start on rows 0 and 8).
+ */
+export function stepKitPage(start: number, dir: 1 | -1, count: number): number {
+	const page = start / KIT_PAGE_ROWS;
+	const next = dir > 0 ? Math.floor(page) + 1 : Math.ceil(page) - 1;
+	return clampKitStart(next * KIT_PAGE_ROWS, count);
+}
+
+/**
+ * The page a clip opens on: the one holding the most of its notes; level,
+ * or with no notes at all, the one with C1 (36), where a kit starts, else
+ * the lowest.
+ */
+export function openingKitStart(rows: readonly number[], notePitches: readonly number[]): number {
+	const starts = [0];
+	while (starts[starts.length - 1] < maxKitStart(rows.length)) {
+		starts.push(stepKitPage(starts[starts.length - 1], 1, rows.length));
+	}
+	let best = 0;
+	let bestScore = -1;
+	for (const start of starts) {
+		const shown = new Set(rows.slice(start, start + KIT_PAGE_ROWS));
+		const score = notePitches.filter((p) => shown.has(p)).length + (shown.has(36) ? 0.5 : 0);
+		if (score > bestScore) {
+			best = start;
+			bestScore = score;
+		}
+	}
+	return best;
+}
+
 /**
  * Move a pitch by `laneDelta` lanes through a window. Unfolded, a lane is
  * a semitone (clamped to MIDI). Folded, it steps to the neighbouring shown

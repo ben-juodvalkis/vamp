@@ -486,7 +486,8 @@ export function handleFocusedClipPath(path: string): void {
   clipGrooveStore.clearAll();
   // clip-view-mirror M3: drop the editor's rich note map on focus change —
   // the ClipEditorView re-pulls the rich channel for the new clip.
-  focusedNotesStore.clearAll();
+  // Not when they are already that clip's: the editor made it (ADR-587).
+  if (normalized === null || focusedNotesStore.clipPath !== normalized) focusedNotesStore.clearAll();
 }
 
 /**

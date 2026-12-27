@@ -26,7 +26,10 @@ import {
 	nearestSpan,
 	formatBeatPosition,
 	formatNoteLength,
-	TOUCH_SLOP_PX
+	TOUCH_SLOP_PX,
+	clampKitStart,
+	openingKitStart,
+	stepKitPage
 } from '$lib/utils/clip/clipEditorGeometry';
 
 const WIN: BeatWindow = { startBeats: 0, endBeats: 8 };
@@ -362,5 +365,28 @@ describe('the view never leaves the clip markers', () => {
 	});
 	it('a view wider than the markers is narrowed to them', () => {
 		expect(clampBeatWindow({ startBeats: 0, endBeats: 16 }, 10, 2)).toEqual({ startBeats: 2, endBeats: 10 });
+	});
+});
+
+describe("a kit's rows, sixteen at a time", () => {
+	const kit = (from: number, count: number) => Array.from({ length: count }, (_, i) => from + i);
+
+	it('turns pages, the last one pulled back to a full sixteen', () => {
+		expect(stepKitPage(0, 1, 24)).toBe(8);
+		expect(stepKitPage(8, 1, 24)).toBe(8);
+		expect(stepKitPage(8, -1, 24)).toBe(0);
+		expect([stepKitPage(0, 1, 40), stepKitPage(16, 1, 40), stepKitPage(24, -1, 40)]).toEqual([16, 24, 16]);
+	});
+
+	it('has one page on a kit of sixteen or fewer', () => {
+		expect(stepKitPage(0, 1, 16)).toBe(0);
+		expect(clampKitStart(5, 9)).toBe(0);
+	});
+
+	it('opens on the page with most of the clip, else the one with C1', () => {
+		expect(openingKitStart(kit(36, 32), [60, 61, 36])).toBe(16);
+		expect(openingKitStart(kit(36, 32), [36, 60])).toBe(0);
+		expect(openingKitStart(kit(0, 128), [])).toBe(32);
+		expect(openingKitStart([], [])).toBe(0);
 	});
 });
