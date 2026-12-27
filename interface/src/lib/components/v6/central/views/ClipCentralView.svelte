@@ -27,6 +27,7 @@ import { logger } from '$lib/utils/logger';
 	import { v3Store } from '$lib/stores/v3/normalized.svelte';
 	import { rgbToHex } from '$lib/utils/formatters/trackFormatters';
 	import { selectedTrackInk, selectedTrackScheme } from '$lib/utils/selectedTrackInk';
+	import { selectedTrackWithoutClip } from './drum/newClip';
 	import ClipEditorView from './ClipEditorView.svelte';
 	import ClipVelocityColumn from './clipEditor/ClipVelocityColumn.svelte';
 	import { useClipEnvelope } from '$lib/components/v6/central/useClipEnvelope.svelte';
@@ -96,7 +97,9 @@ import { logger } from '$lib/utils/logger';
 	}
 
 	let clipIndices = $derived(session.focusedClipIndices);
-	let hasClip = $derived(clipIndices !== null);
+	// Full screen over an empty bar (ADR-588), the clip Live still has focused
+	// is another track's and out of sight: nothing here acts on it.
+	let hasClip = $derived(clipIndices !== null && !(expanded && selectedTrackWithoutClip() !== null));
 	let trackType = $derived(selectedTrackStore.trackType);
 
 	// Drum Rack ±12 (ADR-428, Milestone 1b): the buttons move the surface's

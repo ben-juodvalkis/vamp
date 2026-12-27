@@ -15,6 +15,7 @@ from components.key_detect import (
     FOLLOW_CORRECT,
     LIVE_SCALE_NAMES,
     LIVE_SCALES,
+    LIVE_SCALES,
     PITCH_CLASS_NAMES,
     bar_ticks,
     chord_root,
@@ -600,6 +601,10 @@ def test_scale_names_match_the_interfaces_list():
         pytest.skip("no interface checkout beside the surface")
     block = ts.read_text().split("export const SCALE_NAMES = [", 1)[1].split("] as const", 1)[0]
     assert tuple(re.findall(r"'([^']+)'", block)) == LIVE_SCALE_NAMES
+    # The note editor's in-key rows (ADR-588) are the same scales' notes.
+    table = ts.read_text().split("export const SCALE_INTERVALS", 1)[1].split("= [", 1)[1].split("\n];", 1)[0]
+    rows = [tuple(int(n) for n in row.split(",")) for row in re.findall(r"\[([\d, ]+)\]", table)]
+    assert rows == [tuple(intervals) for _, intervals in LIVE_SCALES]
 
 
 # A C drone under a keys line F# G F# A# A (Sustain Oct bass, OrganSaw keys),

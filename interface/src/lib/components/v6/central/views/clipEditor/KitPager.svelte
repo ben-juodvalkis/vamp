@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
-	 * The page buttons of a Drum Rack's rows (ADR-587), over the velocity
-	 * boxes: up for the higher pads, down for the lower, the rows on screen
-	 * counted under them. A dot on a button says the clip has notes that
+	 * The page buttons of a Drum Rack's rows (ADR-587) or a key's (ADR-588),
+	 * over the velocity boxes: up for the higher ones, down for the lower,
+	 * what is on screen said under them. A dot on a button says the clip has notes that
 	 * way, off the page.
 	 */
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -14,6 +14,10 @@
 		first: number;
 		last: number;
 		count: number;
+		/** Said in place of the count: the notes on screen, "C3–D5". */
+		range?: string;
+		/** What the rows are, for assistive tech. */
+		rowName?: string;
 		notesAbove: boolean;
 		notesBelow: boolean;
 		/** One row is soloed: there is no page to turn. */
@@ -21,7 +25,7 @@
 		onStep: (dir: 1 | -1) => void;
 	}
 
-	let { first, last, count, notesAbove, notesBelow, disabled = false, onStep }: Props = $props();
+	let { first, last, count, range, rowName = 'pads', notesAbove, notesBelow, disabled = false, onStep }: Props = $props();
 
 	let upOff = $derived(disabled || last >= count);
 	let downOff = $derived(disabled || first <= 1);
@@ -32,7 +36,7 @@
 		class="physical-button btn-action page-btn"
 		disabled={upOff}
 		use:press={{ onPress: () => onStep(1), disabled: upOff }}
-		aria-label="Higher pads"
+		aria-label="Higher {rowName}"
 		data-kit-page="up"
 	>
 		<ChevronUp class="h-5 w-5" />
@@ -42,13 +46,13 @@
 		class="physical-button btn-action page-btn"
 		disabled={downOff}
 		use:press={{ onPress: () => onStep(-1), disabled: downOff }}
-		aria-label="Lower pads"
+		aria-label="Lower {rowName}"
 		data-kit-page="down"
 	>
 		<ChevronDown class="h-5 w-5" />
 		{#if notesBelow}<span class="more"></span>{/if}
 	</button>
-	<span class="range num">{first}–{last} of {count}</span>
+	<span class="range num">{range ?? `${first}–${last} of ${count}`}</span>
 </div>
 
 <style>

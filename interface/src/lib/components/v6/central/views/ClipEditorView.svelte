@@ -27,6 +27,8 @@
 	 */
 
 	import { untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { pitchesInKey } from '$lib/data/scales';
 	import { session } from '$lib/stores/session.svelte';
 	import { clipPropertiesStore } from '$lib/stores/v6/clipPropertiesStore.svelte';
 	import {
@@ -51,7 +53,9 @@
 		clientDeltaToPitchDelta,
 		foldLanes,
 		clampKitStart,
+		openingKeyStart,
 		openingKitStart,
+		rowAtOrAbove,
 		stepKitPage,
 		KIT_PAGE_ROWS,
 		grabResizesNote,
@@ -114,7 +118,7 @@
 	let loopEnd = $derived(clipPropertiesStore.loopEnd);
 	let looping = $derived(clipPropertiesStore.loopEnabled);
 
-	// ── No clip on a Drum Rack track (ADR-587) ───────────────────────
+	// ── No clip on an instrument's track (ADR-587, ADR-588) ──────────
 	// An empty bar; the first note makes the clip. The page and any soloed
 	// row belong to the performer already, so the clip made here does not
 	// reset them as one arriving does.
@@ -208,10 +212,29 @@
 	// A Drum Rack's clip keeps a Fold of its own, off by default (ADR-587):
 	// there it opens on the kit's pads, played or not.
 	let foldPitches = $state(true);
+	// So does a clip in key (below), which would fold to its first note's row.
 	let foldKit = $state(false);
-	let fold = $derived(clip.isDrumRack ? foldKit : foldPitches);
+	let foldKey = $state(false);
+
+	// ── In key (ADR-588) ─────────────────────────────────────────────
+	// A melodic track's empty bar, and any clip that was empty when it was
+	// opened here, has a row for each note of the song's key, and goes on
+	// having them as it fills. A take being recorded does not: it opens
+	// folded to what was played, as every other clip does.
+	const inKeyClips = new SvelteSet<string>();
+	let inKey = $derived(
+		isMidi && !clip.isDrumRack && (clip.draft || (clipPath !== null && inKeyClips.has(clipPath)))
+	);
+	$effect(() => {
+		if (!isMidi || clip.isDrumRack || clipPath === null || clip.recording) return;
+		if (clip.notesLoadState !== 'loaded' || focusedNotesStore.clipPath !== clipPath) return;
+		if (notes.length === 0) inKeyClips.add(clipPath);
+	});
+
+	let fold = $derived(clip.isDrumRack ? foldKit : inKey ? foldKey : foldPitches);
 	function setFold(on: boolean) {
 		if (clip.isDrumRack) foldKit = on;
+		else if (inKey) foldKey = on;
 		else foldPitches = on;
 	}
 	let liveFoldLanes = $derived(foldLanes(notes.map((n) => n.pitch)));
@@ -222,12 +245,32 @@
 	// for any note the clip plays that has no pad, KIT_PAGE_ROWS at a time.
 	// The page buttons, or a drag up or down on the names, show the rest.
 	// With Fold on and nothing to fold to, the kit is what there is to draw on.
-	let kitRows = $derived(clip.padNotes.length > 0 ? foldLanes([...clip.padNotes, ...notes.map((n) => n.pitch)]) : []);
+	// A clip in key has the key's notes for its rows, and everything else alike.
+	let baseRows = $derived(inKey ? pitchesInKey(session.rootNote, session.scaleName) : clip.padNotes);
+	let kitRows = $derived(baseRows.length > 0 ? foldLanes([...baseRows, ...notes.map((n) => n.pitch)]) : []);
 	let showKit = $derived(isMidi && kitRows.length > 0 && (!fold || notes.length === 0));
 	let kitPaged = $derived(showKit && kitRows.length > KIT_PAGE_ROWS);
 	let kitStartRow = $state(0);
 	let kitStart = $derived(clampKitStart(kitStartRow, kitRows.length));
 	let kitPage = $derived(kitRows.slice(kitStart, kitStart + KIT_PAGE_ROWS));
+	// Rows come and go under the page (the key moves, a note off it lands):
+	// it keeps its bottom row.
+	let lastRows: number[] = [];
+	$effect(() => {
+		const rows = kitRows;
+		const was = lastRows;
+		lastRows = rows;
+		if (was.length === 0 || rows.length === 0) return;
+		untrack(() => {
+			kitStartRow = rowAtOrAbove(rows, was[clampKitStart(kitStartRow, was.length)]);
+		});
+	});
+	function stepPage(dir: 1 | -1) {
+		// In key a page turns an octave, so the root stays on the bottom row.
+		kitStartRow = inKey
+			? rowAtOrAbove(kitRows, kitPage[0] + dir * 12)
+			: stepKitPage(kitStart, dir, kitRows.length);
+	}
 	// A clip opens on the page most of its notes are on, once its notes and
 	// the kit are both in; from then on the page is the performer's.
 	let kitSeedKey = '';
@@ -238,7 +281,10 @@
 		kitSeedKey = key;
 		if (key === madeHere) return;
 		untrack(() => {
-			kitStartRow = openingKitStart(kitRows, notes.map((n) => n.pitch));
+			const pitches = notes.map((n) => n.pitch);
+			kitStartRow = inKey
+				? openingKeyStart(kitRows, session.rootNote, pitches, clip.isBass)
+				: openingKitStart(kitRows, pitches);
 		});
 	});
 
@@ -337,7 +383,8 @@
 		if (contentH <= 0 || !isMidi) return out;
 		const win = viewPitchWindow;
 		const h = laneHeight(win, contentH);
-		const blackKeys = new Set([1, 3, 6, 8, 10]);
+		// In key every row is a white one but the root's, the one to find.
+		const blackKeys = new Set(inKey && showKit ? [session.rootNote] : [1, 3, 6, 8, 10]);
 		const shown = win.lanes ?? [];
 		if (!win.lanes) for (let p = win.lowPitch; p <= win.highPitch; p++) shown.push(p);
 		for (const p of shown) {
@@ -819,7 +866,10 @@
 			noRoom = clip.draft;
 			return;
 		}
-		if (madeNow) madeHere = path;
+		if (madeNow) {
+			madeHere = path;
+			if (!clip.isDrumRack) inKeyClips.add(path);
+		}
 		sendAddNotes(path, [
 			{
 				noteId: tempId,
@@ -1093,7 +1143,9 @@
 						notesAbove={notes.some((n) => n.pitch > kitPage[kitPage.length - 1])}
 						notesBelow={notes.some((n) => n.pitch < kitPage[0])}
 						disabled={soloPitches.length > 0}
-						onStep={(dir) => (kitStartRow = stepKitPage(kitStart, dir, kitRows.length))}
+						range={inKey ? `${pitchName(kitPage[0])}–${pitchName(kitPage[kitPage.length - 1])}` : undefined}
+						rowName={inKey ? 'notes' : 'pads'}
+						onStep={stepPage}
 					/>
 				</div>
 			{/if}

@@ -102,6 +102,31 @@ export function openingKitStart(rows: readonly number[], notePitches: readonly n
 	return best;
 }
 
+/** The row at `pitch`, or the next one up: where a page starting there starts. */
+export function rowAtOrAbove(rows: readonly number[], pitch: number): number {
+	const i = rows.findIndex((p) => p >= pitch);
+	return clampKitStart(i < 0 ? rows.length : i, rows.length);
+}
+
+/** Where a bass's empty bar starts, and any other instrument's: the root from here up. */
+const BASS_LOW = 28; // E1, a bass's low string
+const MELODIC_LOW = 48; // C3
+
+/**
+ * The page a clip in key opens on (ADR-588): a root on its bottom row, the
+ * one under the clip's lowest note, or with no notes the first one in the
+ * instrument's own register.
+ */
+export function openingKeyStart(
+	rows: readonly number[],
+	root: number,
+	notePitches: readonly number[],
+	bass: boolean
+): number {
+	const low = notePitches.length > 0 ? Math.min(...notePitches) : (bass ? BASS_LOW : MELODIC_LOW) + 11;
+	return rowAtOrAbove(rows, low - ((((low - root) % 12) + 12) % 12));
+}
+
 /**
  * Move a pitch by `laneDelta` lanes through a window. Unfolded, a lane is
  * a semitone (clamped to MIDI). Folded, it steps to the neighbouring shown

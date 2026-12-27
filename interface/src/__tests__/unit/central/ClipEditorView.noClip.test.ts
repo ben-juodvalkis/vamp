@@ -1,7 +1,8 @@
 /**
- * The full-screen note editor on a Drum Rack track with no clip focused
- * (ADR-587): an empty bar of the kit whose first step makes the clip, or
- * the clip the track is playing.
+ * The full-screen note editor on a track with no clip focused: an empty bar
+ * whose first step makes the clip, or the clip the track is playing. A Drum
+ * Rack's rows are its pads (ADR-587), any other instrument's the key's notes
+ * (ADR-588).
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -43,7 +44,7 @@ import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
 import { currentInstrumentStore } from '$lib/stores/v6/currentInstrumentStore.svelte';
 import { focusedNotesStore } from '$lib/stores/v6/focusedNotesStore.svelte';
 import { applyPlayingSlot, __resetPlayingClipsStoreForTests } from '$lib/stores/v6/playingClipsStore.svelte';
-import { handleFocusedClipPath } from '$lib/stores/session.svelte';
+import { handleFocusedClipPath, handleRootNoteUpdate, handleScaleNameUpdate } from '$lib/stores/session.svelte';
 import { replaceTree, _resetForTests, type TrackRecord } from '$lib/stores/v3/normalized.svelte';
 import { setPropertySender } from '$lib/stores/v3/propertySubscriptions.svelte';
 import ClipEditorView from '$lib/components/v6/central/views/ClipEditorView.svelte';
@@ -102,24 +103,28 @@ const settle = async () => {
 	await tick();
 };
 
+function setUp() {
+	vi.clearAllMocks();
+	vi.mocked(requestRichNotes).mockResolvedValue([]);
+	wire.length = 0;
+	_resetForTests();
+	__resetPlayingClipsStoreForTests();
+	focusedNotesStore.clearAll();
+	handleFocusedClipPath('');
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1696);
+	vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1622);
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+		x: 0, y: 0, top: 0, left: 0, right: 1696, bottom: 1622, width: 1696, height: 1622, toJSON: () => ({})
+	} as DOMRect);
+}
+function tearDown() {
+	cleanup();
+	vi.restoreAllMocks();
+}
+
 describe('ClipEditorView — a Drum Rack track with no clip focused', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		wire.length = 0;
-		_resetForTests();
-		__resetPlayingClipsStoreForTests();
-		focusedNotesStore.clearAll();
-		handleFocusedClipPath('');
-		vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1696);
-		vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1622);
-		vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
-			x: 0, y: 0, top: 0, left: 0, right: 1696, bottom: 1622, width: 1696, height: 1622, toJSON: () => ({})
-		} as DOMRect);
-	});
-	afterEach(() => {
-		cleanup();
-		vi.restoreAllMocks();
-	});
+	beforeEach(setUp);
+	afterEach(tearDown);
 
 	it('makes the clip, writes the step, then focuses it', async () => {
 		seed();
@@ -169,5 +174,86 @@ describe('ClipEditorView — a Drum Rack track with no clip focused', () => {
 		expect(sendClipCreate).not.toHaveBeenCalled();
 		expect(sendAddNotes).not.toHaveBeenCalled();
 		expect(container.textContent).toContain('No empty slot');
+	});
+});
+
+describe('ClipEditorView — a melodic track with no clip focused', () => {
+	function seedSynth(role = 'synth') {
+		const rec = track(false) as unknown as { role: string; devices: SvelteMap<string, unknown> };
+		rec.role = role;
+		rec.devices = new SvelteMap([[RACK, {
+			devicePath: RACK, name: 'Wavetable', className: 'InstrumentVector',
+			params: new SvelteMap(), properties: new SvelteMap()
+		}]]);
+		replaceTree(1, [rec as unknown as TrackRecord]);
+		selectedTrackStore.handleTrackSelected(0);
+		currentInstrumentStore.setInstrument({
+			deviceIndex: 0, className: 'InstrumentVector', name: 'Wavetable', type: 'instrument', devicePath: RACK
+		} as never, 'wavetable' as never);
+		handleRootNoteUpdate(2);
+		handleScaleNameUpdate('Minor');
+	}
+	const page = (c: HTMLElement, dir: string) => {
+		const b = c.querySelector(`[data-kit-page="${dir}"]`)!;
+		pointer(b, 'pointerdown', 0, 0);
+		pointer(b, 'pointerup', 0, 0);
+	};
+
+	beforeEach(setUp);
+	afterEach(tearDown);
+
+	it('has a row for each note of the key, the root at the bottom, and keeps them as it fills', async () => {
+		seedSynth();
+		const { container } = render(ClipEditorView);
+		await settle();
+		const dMinor = ['D3', 'E3', 'F3', 'G3', 'A3', 'A#3', 'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'A#4', 'C5', 'D5', 'E5'];
+		expect([...names(container)].sort()).toEqual([...dMinor].sort());
+
+		await tapCell(container, 0, 13); // the third row up: F3
+		const slot = vi.mocked(sendClipCreate).mock.calls[0][0];
+		expect(vi.mocked(sendAddNotes).mock.calls[0]).toEqual([`${slot}/clip`, [expect.objectContaining({ pitch: 53 })]]);
+		expect(names(container)).toHaveLength(16);
+		handleFocusedClipPath(`${slot}/clip`);
+		await settle();
+		expect([...names(container)].sort()).toEqual([...dMinor].sort());
+	});
+
+	it('turns the page an octave at a time', async () => {
+		seedSynth();
+		const { container } = render(ClipEditorView);
+		await settle();
+		page(container, 'up');
+		await tick();
+		expect(names(container)).toContain('D4');
+		expect(names(container)).not.toContain('C4');
+	});
+
+	it('starts lower on the bass rail', async () => {
+		seedSynth('bass');
+		const { container } = render(ClipEditorView);
+		await settle();
+		expect(names(container)).toContain('D2');
+		expect(names(container)).not.toContain('C2');
+	});
+
+	it('follows the key, keeping its place', async () => {
+		seedSynth();
+		const { container } = render(ClipEditorView);
+		await settle();
+		handleScaleNameUpdate('Major');
+		await settle();
+		expect(names(container)).toEqual(expect.arrayContaining(['D3', 'F#3', 'C#4']));
+		expect(names(container)).not.toContain('F3');
+	});
+
+	it('opens a clip that has notes folded, as before', async () => {
+		seedSynth();
+		vi.mocked(requestRichNotes).mockResolvedValue([
+			{ noteId: 1, pitch: 61, startBeats: 0, durationBeats: 1, velocity: 100, mute: false, probability: 1, velocityDeviation: 0, releaseVelocity: 64 }
+		] as never);
+		handleFocusedClipPath(`${TRACK}/slots/0/clip`);
+		const { container } = render(ClipEditorView);
+		await settle();
+		expect(names(container)).toEqual(['C#4']);
 	});
 });

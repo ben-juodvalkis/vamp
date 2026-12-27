@@ -27,29 +27,29 @@ import { parseClipPath } from '$lib/utils/livePaths';
 import { clipViewWindow, type TimeRange } from '$lib/utils/waveformPaint';
 import { logger } from '$lib/utils/logger';
 import { barBeats } from '../drum/padNotesStrip';
-import { makeClipOnTrack } from '../drum/newClip';
+import { makeClipOnTrack, selectedInstrumentTrack } from '../drum/newClip';
 
 const CENTRAL_BINS = 1024;
 
 export function useFocusedClip() {
 	// ── Focused clip identity ────────────────────────────────────────
-	// A Drum Rack track with no clip of its own focused (ADR-587), as its pad
-	// strip has it: the clip it is playing, by path; with none playing, one
+	// An instrument's track with no clip of its own focused (ADR-587, a
+	// melodic one ADR-588), as a Drum Rack's pad strip has it: the clip it is playing, by path; with none playing, one
 	// empty bar whose first note makes the clip (`makeClip`), which it goes
 	// on editing until Live's focus lands on it.
 	const selectedPath = $derived(selectedTrackStore.selectedTrackPath);
-	const selectedRack = $derived(selectedTrackStore.trackType === 'midi' ? selectedDrumRack()?.rackPath : undefined);
+	const instrumentTrack = $derived(selectedInstrumentTrack());
 	let made = $state<{ trackPath: string; clipPath: string } | null>(null);
 	const madePath = $derived(made && made.trackPath === selectedPath ? made.clipPath : null);
 	const focusOnSelected = $derived(
 		session.focusedClipIndices !== null && `tracks/${session.focusedClipIndices.track}` === selectedPath
 	);
 	const ownPlaying = $derived.by(() => {
-		const entry = selectedRack && selectedPath ? playingClipsStore.get(selectedPath) : undefined;
+		const entry = instrumentTrack ? playingClipsStore.get(instrumentTrack) : undefined;
 		return entry && entry.status > 0 && entry.clipPath ? entry : undefined;
 	});
 	const noOwnClip = $derived.by(() => {
-		if (!selectedRack || !selectedPath || focusOnSelected) return false;
+		if (!instrumentTrack || focusOnSelected) return false;
 		// Another track's clip focused while this one plays: still that clip,
 		// which is what the controls over the editor act on.
 		return !ownPlaying || ownPlaying.clipPath === madePath || session.focusedClipPath === null;
@@ -302,6 +302,8 @@ export function useFocusedClip() {
 		/** Not Live's focused clip: its loop is not known to `clipPropertiesStore`. */
 		get unfocused() { return noOwnClip; },
 		get selectedTrackPath() { return selectedPath; },
+		/** The clip is taking notes in: a loop being recorded. */
+		get recording() { return !!focusedTrackPath && playingEntry?.clipPath === clipPath && playingClipsStore.liveStatus(focusedTrackPath) === 2; },
 		makeClip,
 		get clipType() { return clipType; },
 		get isAudio() { return isAudio; },
@@ -309,6 +311,8 @@ export function useFocusedClip() {
 		/** The clip's track plays a Drum Rack: each pitch is its own sound. */
 		get isDrumRack() { return drumRackPath !== undefined; },
 		/** The notes of the kit's pads; empty until its census arrives, or on any other track. */
+		/** The selected track is on the bass rail: its notes start lower. */
+		get isBass() { return !!selectedPath && v3Store.tracks.get(selectedPath)?.role === 'bass'; },
 		get padNotes() { return padNotes; },
 		get padLabels() { return padLabels; },
 		get padColors() { return padColors; },

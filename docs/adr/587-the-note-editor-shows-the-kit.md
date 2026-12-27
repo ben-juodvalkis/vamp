@@ -37,12 +37,11 @@ rest (2026-12-27).
 - Quantize, Even and Level still act on the whole clip, the notes on the
   other page included, unless a row is soloed (ADR-471).
 - A Drum Rack's clip no longer has the every-semitone view.
-
 - Focusing the clip it made moves the pedal's slot to it when the pedal's
   own slot was taken.
 - With another track's clip focused while this track plays, the editor
   still shows the focused one, which the controls above act on.
-- Other instruments still say "No clip focused".
+- Other instruments got their own empty bar in ADR-588.
 
 ## Tags
 `clip-editor`, `drum-rack`, `gesture`

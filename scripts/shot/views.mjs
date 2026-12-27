@@ -1042,6 +1042,24 @@ export const TOURS = {
 				steps: [selectTrack(0), { wait: 400 }, { click: '.draw-catcher' }]
 			},
 			{
+				name: 'clip-notes-key-empty',
+				description: 'A bass track with no clip: an empty bar with a row for each note of the key, the root\'s shaded (ADR-588)',
+				session: { '/looping/v3/clip/focused': [''] },
+				scenePatch: (scene) => {
+					scene.playing = scene.playing.filter((p) => p.trackPath !== 'tracks/1');
+				},
+				steps: [selectTrack(1), { wait: 400 }, { click: '[data-central-expand]' }, { wait: 400 }]
+			},
+			{
+				name: 'clip-notes-key-first-step',
+				description: 'The same, a step tapped: the rows stay as its clip is made',
+				session: { '/looping/v3/clip/focused': [''] },
+				scenePatch: (scene) => {
+					scene.playing = scene.playing.filter((p) => p.trackPath !== 'tracks/1');
+				},
+				steps: [selectTrack(1), { wait: 400 }, { click: '[data-central-expand]' }, { wait: 400 }, { click: '.draw-catcher' }]
+			},
+			{
 				name: 'clip-notes-drums-page',
 				description: 'The same, the other page of the kit',
 				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },
