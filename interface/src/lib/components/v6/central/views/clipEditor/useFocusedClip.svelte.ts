@@ -23,14 +23,63 @@ import { v3Store } from '$lib/stores/v3/normalized.svelte';
 import { selectedDrumRack } from '$lib/services/deviceViewRouter.svelte';
 import { parseVmMembers, padColorCss, padTileLabels, VM } from '$lib/services/drumVirtualMacros';
 import { slotOfClip } from '$lib/services/clipSimilarSwap.svelte';
+import { parseClipPath } from '$lib/utils/livePaths';
+import { clipViewWindow, type TimeRange } from '$lib/utils/waveformPaint';
 import { logger } from '$lib/utils/logger';
+import { barBeats } from '../drum/padNotesStrip';
+import { makeClipOnTrack } from '../drum/newClip';
 
 const CENTRAL_BINS = 1024;
 
 export function useFocusedClip() {
 	// ── Focused clip identity ────────────────────────────────────────
-	const clipPath = $derived(session.focusedClipPath);
-	const clipIndices = $derived(session.focusedClipIndices);
+	// A Drum Rack track with no clip of its own focused (ADR-587), as its pad
+	// strip has it: the clip it is playing, by path; with none playing, one
+	// empty bar whose first note makes the clip (`makeClip`), which it goes
+	// on editing until Live's focus lands on it.
+	const selectedPath = $derived(selectedTrackStore.selectedTrackPath);
+	const selectedRack = $derived(selectedTrackStore.trackType === 'midi' ? selectedDrumRack()?.rackPath : undefined);
+	let made = $state<{ trackPath: string; clipPath: string } | null>(null);
+	const madePath = $derived(made && made.trackPath === selectedPath ? made.clipPath : null);
+	const focusOnSelected = $derived(
+		session.focusedClipIndices !== null && `tracks/${session.focusedClipIndices.track}` === selectedPath
+	);
+	const ownPlaying = $derived.by(() => {
+		const entry = selectedRack && selectedPath ? playingClipsStore.get(selectedPath) : undefined;
+		return entry && entry.status > 0 && entry.clipPath ? entry : undefined;
+	});
+	const noOwnClip = $derived.by(() => {
+		if (!selectedRack || !selectedPath || focusOnSelected) return false;
+		// Another track's clip focused while this one plays: still that clip,
+		// which is what the controls over the editor act on.
+		return !ownPlaying || ownPlaying.clipPath === madePath || session.focusedClipPath === null;
+	});
+	const ownPath = $derived(ownPlaying?.clipPath ?? madePath);
+	$effect(() => {
+		if (made && (focusOnSelected || made.trackPath !== selectedPath)) made = null;
+	});
+	const draft = $derived(noOwnClip && ownPath === null);
+	const barLength = $derived(barBeats(session.timeSignature.numerator, session.timeSignature.denominator));
+
+	/** The clip the first note goes in, made and fired; null when no slot is empty. */
+	function makeClip(): string | null {
+		if (!draft || !selectedPath) return null;
+		const slotPath = makeClipOnTrack(selectedPath, barLength);
+		if (slotPath === null) return null;
+		const path = `${slotPath}/clip`;
+		focusedNotesStore.adopt(path);
+		made = { trackPath: selectedPath, clipPath: path };
+		return path;
+	}
+
+	/** What an unfocused clip shows: its loop, or the one bar a new one is. */
+	const ownWindow = $derived<TimeRange>((ownPlaying && clipViewWindow(ownPlaying)) || { start: 0, end: barLength });
+	const clipPath = $derived(noOwnClip ? ownPath : session.focusedClipPath);
+	const clipIndices = $derived.by(() => {
+		if (!noOwnClip) return session.focusedClipIndices;
+		const ref = ownPath ? parseClipPath(ownPath) : null;
+		return ref ? { track: ref.trackIndex, scene: ref.sceneIndex } : null;
+	});
 	const hasClip = $derived(clipPath !== null && clipIndices !== null);
 	// Clip type: prefer the selected track's type (the reliable v3 signal
 	// ClipCentralView itself branches on), then the playing entry's audio
@@ -55,7 +104,7 @@ export function useFocusedClip() {
 	// dropped). Only when the focused clip is on the selected track, whose
 	// instrument `selectedDrumRack` reads.
 	const drumRackPath = $derived.by(() => {
-		if (!isMidi || focusedTrackPath !== selectedTrackStore.selectedTrackPath) return undefined;
+		if (!isMidi || (!noOwnClip && focusedTrackPath !== selectedPath)) return undefined;
 		return selectedDrumRack()?.rackPath;
 	});
 	$effect(() => {
@@ -165,8 +214,10 @@ export function useFocusedClip() {
 	// to the loop only where it reaches past a marker, so a loop brace is
 	// never off-screen. `totalBeats` above stays the brace's and the
 	// waveform fallback's reach.
-	const viewStart = $derived(Math.max(0, Math.min(clipPropertiesStore.startMarker, clipPropertiesStore.loopStart)));
+	// An unfocused clip's numbers are not in `clipPropertiesStore`.
+	const viewStart = $derived(noOwnClip ? ownWindow.start : Math.max(0, Math.min(clipPropertiesStore.startMarker, clipPropertiesStore.loopStart)));
 	const viewEnd = $derived.by(() => {
+		if (noOwnClip) return ownWindow.end;
 		const end = Math.max(clipPropertiesStore.endMarker, clipPropertiesStore.loopEnd);
 		return end > viewStart ? end : viewStart + Math.max(clipPropertiesStore.clipLength, 4);
 	});
@@ -188,6 +239,8 @@ export function useFocusedClip() {
 
 	$effect(() => {
 		const path = clipPath;
+		// A focus change empties the store under an unfocused clip: pull again.
+		void session.focusedClipPath;
 		if (!path || !isMidi) {
 			focusedNotesStore.clearAll();
 			return;
@@ -244,6 +297,12 @@ export function useFocusedClip() {
 	return {
 		get clipPath() { return clipPath; },
 		get hasClip() { return hasClip; },
+		/** No clip yet: an empty bar whose first note makes one (`makeClip`). */
+		get draft() { return draft; },
+		/** Not Live's focused clip: its loop is not known to `clipPropertiesStore`. */
+		get unfocused() { return noOwnClip; },
+		get selectedTrackPath() { return selectedPath; },
+		makeClip,
 		get clipType() { return clipType; },
 		get isAudio() { return isAudio; },
 		get isMidi() { return isMidi; },

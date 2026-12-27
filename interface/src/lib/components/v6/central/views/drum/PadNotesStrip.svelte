@@ -50,10 +50,6 @@
 	import { untrack } from 'svelte';
 	import { drag, type DragInfo } from '$lib/actions';
 	import { session } from '$lib/stores/session.svelte';
-	import { v3Store } from '$lib/stores/v3/normalized.svelte';
-	import { sceneWindowStore } from '$lib/stores/v6/sceneWindowStore.svelte';
-	import { triggeredSlotsStore } from '$lib/stores/v6/triggeredSlotsStore.svelte';
-	import { sendClipCreate } from '$lib/services/clipCommands';
 	import {
 		requestRichNotes,
 		sendAddNotes,
@@ -66,6 +62,7 @@
 	import { logger } from '$lib/utils/logger';
 	import { quantizedNotes } from '$lib/utils/clip/clipGesture';
 	import type { TimeRange } from '$lib/utils/waveformPaint';
+	import { makeClipOnTrack } from './newClip';
 	import { noteColor, velocityHeight } from '../clipEditor/noteStyle';
 	import {
 		barBeats,
@@ -77,7 +74,6 @@
 		paintSteps,
 		paintVelocity,
 		PAINT_VELOCITY,
-		slotForNewClip,
 		stepTaken,
 		stripBlockAt,
 		stripBlocks,
@@ -264,23 +260,8 @@
 	// A one-bar clip for the strip's first step, made and fired; its path,
 	// or '' when the track has no empty slot.
 	function makeClip(): string {
-		const track = v3Store.tracks.get(trackPath);
-		const slotAt = (i: number) => `${trackPath}/slots/${i}`;
-		const index = slotForNewClip(
-			(i) => {
-				const slot = track?.slots.get(slotAt(i));
-				return !slot || (slot.state === 'empty' && !slot.clip);
-			},
-			sceneWindowStore.sceneCount,
-			session.selectedSceneIndex
-		);
-		if (index === null) {
-			logger.info('PadNotesStrip: no empty slot for a new clip', { trackPath });
-			return '';
-		}
-		const slotPath = slotAt(index);
-		sendClipCreate(slotPath, bar);
-		triggeredSlotsStore.markPending(slotPath);
+		const slotPath = makeClipOnTrack(trackPath, bar);
+		if (slotPath === null) return '';
 		made = { trackPath, clipPath: `${slotPath}/clip` };
 		return made.clipPath;
 	}

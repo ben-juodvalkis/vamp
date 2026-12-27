@@ -994,6 +994,24 @@ export const TOURS = {
 				steps: [selectTrack(0)]
 			},
 			{
+				name: 'clip-notes-drums-empty',
+				description: 'The same track with no clip: an empty bar of the kit (ADR-587)',
+				session: { '/looping/v3/clip/focused': [''] },
+				scenePatch: (scene) => {
+					scene.playing = scene.playing.filter((p) => p.trackPath !== 'tracks/0');
+				},
+				steps: [selectTrack(0)]
+			},
+			{
+				name: 'clip-notes-drums-first-step',
+				description: 'The same, a step tapped: its clip is made around it',
+				session: { '/looping/v3/clip/focused': [''] },
+				scenePatch: (scene) => {
+					scene.playing = scene.playing.filter((p) => p.trackPath !== 'tracks/0');
+				},
+				steps: [selectTrack(0), { wait: 400 }, { click: '.draw-catcher' }]
+			},
+			{
 				name: 'clip-notes-drums-page',
 				description: 'The same, the other page of the kit',
 				session: { '/looping/v3/clip/focused': ['tracks/0/slots/0/clip'] },

@@ -61,6 +61,13 @@ class FocusedNotesStore {
 		this._clipPath = clipPath;
 		this._loadState = 'loading';
 	}
+	/**
+	 * The clip a first step just made is these notes' clip: keep them on
+	 * screen through its load and its focus, rather than blink them out.
+	 */
+	adopt(clipPath: string): void {
+		this._clipPath = clipPath;
+	}
 	setError(): void {
 		this._loadState = 'error';
 	}

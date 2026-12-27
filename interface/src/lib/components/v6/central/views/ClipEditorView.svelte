@@ -34,6 +34,7 @@
 		sendModifyNotes,
 		sendAddNotes
 	} from '$lib/services/clipRichNotesService';
+	import { sendClipFocus } from '$lib/services/clipCommands';
 	import { focusedNotesStore } from '$lib/stores/v6/focusedNotesStore.svelte';
 	import {
 		beatToX,
@@ -113,6 +114,19 @@
 	let loopEnd = $derived(clipPropertiesStore.loopEnd);
 	let looping = $derived(clipPropertiesStore.loopEnabled);
 
+	// ── No clip on a Drum Rack track (ADR-587) ───────────────────────
+	// An empty bar; the first note makes the clip. The page and any soloed
+	// row belong to the performer already, so the clip made here does not
+	// reset them as one arriving does.
+	let editable = $derived(clipPath !== null || clip.draft);
+	let madeHere = '';
+	let noRoom = $state(false);
+	$effect(() => {
+		void clip.selectedTrackPath;
+		void clipPath;
+		noRoom = false;
+	});
+
 	// ── View windows (zoom/scroll state) ─────────────────────────────
 	let beatWindow = $state<BeatWindow>({ startBeats: 0, endBeats: 4 });
 	let pitchWindow = $state<PitchWindow>({ lowPitch: 48, highPitch: 72 });
@@ -134,10 +148,14 @@
 	// is a plain edge detector, not state anything renders.
 	let lastSeedKey = '';
 	$effect(() => {
-		const key = `${clipPath ?? ''}:${clip.clipType ?? ''}`;
+		const key = clip.draft ? `new:${clip.selectedTrackPath}` : `${clipPath ?? ''}:${clip.clipType ?? ''}`;
 		if (key === lastSeedKey) return;
 		lastSeedKey = key;
 		untrack(() => {
+			if (clip.unfocused) {
+				beatWindow = { startBeats: clip.viewStart, endBeats: clip.viewEnd };
+				return;
+			}
 			if (!clip.hasClip) return;
 			beatWindow = clampBeatWindow(
 				defaultBeatWindow({
@@ -214,10 +232,11 @@
 	// the kit are both in; from then on the page is the performer's.
 	let kitSeedKey = '';
 	$effect(() => {
-		if (kitRows.length === 0 || clip.notesLoadState !== 'loaded') return;
-		const key = clipPath ?? '';
+		if (kitRows.length === 0 || (!clip.draft && clip.notesLoadState !== 'loaded')) return;
+		const key = clip.draft ? `new:${clip.selectedTrackPath}` : (clipPath ?? '');
 		if (key === kitSeedKey) return;
 		kitSeedKey = key;
+		if (key === madeHere) return;
 		untrack(() => {
 			kitStartRow = openingKitStart(kitRows, notes.map((n) => n.pitch));
 		});
@@ -232,7 +251,7 @@
 	// latch or momentary, Mute's rule; a new clip starts with none.
 	let soloPitches = $state<number[]>([]);
 	$effect(() => {
-		void clipPath;
+		if (clipPath !== null && clipPath === madeHere) return;
 		soloPitches = [];
 	});
 	function solo(pitches: number[]) {
@@ -729,7 +748,7 @@
 	let drawNote = $state<{ tempId: number; startBeats: number; pitch: number } | null>(null);
 
 	function handleGridTap(event: PointerEvent) {
-		if (!isMidi || clipPath === null || contentW <= 0) return;
+		if (!isMidi || !editable || contentW <= 0) return;
 		if (joinsPinch(event)) return;
 		if (!containerRef) return;
 		const { x: localX, y: localY } = localCoords(event);
@@ -787,11 +806,20 @@
 		editGesture = null;
 		const dn = drawNote;
 		drawNote = null;
-		if (dn === null || clipPath === null) return;
+		if (dn === null) return;
 		const n = focusedNotesStore.get(dn.tempId);
 		if (!n) return;
 		const tempId = dn.tempId;
-		const path = clipPath;
+		// The surface takes its messages in order: the clip is made, then the
+		// note goes in, then Live's focus moves to it.
+		const madeNow = clipPath === null;
+		const path = clipPath ?? clip.makeClip();
+		if (path === null) {
+			focusedNotesStore.optimisticRemove([tempId]);
+			noRoom = clip.draft;
+			return;
+		}
+		if (madeNow) madeHere = path;
 		sendAddNotes(path, [
 			{
 				noteId: tempId,
@@ -803,7 +831,12 @@
 			}
 		])
 			.then((newIds) => {
-				if (newIds.length > 0) focusedNotesStore.swapTempId(tempId, newIds[0]);
+				if (newIds.length === 0) return;
+				if (focusedNotesStore.has(tempId)) focusedNotesStore.swapTempId(tempId, newIds[0]);
+				// A pull that left Live before this note was in dropped it.
+				else if (focusedNotesStore.clipPath === path && !focusedNotesStore.has(newIds[0])) {
+					focusedNotesStore.optimisticAdd({ ...n, noteId: newIds[0] });
+				}
 			})
 			.catch((err: Error) => {
 				logger.debug('ClipEditorView: add note failed', {
@@ -812,6 +845,7 @@
 				});
 				focusedNotesStore.optimisticRemove([tempId]);
 			});
+		if (madeNow) sendClipFocus(path.slice(0, -'/clip'.length));
 	}
 
 	// --- quantize (M5) ───────────────────────────────────────────────
@@ -862,7 +896,7 @@
 </script>
 
 <div class="clip-editor h-full w-full">
-	{#if !clip.hasClip}
+	{#if !clip.hasClip && !clip.draft}
 		<div class="state-msg">No clip focused</div>
 	{:else}
 		<!-- role="application" is the ARIA role for a surface that handles its own
@@ -1017,6 +1051,13 @@
 					{/each}
 				{/if}
 
+				{#if clip.draft && notes.length === 0}
+					<div class="state-msg overlay">
+						{noRoom ? 'No empty slot on this track' : 'No clip: add a step to start one'}
+					</div>
+				{/if}
+
+				{#if !clip.unfocused}
 				<LoopBraces
 					{clipPath}
 					{looping}
@@ -1028,6 +1069,7 @@
 					{contentW}
 					bind:optimisticLoop
 				/>
+				{/if}
 
 				{#if dragReadout}
 					<div class="drag-readout num" style="left: {dragReadout.x}px; top: {dragReadout.y}px;">{dragReadout.text}</div>
@@ -1346,6 +1388,7 @@
 	}
 	.state-msg.overlay {
 		background: transparent;
+		pointer-events: none;
 	}
 
 	/* ---- Flat grammar (Ink, ADR-544): the editor is a well in a 1px
