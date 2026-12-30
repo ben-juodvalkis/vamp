@@ -287,8 +287,10 @@ indexer lists a newly saved preset. Both need a change to the library (below).
   Packs, against 10.5 s forced and 1.1 s warm for today's scan.
 - **Plug-ins:** the index already knows each preset's plug-in and whether it's installed.
 
-Keep the disk scan for when the database is missing, `version` isn't 12300, or a column
-we read is gone. (2026-11-20: 13003, Live 13.0b25, is read too: its 56 tables match
+Keep the disk scan for when the database is missing or a table or column we read is gone
+(`INDEX_COLUMNS`). The `version` number is not checked since 2026-12-30: Live 13.0b32
+writes 13006 with 13003's exact structure, and a list of known numbers had turned the
+index off. (2026-11-20: 13003, Live 13.0b25, is read too: its 56 tables match
 12300's but for an added `files.last_used`. After a reorganization of the Sidebar
 Places, both Lives' indexes lagged the disk by thousands of items for minutes with
 Live running, so the rig runs `catalog.source: disk`, kept current by a folder watch.)

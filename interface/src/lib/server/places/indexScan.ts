@@ -41,7 +41,7 @@
  * its `.amxd`.
  *
  * **When it cannot be trusted** the caller falls back to the disk scan:
- * no database, a `version` not in `SUPPORTED_SCHEMAS`, a column this reads gone,
+ * no database, a column of `INDEX_COLUMNS` gone, file types written another way,
  * or a Place the `places` table does not list.
  */
 import { DatabaseSync } from 'node:sqlite';
@@ -53,12 +53,21 @@ import { fourCC, readKind, tintFor, CLIP_EXTENSION, PRESET_EXTENSIONS, SAMPLE_EX
 import { newestLiveDatabase } from '../../../routes/api/similar-samples/similarSamples';
 
 /**
- * The schemas this reader was measured against: 12300 (Live 12) and 13003
- * (Live 13.0b25). Measured 2026-11-20: 13003's 56 tables match 12300's but
- * for one added `files.last_used` column, which nothing here reads, and
- * places:diff against the disk agreed for the rig's seven Places.
+ * What the readers of the index (this file, `categoryScan`, `collectionScan`,
+ * `rackVariations`) select. An index is trusted for having these, not for its
+ * schema number: Live raises that with almost every beta (13003 to 13006 with
+ * no table or column changed, 2026-12-30), and a list of known numbers turned
+ * the index off on each one.
  */
-export const SUPPORTED_SCHEMAS: readonly number[] = [12300, 13003];
+export const INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+	files: ['file_id', 'parent_id', 'name', 'file_type', 'subtype', 'device_type', 'device_id', 'mod_date', 'file_size', 'colors'],
+	ancestors: ['file_id', 'ancestor_id'],
+	places: ['file_id', 'folder_kind', 'name'],
+	metadata: ['file_id', 'key', 'value_id'],
+	metadata_values: ['id', 'value'],
+	vfolders: ['vfolder_id', 'group_id', 'name'],
+	vfolder_patterns: ['vfolder_id', 'name']
+};
 
 export const FOLDER_TYPE = fourccOf('fldr');
 /**
@@ -118,13 +127,30 @@ export interface IndexHandle {
 	schema: number;
 }
 
-/** Open the index read-only and check its schema. Throws on a schema this reader was not measured against. */
+/** What an index lacks for these readers, or null when it has it all. */
+export function indexProblem(db: DatabaseSync): string | null {
+	const columnsOf = db.prepare('SELECT name FROM pragma_table_info(?)');
+	const missing: string[] = [];
+	for (const [table, columns] of Object.entries(INDEX_COLUMNS)) {
+		const have = new Set((columnsOf.all(table) as Array<{ name: string }>).map((r) => r.name));
+		if (have.size === 0) missing.push(table);
+		else missing.push(...columns.filter((c) => !have.has(c)).map((c) => `${table}.${c}`));
+	}
+	if (missing.length > 0) return `no ${missing.join(', ')}`;
+	// The columns can stay while what they hold changes: a folder is still 'fldr'.
+	const any = db.prepare('SELECT 1 FROM files LIMIT 1').get();
+	if (any && !db.prepare('SELECT 1 FROM files WHERE file_type = ? LIMIT 1').get(FOLDER_TYPE)) return 'no folder among its files';
+	return null;
+}
+
+/** Open the index read-only and check it holds what is read from it. Throws, naming what is missing, when it does not. */
 export function openIndex(file: string): IndexHandle {
 	const db = new DatabaseSync(file, { readOnly: true });
 	try {
 		const row = db.prepare('SELECT * FROM version').get() as Record<string, unknown> | undefined;
 		const schema = Number(row ? Object.values(row)[0] : NaN);
-		if (!SUPPORTED_SCHEMAS.includes(schema)) throw new Error(`index schema ${schema}, expected one of ${SUPPORTED_SCHEMAS.join(', ')}`);
+		const problem = indexProblem(db);
+		if (problem) throw new Error(`index schema ${schema}: ${problem}`);
 		return { db, file, schema };
 	} catch (err) {
 		db.close();
