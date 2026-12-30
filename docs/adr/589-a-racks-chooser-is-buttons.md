@@ -50,5 +50,8 @@ preset file has both.
   chains unchanged, keeps the file's zones until it is saved.
 - Drum Racks are untouched: each stroke has a pad.
 
+- Live 13's files are read too (2026-12-30): they nest the selector's mapping
+  deeper and save its range as a curve. A bent or stepped curve stays a knob.
+
 ## Tags
 `racks`, `macros`, `central-view`, `articulations`, `wire-protocol`

@@ -36,6 +36,12 @@ describe('rackChooserFrom (ADR-589)', () => {
 		const other = file({ macro: 2, macroName: 'Tone', chains: [chain('X', 0, 63), chain('Y', 64, 127)] });
 		expect(rackChooserFrom([other, file()], NAMES, null)!.choices).toHaveLength(3);
 	});
+	it("knows a macro nobody renamed, which Live 13 calls by its target", () => {
+		const unnamed = [file({ macroName: 'Macro 1' })];
+		expect(rackChooserFrom(unnamed, ['Device On', 'Chain Selector', 'Attack', 'Macro 3', 'Chain Selector'], null)).toMatchObject({ paramIndex: 1, title: 'Chains' });
+		expect(rackChooserFrom(unnamed, ['Device On', 'Macro 1', 'Attack'], null)).toMatchObject({ paramIndex: 1, title: 'Chains' });
+		expect(rackChooserFrom(unnamed, NAMES, null)).toBeNull();
+	});
 	it('writes the chain selector itself when no macro is mapped to it', () => {
 		const c = rackChooserFrom([file({ macro: null, macroName: null })], NAMES, null)!;
 		expect(c).toMatchObject({ paramIndex: 4, isMacro: false, title: 'Chains' });

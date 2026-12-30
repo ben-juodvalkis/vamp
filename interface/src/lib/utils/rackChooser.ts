@@ -49,6 +49,16 @@ const TOP = 127;
 /** Past this many the control stays a knob: the buttons would be too small to read. */
 export const MAX_CHOICES = 24;
 
+/**
+ * Whether the file's name for its macro is the one Live gives it. A macro
+ * nobody renamed is "Macro N" in the file, while Live calls it that or, once
+ * mapped (13.0b32), by its target: the chain selector.
+ */
+function sameMacro(fileName: string | null, liveName: string): boolean {
+	if (isEmptyMacroName(fileName)) return isEmptyMacroName(liveName) || cleanParameterName(liveName) === CHAIN_SELECTOR;
+	return cleanParameterName(liveName) === cleanParameterName(fileName ?? '');
+}
+
 /** Turn zones into choices, or null when the selector blends chains or has nothing to choose. */
 function choicesOf(file: RackChooserFile, liveNames: string[] | null): RackChoice[] | null {
 	const zones = new Map<string, { labels: string[]; lo: number; hi: number; aim: number }>();
@@ -111,7 +121,7 @@ export function rackChooserFrom(
 		return {
 			paramIndex,
 			isMacro: file.macro !== null,
-			title: isEmptyMacroName(name) ? 'Chains' : cleanParameterName(name),
+			title: isEmptyMacroName(name) || name === CHAIN_SELECTOR ? 'Chains' : cleanParameterName(name),
 			min: file.min,
 			max: file.max,
 			choices
@@ -121,7 +131,7 @@ export function rackChooserFrom(
 		if (liveNames && liveNames.length !== file.chains.length) continue;
 		const at = file.macro ?? paramNames.indexOf(CHAIN_SELECTOR);
 		if (at < 1 || !paramNames[at]) continue;
-		if (file.macro !== null && cleanParameterName(paramNames[at]) !== cleanParameterName(file.macroName ?? '')) continue;
+		if (file.macro !== null && !sameMacro(file.macroName, paramNames[at])) continue;
 		return build(file, at);
 	}
 	if (!liveNames || liveNames.length < 2) return null;

@@ -25,6 +25,29 @@ function pastDevices(xml: string, from: number): number {
 	return xml.length;
 }
 
+type Breakpoint = { x: number; y: number; bend: number };
+
+function breakpoint(attrs: string): Breakpoint {
+	const at = (key: string) => Number(new RegExp(`\\s${key}="([^"]*)"`).exec(attrs)?.[1] ?? 0);
+	return { x: at('X'), y: at('Y'), bend: at('Bend') };
+}
+
+/**
+ * What the selector reads at the macro's two ends. Live 12 saves the two
+ * values; Live 13 a curve between them. Null for a curve that is not one
+ * straight line over the macro's whole travel: its buttons would miss.
+ */
+function macroRange(selector: Map<string, string>, curve: Breakpoint[]): { min: number; max: number } | null {
+	const num = (key: string, fallback: number) => Number(selector.get(key) ?? fallback);
+	if (!selector.has('MappingCurve.OutMin')) return { min: num('MidiControllerRange.Min', 0), max: num('MidiControllerRange.Max', 127) };
+	const [a, b] = curve.length ? curve : [{ x: 0, y: 0, bend: 0 }, { x: 1, y: 1, bend: 0 }];
+	if (curve.length > 2 || !b || a.x !== 0 || b.x !== 1 || a.bend !== 0) return null;
+	if (num('MappingCurve.InMin', 0) !== 0 || num('MappingCurve.InMax', 127) !== 127) return null;
+	const lo = num('MappingCurve.OutMin', 0);
+	const span = num('MappingCurve.OutMax', 127) - lo;
+	return { min: lo + a.y * span, max: lo + b.y * span };
+}
+
 /**
  * The outer rack's chain selector and zones; a rack nested on one of its
  * chains has its own and is not read. Null for a file that is not a rack.
@@ -34,6 +57,7 @@ export function rackChooserOf(xml: string): RackChooserFile | null {
 	const selector = new Map<string, string>();
 	const macroNames = new Map<number, string>();
 	const chains: RackFileChain[] = [];
+	const curve: Breakpoint[] = [];
 	let isRack = false;
 
 	TAG.lastIndex = 0;
@@ -48,7 +72,12 @@ export function rackChooserOf(xml: string): RackChooserFile | null {
 			if (stack[2] === 'Device') {
 				if (stack.length === 3 && RACK_DEVICE.test(name)) isRack = true;
 				else if (stack.length === 4 && name.startsWith('MacroDisplayNames.')) macroNames.set(Number(name.slice(18)) + 1, value());
-				else if (stack.length === 6 && stack[4] === 'ChainSelector') selector.set(`${stack[5]}.${name}`, value());
+				else if (stack[4] === 'ChainSelector') {
+					// Live 13 wraps the selector's parameter in a <Timeable>; Live 12 does not.
+					const at = stack.slice(stack[5] === 'Timeable' ? 6 : 5);
+					if (at.length === 1) selector.set(`${at[0]}.${name}`, value());
+					else if (name === 'MappingCurveBreakpoint') curve.push(breakpoint(attrs));
+				}
 			} else if (stack[2] === 'BranchPresets') {
 				if (stack.length === 4 && name === 'DevicePresets') {
 					if (!selfClosing) TAG.lastIndex = pastDevices(xml, TAG.lastIndex);
@@ -71,13 +100,9 @@ export function rackChooserOf(xml: string): RackChooserFile | null {
 
 	const mapped = selector.get('KeyMidi.IsNote') === 'false' && Number(selector.get('KeyMidi.Channel')) === MACRO_CHANNEL;
 	const macro = mapped ? Number(selector.get('KeyMidi.NoteOrController')) + 1 : null;
-	return {
-		macro,
-		macroName: macro === null ? null : (macroNames.get(macro) ?? null),
-		min: macro === null ? 0 : Number(selector.get('MidiControllerRange.Min') ?? 0),
-		max: macro === null ? 127 : Number(selector.get('MidiControllerRange.Max') ?? 127),
-		chains
-	};
+	const range = macro === null ? { min: 0, max: 127 } : macroRange(selector, curve);
+	if (!range) return null;
+	return { macro, macroName: macro === null ? null : (macroNames.get(macro) ?? null), ...range, chains };
 }
 
 const cache = new Map<string, RackChooserFile | null>();
