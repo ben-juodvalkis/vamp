@@ -243,6 +243,10 @@ from .components.RackChainNamesComponent import (
     PROVIDER_NAME as RACK_CHAINS_PROVIDER_NAME,
     RackChainNamesComponent,
 )
+from .components.RackMacroSwitchesComponent import (
+    PROVIDER_NAME as RACK_MACRO_SWITCHES_PROVIDER_NAME,
+    RackMacroSwitchesComponent,
+)
 from .components.RackChainDevicesComponent import (
     PROVIDER_NAME as RACK_CHAIN_DEVICES_PROVIDER_NAME,
     RackChainDevicesComponent,
@@ -1321,6 +1325,12 @@ class LoopingSurface(ControlSurface):
             schedule_delayed=self._schedule_delayed,
         ))
 
+        # ADR-590: which of a rack's macros are switches, by Live's labels.
+        self._rack_macro_switches_component = self._own(RackMacroSwitchesComponent(
+            emit=self._transport.send,
+            schedule_delayed=self._schedule_delayed,
+        ))
+
         # ADR-529 (3.13.0): the chains and devices inside a rack, for the
         # chain overview's unfold. Same narrow composite as a pad's chain.
         self._rack_chain_devices_component = self._own(RackChainDevicesComponent(
@@ -1340,6 +1350,7 @@ class LoopingSurface(ControlSurface):
                 DRUM_VM_PROVIDER_NAME: self._drum_vm_component,
                 DRUM_PAD_CHAIN_PROVIDER_NAME: self._drum_pad_chain_component,
                 RACK_CHAINS_PROVIDER_NAME: self._rack_chain_names_component,
+                RACK_MACRO_SWITCHES_PROVIDER_NAME: self._rack_macro_switches_component,
             },
         ))
         self._property_component.set_generation(self._generation_component)

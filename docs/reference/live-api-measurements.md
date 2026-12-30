@@ -208,6 +208,20 @@ removed; the classes are also in 12.4.2 Suite.
   companion of `has_macro_mappings` (Live 12; 2026-09-07).
 - **`view.selected_drum_pad` is settable** with a `DrumPad` object
   (`view.selected_drum_pad = rack.drum_pads[36]`, 2026-09-07); it retargets the Move knob lane.
+- **A button macro shows only in its labels** (Live 13.0b32, 2026-12-30). Live 13 can draw a
+  macro as a button and saves it as `<MacroAppearance.N Value="1" />` beside
+  `MacroDisplayNames.N` (0 a knob). Neither `RackDevice` nor `DeviceParameter` has a member for
+  it, and `is_quantized` stays False with `min..max` 0..127, but `str_for_value` reads "Off"
+  up to 63 and "On" from 63.5, where a knob macro reads a percentage or its target's units.
+  Not measured: what a knob macro mapped to an on/off control alone reads, and which listener
+  fires when the appearance changes (ADR-590).
+- **A mapped macro nobody renamed takes its target's name** (13.0b32): `name` "Device On",
+  `original_name` "Macro 1", and still "Macro 1" in the file's `MacroDisplayNames.0`.
+- **`macros_mapped` has 32 flags in Live 13**, one per macro.
+- **Live 13's files wrap the chain selector's parameter in a `<Timeable>`** and give a macro
+  mapping's range as a `<MappingCurve>` (`OutMin`/`OutMax`, `InMin`/`InMax` and breakpoints
+  0..1), not a `<MidiControllerRange>`. `MacroMappingMode` is Remote or Modulation, not the
+  button.
 - **No ungroup.** `RackDevice`, `Chain`, `Track` and `Song` offer nothing that groups or
   ungroups (`py_introspect`, 12.4.25b1, 2026-11-02). It can be done by hand: `Song.move_device`
   each chain device onto the track behind the rack, then `Track.delete_device` the empty rack.

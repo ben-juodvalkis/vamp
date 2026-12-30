@@ -1413,7 +1413,7 @@ export const CHAIN_DEMO_DEVICES = [
 		]
 	},
 	'Reverb',
-	{ name: 'Grit', className: 'AudioEffectGroupDevice', params: rackParams([['Drive', 90], ['Crush', 20], ['Tone', 70], ['Mix', 100]], { on: 0 }), properties: { visible_macro_count: 4 } },
+	{ name: 'Grit', className: 'AudioEffectGroupDevice', params: rackParams([['Drive', 90], ['Crush', 20], ['Tone', 70], ['Mix', 100]], { on: 0 }), properties: { visible_macro_count: 4, macro_switches: '{"2":["Off","On"]}' } },
 	{
 		name: 'Supermassive',
 		className: 'AuPluginDevice',
@@ -1846,6 +1846,8 @@ export const PROPERTY_DEFAULTS = Object.freeze({
 	selected_chain: 0,
 	// How many macros a rack shows: Live's default, eight.
 	visible_macro_count: 8,
+	// And none of them a switch (ADR-590).
+	macro_switches: '{}',
 	// Every Hybrid Reverb: Live's IR lists, its first IR, a fresh device's
 	// shaping (attack 0, decay at its 20 s top, size 100 %, shaping on).
 	ir_category_list: JSON.stringify(HYBRID_IR_LISTS.categories),

@@ -16,9 +16,14 @@
    * A rack with a chooser (ADR-589) has its macro's place in the panel taken
    * by the chooser's buttons, so the panel is no longer Live's: the buttons,
    * then its other named macros.
+   *
+   * A macro that is a switch, as Live 13's button macros are, is a button in
+   * its place (ADR-590).
    */
   import { selectedTrackStore, type DeviceRecord } from '$lib/stores/v6/selectedTrackStore.svelte';
   import DeviceSlider from '../device-panel/DeviceSlider.svelte';
+  import MacroSwitch from '../device-panel/MacroSwitch.svelte';
+  import { MACRO_SWITCHES, parseMacroSwitches } from '$lib/utils/macroSwitches';
   import { glyphForName } from '$lib/config/controlGlyphMap';
   import { buildMacroLayout, liveMacroSlots } from '$lib/utils/macroLayoutUtils';
   import type { DeviceColorScheme } from '$lib/config/devicePresets';
@@ -44,6 +49,8 @@
   const VISIBLE_MACROS = 'visible_macro_count';
 
   $effect(() => selectedTrackStore.subscribeProperty(rack.devicePath, VISIBLE_MACROS));
+  $effect(() => selectedTrackStore.subscribeProperty(rack.devicePath, MACRO_SWITCHES));
+  const switches = $derived(parseMacroSwitches(selectedTrackStore.propertyValue(rack.devicePath, MACRO_SWITCHES)));
 
   const chooserOf = useRackChooser(() => rack);
   const chooser = $derived(chooserOf.current);
@@ -77,8 +84,16 @@
   style:grid-template-rows="repeat({grid.rows}, minmax(0, 1fr))"
 >
   {#each grid.slots as m, k (k)}
+    {@const labels = m && switches.get(m.macroIndex)}
     <div class="macro-slot" class:dim={m?.dim} data-macro-index={m?.macroIndex}>
-      {#if m}
+      {#if m && labels}
+        <MacroSwitch
+          name={m.name}
+          {labels}
+          value={valueOf(m.macroIndex) * MACRO_MAX}
+          onChange={(v) => selectedTrackStore.setParamValue(selectedTrackStore.paramPath(rack, m.macroIndex), v)}
+        />
+      {:else if m}
         <DeviceSlider
           value={valueOf(m.macroIndex)}
           title={m.name}

@@ -243,7 +243,10 @@ Key rules:
   of its chains' names in chain order, re-sent when a chain is added,
   removed or renamed — the Pedal view titles the Wah slider with the
   chain Macro 2 selects, 2026-10-12, and a rack's view labels its chooser's
-  buttons, ADR-589; Audio Effect Racks only until then), and the Drum Rack's fourteen **virtual macros** plus their
+  buttons, ADR-589; Audio Effect Racks only until then), the same racks'
+  read-only `macro_switches` (a JSON object, each macro that is a switch to
+  Live's labels for its low and high end, `{"1":["Off","On"]}`, re-sent when
+  it differs; ADR-590), and the Drum Rack's fourteen **virtual macros** plus their
   `vm.members` census (below).
 - **Computed rows — Drum Rack virtual macros (ADR-428).** On a
   `DrumGroupDevice`, `vm.fx1`, `vm.fx2`, `vm.attack`, `vm.decay`, `vm.release`

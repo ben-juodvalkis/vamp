@@ -1541,6 +1541,11 @@ function instrumentSwapStates() {
 		['instrument-rack-chooser', 'Chooser Demo', 'InstrumentGroupDevice',
 			macros(['Articulation', 'Attack', 'Release', 'Dynamics', 'Macro 5', 'Macro 6', 'Macro 7', 'Macro 8']), [], undefined,
 			{ chain_names: JSON.stringify(['Long', 'Up Bow', 'Short', 'Pizzicato', 'Bend Up', 'Bend Down', 'Vibrato Small', 'Vibrato Wide', 'Grace']) }],
+		// Two macros that are switches, as Live 13's button macros are (ADR-590):
+		// buttons in their knobs' places, one lit.
+		['instrument-rack-switches', 'Instrument Rack', 'InstrumentGroupDevice',
+			macros(['Cutoff', 'Reverb On', 'Attack', 'Release', 'Drive', 'Space', 'Sub Osc', 'Macro 8']), [], undefined,
+			{ macro_switches: '{"2":["Off","On"],"7":["Off","On"]}' }],
 		// The picker is a fixed 2 x 3 whatever the rack names, so these two
 		// differ only in what the sliders beside it do. Both say "Pattern 4":
 		// the real rack (Skaka Metronome Rack) has four patterns, and the

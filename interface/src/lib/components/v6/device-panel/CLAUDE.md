@@ -166,6 +166,9 @@ Rand); names from the rack's preset file (`/api/rack-variations`).
 A rack with a macro mapped to its chain selector draws named buttons in that
 macro's place (`central/RackChooser`, ADR-589), found from the same file
 (`/api/rack-chooser`), and only its other named macros as knobs.
+A macro that is a switch (Live 13's button macros; the surface's
+`macro_switches` row, ADR-590) is a button in its knob's place, there and on
+the rack's face in the chain (`MacroSwitch`).
 
 ### Parameter reads (post-ADR-359)
 

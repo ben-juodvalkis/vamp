@@ -64,21 +64,24 @@
    * ADR-532), played here as in Live. The cell shows as much of the panel
    * as it holds, from its left, and a "+N" counts the named macros it left
    * out. A macro Live still names "Macro N" is drawn dim in its place, as
-   * Live greys an unmapped one.
+   * Live greys an unmapped one. One that is a switch is a button (ADR-590).
    */
   import DeviceSlider from '../DeviceSlider.svelte';
+  import MacroSwitch from '../MacroSwitch.svelte';
+  import type { MacroSwitches } from '$lib/utils/macroSwitches';
   import type { DeviceColorScheme } from '$lib/config/devicePresets';
   import { useCellSize } from './cellSize';
 
   interface Props {
     grid: RackMacroGrid;
+    switches: MacroSwitches;
     /** A macro's value, 0..127, by its parameter index. */
     valueOf: (index: number) => number;
     color: DeviceColorScheme;
     onChange: (index: number, value: number) => void;
   }
 
-  let { grid, valueOf, color, onChange }: Props = $props();
+  let { grid, switches, valueOf, color, onChange }: Props = $props();
 
   const cellSize = useCellSize();
   // The face's own box, inside the cell's padding, as `CellSize` measures it.
@@ -99,8 +102,11 @@
   style="grid-template-columns: repeat({win.cols}, minmax(0, 1fr)); grid-template-rows: repeat({win.rows}, minmax(0, 1fr)); gap: {RACK_MACRO_GAP}px;"
 >
   {#each shown as m, k (k)}
+    {@const labels = m && switches.get(m.macroIndex)}
     <div class="macro" class:dim={m?.dim} data-macro-index={m?.macroIndex}>
-      {#if m}
+      {#if m && labels}
+        <MacroSwitch size="s" name={m.name} {labels} value={valueOf(m.macroIndex)} onChange={(v) => onChange(m.macroIndex, v)} />
+      {:else if m}
         <DeviceSlider
           face="knob"
           knobSize="s"

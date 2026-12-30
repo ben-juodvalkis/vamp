@@ -146,6 +146,11 @@ from .DrumPadChainComponent import (
 from .DrumPadChainComponent import (
     is_pad_chain_property as is_drum_pad_chain_property,
 )
+from .RackMacroSwitchesComponent import (
+    MACRO_SWITCHES_PROPERTY as RACK_MACRO_SWITCHES_PROPERTY,
+    PROVIDER_NAME as RACK_MACRO_SWITCHES_PROVIDER,
+    RACK_CLASS_NAMES as RACK_MACRO_SWITCHES_CLASSES,
+)
 from .RackChainNamesComponent import (
     CHAIN_NAMES_KEY as RACK_CHAIN_NAMES_KEY,
 )
@@ -652,6 +657,16 @@ ALLOWLIST.update({
         computed=RACK_CHAINS_PROVIDER,
     )
     for _cls in RACK_CHAINS_CLASSES
+})
+
+# Which of a rack's macros are switches, and what Live calls their two states
+# (ADR-590): read-only JSON object, from the ``rack_macro_switches`` provider.
+ALLOWLIST.update({
+    (_cls, RACK_MACRO_SWITCHES_PROPERTY): PropertySpec(
+        listener_path="", attr_name=RACK_MACRO_SWITCHES_PROPERTY, writable=False,
+        computed=RACK_MACRO_SWITCHES_PROVIDER,
+    )
+    for _cls in RACK_MACRO_SWITCHES_CLASSES
 })
 
 # A rack's chains and the devices on them (ADR-529, 3.13.0): read-only JSON,

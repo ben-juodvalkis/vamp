@@ -65,6 +65,7 @@
   import MidiWheelsFace from './chain/MidiWheelsFace.svelte';
   import RackFace, { type RackMacroGrid } from './chain/RackFace.svelte';
   import { isPatternRackMacroName, liveMacroSlots } from '$lib/utils/macroLayoutUtils';
+  import { MACRO_SWITCHES, parseMacroSwitches } from '$lib/utils/macroSwitches';
   import { PICTURE_CONTEXT } from '$lib/components/v6/browser/devicePictures';
   import type { Component } from 'svelte';
   import { getSlotByDeviceType, type DeviceTypeKey } from '$lib/config/fxGridLayout';
@@ -565,8 +566,9 @@
   }
   // Every rack drawn follows Live's Show Devices toggle, open or not, so a
   // rack unfolded in Live unfolds here (the fold mirrors it both ways), and
-  // Live's visible macro count, which says how many knobs its face draws.
-  useKeyedSubscriptions(() => drawnRacks, (path) => holdRows(path, [SHOW_DEVICES, VISIBLE_MACROS]));
+  // Live's visible macro count, which says how many knobs its face draws,
+  // and which of them are switches.
+  useKeyedSubscriptions(() => drawnRacks, (path) => holdRows(path, [SHOW_DEVICES, VISIBLE_MACROS, MACRO_SWITCHES]));
   // An open rack's chains, and which of them Live shows (the chosen chain).
   useKeyedSubscriptions(() => openRacks, (path) => holdRows(path, [CHAIN_DEVICES, SELECTED_CHAIN]));
 
@@ -1022,6 +1024,7 @@
              in the track's colour whatever kind of rack it is (ADR-544). -->
         <div class="cell-control" role="presentation"><CellSize><RackFace
           grid={macroGrid}
+          switches={parseMacroSwitches(selectedTrackStore.propertyValue(cell.device.devicePath, MACRO_SWITCHES))}
           valueOf={(i) => macroValue(cell.device, i)}
           color={trackScheme ?? schemeFromInk(cell.ink)}
           onChange={(i, v) => setMacro(cell.device, i, v)}
