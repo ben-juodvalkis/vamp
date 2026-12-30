@@ -158,8 +158,10 @@ numbered row by row, half the rack's visible macros a row (the
 `visible_macro_count` row, eight until it answers), a macro still named
 "Macro N" dim in its place. The cell shows the panel's left columns, both
 rows (compact knobs in a short cell), and "+N" counts the named macros left
-out (`rackMacroWindow`). A Pattern Rack keeps its mark; the Instrument Rack
-view keeps its XY pads for a rack that pairs macros by the "XY " prefix.
+out (`rackMacroWindow`). A Pattern Rack keeps its mark; in both rack
+views macros whose names pair them are one XY pad ("X Cutoff" then "Y Reso",
+"Attack" then "Release", or "XY …" twice: `padsFromMacros`, ADR-591); the
+chain cell keeps their knobs.
 Both rack views carry the rack's variations down the left
 (`central/RackVariations`, ADR-531): a tap recalls, a hold deletes (no Store or
 Rand); names from the rack's preset file (`/api/rack-variations`).

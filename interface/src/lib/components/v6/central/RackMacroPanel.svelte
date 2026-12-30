@@ -17,15 +17,21 @@
    * by the chooser's buttons, so the panel is no longer Live's: the buttons,
    * then its other named macros.
    *
+   * Macros whose names pair them ("X Cutoff" then "Y Reso", "Attack" then
+   * "Release") are one XY pad (ADR-591), full height and first, which moves
+   * the rest off Live's places too: its other named macros, as with a
+   * chooser. A switch or the chooser's macro is never half of a pad.
+   *
    * A macro that is a switch, as Live 13's button macros are, is a button in
    * its place (ADR-590).
    */
   import { selectedTrackStore, type DeviceRecord } from '$lib/stores/v6/selectedTrackStore.svelte';
   import DeviceSlider from '../device-panel/DeviceSlider.svelte';
+  import DeviceXY from '../device-panel/DeviceXY.svelte';
   import MacroSwitch from '../device-panel/MacroSwitch.svelte';
   import { MACRO_SWITCHES, parseMacroSwitches } from '$lib/utils/macroSwitches';
   import { glyphForName } from '$lib/config/controlGlyphMap';
-  import { buildMacroLayout, liveMacroSlots } from '$lib/utils/macroLayoutUtils';
+  import { buildMacroLayout, liveMacroSlots, padsFromMacros } from '$lib/utils/macroLayoutUtils';
   import type { DeviceColorScheme } from '$lib/config/devicePresets';
   import { useRackChooser } from '$lib/services/rackChooser.svelte';
   import RackChooser from './RackChooser.svelte';
@@ -55,35 +61,59 @@
   const chooserOf = useRackChooser(() => rack);
   const chooser = $derived(chooserOf.current);
 
-  const grid = $derived.by(() => {
+  const layout = $derived.by(() => {
     const visible = selectedTrackStore.propertyValue(rack.devicePath, VISIBLE_MACROS);
     const names = selectedTrackStore.paramNamesForDevice(rack);
-    if (chooser) {
-      const rest = buildMacroLayout(names, 1, typeof visible === 'number' ? visible : 16)
-        .filter((m) => !chooser.isMacro || m.macroIndex !== chooser.paramIndex)
-        .map((m) => ({ ...m, dim: false }));
+    const named = buildMacroLayout(names, 1, typeof visible === 'number' ? visible : 16)
+      .filter((m) => !chooser?.isMacro || m.macroIndex !== chooser.paramIndex);
+    const pads = padsFromMacros(named.filter((m) => !switches.has(m.macroIndex)));
+    if (chooser || pads.length > 0) {
+      const inPad = new Set(pads.flatMap((p) => [p.x.macroIndex, p.y.macroIndex]));
+      const rest = named.filter((m) => !inPad.has(m.macroIndex)).map((m) => ({ ...m, dim: false }));
       const rows = rest.length > 1 ? 2 : 1;
-      return { rows, cols: Math.ceil(rest.length / rows), slots: rest };
+      return { pads, rows, cols: Math.ceil(rest.length / rows), slots: rest };
     }
-    return liveMacroSlots(names, typeof visible === 'number' ? visible : undefined);
+    return { pads, ...liveMacroSlots(names, typeof visible === 'number' ? visible : undefined) };
   });
+  /** Columns across the panel, a pad two of them. */
+  const across = $derived(layout.pads.length * 2 + layout.cols);
 
   const valueOf = (index: number) =>
     (selectedTrackStore.paramValueArmed(selectedTrackStore.paramPath(rack, index)) ?? 0) / MACRO_MAX;
+  const setValue = (index: number, v: number) =>
+    selectedTrackStore.setParamValue(selectedTrackStore.paramPath(rack, index), v * MACRO_MAX);
+  const readoutOf = (index: number) => selectedTrackStore.paramDisplay(selectedTrackStore.paramPath(rack, index));
 </script>
 
 <div class="rack-panel">
 {#if chooser}<RackChooser {rack} {chooser} />{/if}
-{#if grid.slots.length > 0}
+{#each layout.pads as pad (pad.x.macroIndex)}
+  <div class="macro-pad" data-pad-macros="{pad.x.macroIndex},{pad.y.macroIndex}">
+    <DeviceXY
+      xValue={valueOf(pad.x.macroIndex)}
+      yValue={valueOf(pad.y.macroIndex)}
+      title={pad.title}
+      titleAt="bottom"
+      color={ink}
+      rateLabel={[readoutOf(pad.x.macroIndex), readoutOf(pad.y.macroIndex)].filter(Boolean).join(' · ') || undefined}
+      rateWhileDragging
+      onInteraction={(x, y) => {
+        setValue(pad.x.macroIndex, x);
+        setValue(pad.y.macroIndex, y);
+      }}
+    />
+  </div>
+{/each}
+{#if layout.slots.length > 0}
 <div
   class="rack-macro-panel"
-  style:flex-grow={chooser ? Math.min(grid.cols, 4) : 1}
-  data-macro-rows={grid.rows}
-  data-macro-cols={grid.cols}
-  style:grid-template-columns="repeat({grid.cols}, minmax(0, 1fr))"
-  style:grid-template-rows="repeat({grid.rows}, minmax(0, 1fr))"
+  style:flex-grow={chooser ? Math.min(layout.cols, 4) : layout.pads.length > 0 ? layout.cols : 1}
+  data-macro-rows={layout.rows}
+  data-macro-cols={layout.cols}
+  style:grid-template-columns="repeat({layout.cols}, minmax(0, 1fr))"
+  style:grid-template-rows="repeat({layout.rows}, minmax(0, 1fr))"
 >
-  {#each grid.slots as m, k (k)}
+  {#each layout.slots as m, k (k)}
     {@const labels = m && switches.get(m.macroIndex)}
     <div class="macro-slot" class:dim={m?.dim} data-macro-index={m?.macroIndex}>
       {#if m && labels}
@@ -99,11 +129,11 @@
           title={m.name}
           face="knob"
           knobSize="l"
-          knobCaptionBelow={chooser !== null || grid.cols > 4}
+          knobCaptionBelow={chooser !== null || across > 4}
           icon={glyphForName(m.name)}
           color={ink}
-          readout={selectedTrackStore.paramDisplay(selectedTrackStore.paramPath(rack, m.macroIndex))}
-          onInteraction={(v) => selectedTrackStore.setParamValue(selectedTrackStore.paramPath(rack, m.macroIndex), v * MACRO_MAX)}
+          readout={readoutOf(m.macroIndex)}
+          onInteraction={(v) => setValue(m.macroIndex, v)}
         />
       {/if}
     </div>
@@ -113,7 +143,7 @@
 </div>
 
 <style>
-  /* The chooser's buttons, then the knobs, side by side. */
+  /* The chooser's buttons, the pads, then the knobs, side by side. */
   .rack-panel {
     flex: 1 1 0;
     min-width: 0;
@@ -127,6 +157,17 @@
     min-height: 0;
     display: grid;
     gap: var(--central-gap);
+  }
+  /* A pad stands in for two macros: two columns, the panel's height. */
+  .macro-pad {
+    flex: 2 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+  }
+  .macro-pad > :global(*) {
+    flex: 1 1 0;
+    min-width: 0;
   }
   .macro-slot {
     display: flex;

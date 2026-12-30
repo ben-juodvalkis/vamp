@@ -56,12 +56,25 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+describe('RackMacroPanel with a pad (ADR-591)', () => {
+	it('is one pad for two macros, in an Audio Effect Rack too, until one of them is a switch', async () => {
+		const c = show({ ...rack('Grit', 'Drive'), className: 'AudioEffectGroupDevice' }, []);
+		const pads = () => Array.from(c.querySelectorAll('.macro-pad')).map((e) => e.getAttribute('data-pad-macros'));
+		await waitFor(() => expect(pads()).toEqual(['2,3']));
+		expect(macros(c)).toEqual([1]);
+		applyPropertyValue(RACK, 'macro_switches', JSON.stringify({ 3: ['Off', 'On'] }));
+		await waitFor(() => expect(pads()).toEqual([]));
+		expect(c.querySelectorAll('.macro-switch')).toHaveLength(1);
+	});
+});
+
 describe('RackMacroPanel with a chooser', () => {
 	it("draws the file's chains as buttons in their macro's place, and a tap writes the macro", async () => {
 		const c = show(rack('Koto', 'Style'), [FILE]);
 		await waitFor(() => expect(buttons(c).map((b) => b.textContent)).toEqual(['Long', 'Short']));
 		expect(buttons(c).map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
-		expect(macros(c)).toEqual([2, 3]);
+		expect(macros(c)).toEqual([]);
+		expect(c.querySelector('.macro-pad')?.getAttribute('data-pad-macros')).toBe('2,3');
 		buttons(c)[1].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 }));
 		buttons(c)[1].dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 5, clientY: 5 }));
 		await waitFor(() => expect(JSON.stringify(vi.mocked(send).mock.calls)).toContain(`"${RACK}/params/1",96`));
@@ -70,7 +83,7 @@ describe('RackMacroPanel with a chooser', () => {
 
 	it("follows a chain renamed in Live, and works from Live's names when no file is found", async () => {
 		const c = show(rack('Renamed', 'Articulation'), []);
-		await waitFor(() => expect(macros(c)).toHaveLength(8));
+		await waitFor(() => expect(macros(c)).toEqual([1]));
 		expect(buttons(c)).toHaveLength(0);
 		applyPropertyValue(RACK, 'chain_names', JSON.stringify(['Arco', 'Pizz']));
 		await waitFor(() => expect(buttons(c).map((b) => b.textContent)).toEqual(['Arco', 'Pizz']));

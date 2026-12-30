@@ -132,48 +132,55 @@ export function buildMacroLayout(
   return layout;
 }
 
-/** One cell of a macro row: a slider, or an XY pad standing in for two macros. */
-export type MacroLayoutItem =
-  | { kind: 'slider'; control: SliderControl }
-  | { kind: 'xy'; title: string; x: SliderControl; y: SliderControl };
+/** Two macros one XY pad plays. */
+export type MacroPad = { title: string; x: SliderControl; y: SliderControl };
 
 const XY_PREFIX = /^xy\s+/i;
+const X_NAME = /^x(?:\s+(.*))?$/i;
+const Y_NAME = /^y(?:\s+(.*))?$/i;
+const ATTACK = /^(?:(.*)\s)?attack$/i;
+const RELEASE = /^(?:(.*)\s)?release$/i;
+
+/** The pad two neighbouring macros' names make, X first, or null. */
+function neighbourPad(x: SliderControl, y: SliderControl): MacroPad | null {
+  const [a, b] = [x.name.trim(), y.name.trim()];
+  const [xName, yName] = [X_NAME.exec(a), Y_NAME.exec(b)];
+  if (xName && yName) return { title: [xName[1], yName[1]].filter(Boolean).join('/') || 'XY', x, y };
+  const [attack, release] = [ATTACK.exec(a), RELEASE.exec(b)];
+  // One envelope's two stages: "Legato Attack" goes with "Legato Release" only.
+  if (attack && release && (attack[1] ?? '').toLowerCase() === (release[1] ?? '').toLowerCase()) {
+    return { title: `${a}/Release`, x, y };
+  }
+  return null;
+}
 
 /**
- * The rack's own XY convention: a macro whose first word is "XY" pairs with
- * the next one that also starts "XY", in macro order — the first is X, the
- * second Y. The pad is titled by the rest of both names ("XY Cutoff" +
- * "XY Res" → "Cutoff/Res"). A lone XY macro stays a slider under its name.
+ * The XY pads a rack's macro names ask for (ADR-591), in macro order:
+ *
+ * - "X Cutoff" then "Y Reso", neighbours: one pad, Cutoff across, Reso up.
+ *   A bare "X" and "Y" too.
+ * - "Attack" then "Release", neighbours: one pad, with no prefix.
+ * - Macros whose first word is "XY" pair in order wherever they stand, the
+ *   first is X (ADR-456).
+ *
+ * Anything without its partner stays a control of its own.
  */
-export function pairXYPrefixedMacros(layout: ControlLayout): MacroLayoutItem[] {
+export function padsFromMacros(layout: ControlLayout): MacroPad[] {
+  const pads: MacroPad[] = [];
   const tagged = layout.filter((c) => XY_PREFIX.test(c.name));
-  const pads: { title: string; x: SliderControl; y: SliderControl }[] = [];
   for (let i = 0; i + 1 < tagged.length; i += 2) {
     const [x, y] = [tagged[i], tagged[i + 1]];
     const title = [x, y].map((c) => c.name.replace(XY_PREFIX, '').trim()).filter(Boolean).join('/');
     pads.push({ title: title || 'XY', x, y });
   }
-  return foldPads(layout, pads);
-}
-
-function foldPads(
-  layout: ControlLayout,
-  pads: { title: string; x: SliderControl; y: SliderControl }[]
-): MacroLayoutItem[] {
-  const at = new Map<number, MacroLayoutItem>();
-  const used = new Set<number>();
-  for (const pad of pads) {
-    at.set(Math.min(pad.x.macroIndex, pad.y.macroIndex), { kind: 'xy', ...pad });
-    used.add(pad.x.macroIndex);
-    used.add(pad.y.macroIndex);
+  for (let i = 0; i + 1 < layout.length; i++) {
+    if (layout[i + 1].macroIndex !== layout[i].macroIndex + 1) continue;
+    const pad = neighbourPad(layout[i], layout[i + 1]);
+    if (!pad) continue;
+    pads.push(pad);
+    i++;
   }
-  const items: MacroLayoutItem[] = [];
-  for (const control of layout) {
-    const pad = at.get(control.macroIndex);
-    if (pad) items.push(pad);
-    else if (!used.has(control.macroIndex)) items.push({ kind: 'slider', control });
-  }
-  return items;
+  return pads.sort((a, b) => a.x.macroIndex - b.x.macroIndex);
 }
 
 /**

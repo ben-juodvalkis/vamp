@@ -1,7 +1,8 @@
 # ADR-532: A rack's macros laid out as Live's macro panel
 
 ## Status
-**Accepted** (2026-11-12). Interface only. Supersedes ADR-530's "how many
+**Accepted** (2026-11-12). Interface only. Amended by ADR-591: a rack whose
+macro names make an XY pad leaves Live's places. Supersedes ADR-530's "how many
 fit" rule (the first macros in Live's order, as many as fit) and changes
 the Audio Effect and Instrument Rack views' macro grids. Moves ADR-531's
 variations from under the macros to the left of them.

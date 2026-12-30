@@ -1541,6 +1541,12 @@ function instrumentSwapStates() {
 		['instrument-rack-chooser', 'Chooser Demo', 'InstrumentGroupDevice',
 			macros(['Articulation', 'Attack', 'Release', 'Dynamics', 'Macro 5', 'Macro 6', 'Macro 7', 'Macro 8']), [], undefined,
 			{ chain_names: JSON.stringify(['Long', 'Up Bow', 'Short', 'Pizzicato', 'Bend Up', 'Bend Down', 'Vibrato Small', 'Vibrato Wide', 'Grace']) }],
+		// Mysteria's four macros, two pads by their names alone, and a rack with
+		// one pad and more knobs than fit beside it at full size (ADR-591).
+		['instrument-rack-mysteria', 'Instrument Rack', 'InstrumentGroupDevice',
+			macros(['X', 'Y', 'Attack', 'Release']), [], undefined, { visible_macro_count: 4 }],
+		['instrument-rack-envelope', 'Instrument Rack', 'InstrumentGroupDevice',
+			macros(['Color', 'Motion Speed', 'Motion', 'Attack', 'Release', 'Width', 'Volume', 'Macro 8'])],
 		// Two macros that are switches, as Live 13's button macros are (ADR-590):
 		// buttons in their knobs' places, one lit.
 		['instrument-rack-switches', 'Instrument Rack', 'InstrumentGroupDevice',

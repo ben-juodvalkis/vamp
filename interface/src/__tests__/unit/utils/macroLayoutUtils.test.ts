@@ -10,7 +10,7 @@ import {
   patternGridShape,
   pickerSlotValue,
   pickerSlotAt,
-  pairXYPrefixedMacros,
+  padsFromMacros,
   type SliderControl
 } from '$lib/utils/macroLayoutUtils';
 
@@ -273,24 +273,36 @@ describe('macroLayoutUtils', () => {
     });
   });
 
-  describe('XY pairing', () => {
-    const layoutOf = (names: string[]) => buildMacroLayout(['Device On', ...names], 1, names.length);
-    const shape = (items: ReturnType<typeof pairXYPrefixedMacros>) =>
-      items.map((i) => (i.kind === 'xy' ? `${i.title}:${i.x.macroIndex}x${i.y.macroIndex}` : i.control.name));
+  describe('padsFromMacros (ADR-591)', () => {
+    const pads = (names: string[]) =>
+      padsFromMacros(buildMacroLayout(['Device On', ...names], 1, names.length)).map((p) => `${p.title}:${p.x.macroIndex}x${p.y.macroIndex}`);
 
-    it('pairs XY-prefixed macros in order, titled by the rest of their names', () => {
-      const items = pairXYPrefixedMacros(layoutOf(['Attack', 'XY Cutoff', 'Release', 'XY Res']));
-      expect(shape(items)).toEqual(['Attack', 'Cutoff/Res:2x4', 'Release']);
+    it('makes two pads of a Mysteria rack', () => {
+      expect(pads(['X', 'Y', 'Attack', 'Release'])).toEqual(['XY:1x2', 'Attack/Release:3x4']);
     });
 
-    it('makes two pads from four XY macros and leaves a fifth as a slider', () => {
-      const items = pairXYPrefixedMacros(layoutOf(['XY A', 'XY B', 'XY C', 'XY D', 'XY E']));
-      expect(shape(items)).toEqual(['A/B:1x2', 'C/D:3x4', 'XY E']);
+    it('pairs an X macro with the Y macro after it, titled by the rest of their names', () => {
+      expect(pads(['Drive', 'X Cutoff', 'Y Reso'])).toEqual(['Cutoff/Reso:2x3']);
+      expect(pads(['x Pan', 'y', 'X A', 'Y B'])).toEqual(['Pan:1x2', 'A/B:3x4']);
     });
 
-    it('only matches XY as a whole first word', () => {
-      const items = pairXYPrefixedMacros(layoutOf(['XYZ', 'Xylo Tone', 'xy Pan', 'Width']));
-      expect(shape(items)).toEqual(['XYZ', 'Xylo Tone', 'xy Pan', 'Width']);
+    it('leaves a lone, turned-round or parted X and Y alone', () => {
+      expect(pads(['X Cutoff', 'Drive', 'Y Reso'])).toEqual([]);
+      expect(pads(['X Cutoff', 'Macro 2', 'Y Reso'])).toEqual([]);
+      expect(pads(['Y', 'X'])).toEqual([]);
+      expect(pads(['Xylo', 'Yaw', 'X-Fade', 'Y-Fade'])).toEqual([]);
+    });
+
+    it('pairs Attack with the Release after it, of one envelope only', () => {
+      expect(pads(['Legato Attack', 'Legato Release', 'Attack', 'Release'])).toEqual(['Legato Attack/Release:1x2', 'Attack/Release:3x4']);
+      expect(pads(['Pitch Attack', 'Release', 'Attack', 'Release Volume'])).toEqual([]);
+      expect(pads(['Attack', 'Decay', 'Sustain', 'Release'])).toEqual([]);
+    });
+
+    it('still pairs macros named "XY" in order, wherever they stand (ADR-456)', () => {
+      expect(pads(['Attack', 'XY Cutoff', 'Release', 'XY Res'])).toEqual(['Cutoff/Res:2x4']);
+      expect(pads(['XY A', 'XY B', 'XY C', 'XY D', 'XY E'])).toEqual(['A/B:1x2', 'C/D:3x4']);
+      expect(pads(['XYZ', 'Xylo Tone', 'xy Pan', 'Width'])).toEqual([]);
     });
   });
 });

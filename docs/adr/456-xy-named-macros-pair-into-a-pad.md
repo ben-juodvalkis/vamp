@@ -3,7 +3,9 @@
 ## Status
 **Accepted** (2026-09-30; recorded 2026-10-13). Amends decision 3 of
 ADR-454 ("the first-word XY pairing is gone everywhere") for the
-Instrument Rack view only. Commits `beb50eb` and `4602270`.
+Instrument Rack view only. Extended by
+[ADR-591](591-macro-names-make-xy-pads.md): X and Y prefixes, Attack with
+Release, and Audio Effect Racks. Commits `beb50eb` and `4602270`.
 
 ## Context
 Before ADR-454, two consecutive macros sharing a first word ("Filter
@@ -23,7 +25,7 @@ starts "XY", in macro order. The first is X, the second Y.** The pad
 takes the earlier macro's place, two slider columns wide, titled by the
 rest of both names ("XY Cutoff" + "XY Res" → "Cutoff/Res"). Four XY
 macros make two pads. An odd one out stays a slider under its name.
-`macroLayoutUtils.pairXYPrefixedMacros`.
+`macroLayoutUtils.padsFromMacros`.
 
 **The prefix is the rack author's opt-in, and nothing else pairs.** A
 shared first word no longer means anything. A macro that doesn't start
