@@ -16,6 +16,8 @@
    */
   import RackVariations from '../RackVariations.svelte';
   import RackMacroPanel from '../RackMacroPanel.svelte';
+  import RackChooser from '../RackChooser.svelte';
+  import { useRackChooser } from '$lib/services/rackChooser.svelte';
   import { selectedTrackStore } from '$lib/stores/v6/selectedTrackStore.svelte';
   import DeviceSlider from '../../device-panel/DeviceSlider.svelte';
   import DeviceXY from '../../device-panel/DeviceXY.svelte';
@@ -60,7 +62,15 @@
   const controlLayout = $derived(buildMacroLayout(parameterNames, 1, MACRO_COUNT));
   // Macros whose first word is "XY" pair up into pads (the rack's own
   // convention, named in Live): "XY Cutoff" + "XY Res" → a Cutoff/Res pad.
-  const layoutItems = $derived(pairXYPrefixedMacros(controlLayout));
+  const pairs = $derived(pairXYPrefixedMacros(controlLayout));
+  // The chooser takes its macro's place here too (ADR-589); a rack with no
+  // pair has its own in `RackMacroPanel`.
+  const hasXyPair = $derived(pairs.some((item) => item.kind === 'xy'));
+  const chooserOf = useRackChooser(() => (hasXyPair ? device : undefined));
+  const chooser = $derived(chooserOf.current);
+  const layoutItems = $derived(
+    pairs.filter((item) => !(chooser?.isMacro && item.kind === 'slider' && item.control.macroIndex === chooser.paramIndex))
+  );
   // Knobs want near-square cells (ADR-509): two rows filled column by
   // column, neighbours paired top over bottom, past two macros; a pad is
   // two columns wide, every row.
@@ -68,7 +78,6 @@
   const macroRows = $derived(macroColumns > 2 ? 2 : 1);
   // A rack with no XY pair draws its macros as Live's panel lays them out
   // (ADR-532); one that pairs macros into pads keeps the paired layout.
-  const hasXyPair = $derived(layoutItems.some((item) => item.kind === 'xy'));
 
   // Update all macro values in single effect
   $effect(() => {
@@ -119,6 +128,8 @@
         {#if device && controlLayout.length > 0 && !hasXyPair}
           <RackMacroPanel rack={device} />
         {:else if controlLayout.length > 0}
+          <div class="macro-row">
+          {#if device && chooser}<RackChooser rack={device} {chooser} />{/if}
           <div class="macro-grid" style:--macro-rows={macroRows}>
           {#each layoutItems as item}
             {#if item.kind === 'xy'}
@@ -150,6 +161,7 @@
             {/if}
           {/each}
           </div>
+          </div>
         {:else}
           <!-- No used macros yet (loading or none configured) -->
           <div class="flex-1 flex items-center justify-center text-muted-foreground">
@@ -180,6 +192,14 @@
     min-width: 0;
     height: 100%;
     flex-shrink: 1;
+  }
+
+  /* The chooser's buttons, when the rack has one, then the macros. */
+  .macro-row {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    gap: var(--central-gap);
   }
 
   /* One row or two (filled column by column), every column one share. */

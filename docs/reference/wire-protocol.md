@@ -239,10 +239,11 @@ Key rules:
   Live offers no listener, so a cold read only), `filter_routing` (int,
   writable, 2026-11-05: Live's `FilterRouting`, 0 serial, 1 parallel,
   2 split), Compressor2's sidechain
-  routing pair, an Audio Effect Rack's read-only `chain_names` (a JSON array
+  routing pair, an Audio Effect, Instrument or MIDI Effect Rack's read-only `chain_names` (a JSON array
   of its chains' names in chain order, re-sent when a chain is added,
   removed or renamed — the Pedal view titles the Wah slider with the
-  chain Macro 2 selects, 2026-10-12), and the Drum Rack's fourteen **virtual macros** plus their
+  chain Macro 2 selects, 2026-10-12, and a rack's view labels its chooser's
+  buttons, ADR-589; Audio Effect Racks only until then), and the Drum Rack's fourteen **virtual macros** plus their
   `vm.members` census (below).
 - **Computed rows — Drum Rack virtual macros (ADR-428).** On a
   `DrumGroupDevice`, `vm.fx1`, `vm.fx2`, `vm.attack`, `vm.decay`, `vm.release`

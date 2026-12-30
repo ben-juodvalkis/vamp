@@ -1477,7 +1477,8 @@ function pushDeviceRecords(args, devicePath, name, className, params) {
  * keeps the old one's, so a view that binds by name draws ghosted, which
  * is fine for what the tour measures (layout). Returns the scene.
  */
-export function swapDevice(scene, devicePath, { name, className, params }) {
+export function swapDevice(scene, devicePath, { name, className, params, properties }) {
+	if (properties) scene.deviceProperties = { ...scene.deviceProperties, [devicePath]: properties };
 	const args = scene.treeArgs;
 	const at = args.findIndex((v, k) => v === 'D' && args[k + 1] === devicePath);
 	if (at < 0) throw new Error(`swapDevice: no device record at ${devicePath}`);

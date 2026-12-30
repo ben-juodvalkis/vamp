@@ -88,9 +88,11 @@ def _run(scheduled):
 
 
 def test_chain_names_row_is_read_only_and_computed():
-    spec = ALLOWLIST[("AudioEffectGroupDevice", "chain_names")]
-    assert spec.writable is False
-    assert spec.computed == "rack_chains"
+    for cls in ("AudioEffectGroupDevice", "InstrumentGroupDevice", "MidiEffectGroupDevice"):
+        spec = ALLOWLIST[(cls, "chain_names")]
+        assert spec.writable is False
+        assert spec.computed == "rack_chains"
+    assert ("DrumGroupDevice", "chain_names") not in ALLOWLIST
 
 
 def test_subscribe_cold_reads_the_names():

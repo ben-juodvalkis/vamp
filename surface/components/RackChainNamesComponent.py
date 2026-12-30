@@ -1,9 +1,10 @@
-"""RackChainNamesComponent — an Audio Effect Rack's chain names (2026-10-12).
+"""RackChainNamesComponent — a rack's chain names (2026-10-12).
 
-The computed ``chain_names`` row on ``AudioEffectGroupDevice``
-(``PropertyComponent`` allowlist, provider ``rack_chains``): a JSON array
+The computed ``chain_names`` row on an Audio Effect Rack, and since
+ADR-589 an Instrument or MIDI Effect Rack (``PropertyComponent`` allowlist, provider ``rack_chains``): a JSON array
 of the rack's chain names in chain order, read-only. The Pedal central view
-titles the Wah slider with the chain the toe switch's Macro 2 selects.
+titles the Wah slider with the chain the toe switch's Macro 2 selects; a
+rack's view labels its chooser's buttons with them.
 
 A computed row rather than a plain attribute row because one listener is
 not enough: Live's ``chains`` listener fires when a chain is added, removed
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 PROVIDER_NAME = "rack_chains"
 CHAIN_NAMES_KEY = "chain_names"
 CHAIN_NAMES_PROPERTY = "chain_names"
-RACK_CLASS_NAME = "AudioEffectGroupDevice"
+RACK_CLASS_NAMES = ("AudioEffectGroupDevice", "InstrumentGroupDevice", "MidiEffectGroupDevice")
 V3_PROPERTY_VALUE_ADDRESS = "/looping/v3/property/value"
 RESYNC_DELAY_MS = 50
 

@@ -25,7 +25,7 @@ export function variationNamesOf(xml: string): string[] {
 	return names;
 }
 
-function unescapeXml(s: string): string {
+export function unescapeXml(s: string): string {
 	return s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
@@ -55,33 +55,54 @@ export interface RackVariationNames {
 }
 
 /**
- * The names of a rack's `count` variations, from the first `<rackName>.adg`
- * in Live's index that exists and holds exactly `count` of them.
+ * Every `<rackName>.adg` in Live's index that exists, opened as XML, first
+ * match first. `read` returning a value stops the search with it.
  */
-export function rackVariationNames(rackName: string, count: number, dbDir = defaultLiveDatabaseDir()): RackVariationNames {
-	const none = { names: null, path: null };
-	if (!rackName || !(count > 0) || !dbDir) return none;
+export function searchRackFiles<T>(rackName: string, read: (path: string) => T | null, dbDir = defaultLiveDatabaseDir()): T | null {
+	if (!rackName || !dbDir) return null;
 	const db = findLiveDatabase(dbDir);
-	if (!db) return none;
+	if (!db) return null;
 	let h: IndexHandle;
 	try {
 		h = openIndex(db.file);
 	} catch {
-		return none;
+		return null;
 	}
 	try {
 		for (const path of indexPathsNamed(h, `${rackName}.adg`)) {
 			if (!existsSync(path)) continue;
-			let names: string[];
 			try {
-				names = variationNamesOf(gunzipSync(readFileSync(path)).toString('utf8'));
+				const found = read(path);
+				if (found !== null) return found;
 			} catch {
 				continue;
 			}
-			if (names.length === count) return { names, path };
 		}
-		return none;
+		return null;
 	} finally {
 		h.db.close();
 	}
+}
+
+/** A preset file's XML (Live gzips it). */
+export function rackFileXml(path: string): string {
+	return gunzipSync(readFileSync(path)).toString('utf8');
+}
+
+/**
+ * The names of a rack's `count` variations, from the first `<rackName>.adg`
+ * in Live's index that exists and holds exactly `count` of them.
+ */
+export function rackVariationNames(rackName: string, count: number, dbDir = defaultLiveDatabaseDir()): RackVariationNames {
+	if (!(count > 0)) return { names: null, path: null };
+	return (
+		searchRackFiles<RackVariationNames>(
+			rackName,
+			(path) => {
+				const names = variationNamesOf(rackFileXml(path));
+				return names.length === count ? { names, path } : null;
+			},
+			dbDir
+		) ?? { names: null, path: null }
+	);
 }

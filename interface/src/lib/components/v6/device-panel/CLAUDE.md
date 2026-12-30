@@ -163,6 +163,9 @@ view keeps its XY pads for a rack that pairs macros by the "XY " prefix.
 Both rack views carry the rack's variations down the left
 (`central/RackVariations`, ADR-531): a tap recalls, a hold deletes (no Store or
 Rand); names from the rack's preset file (`/api/rack-variations`).
+A rack with a macro mapped to its chain selector draws named buttons in that
+macro's place (`central/RackChooser`, ADR-589), found from the same file
+(`/api/rack-chooser`), and only its other named macros as knobs.
 
 ### Parameter reads (post-ADR-359)
 

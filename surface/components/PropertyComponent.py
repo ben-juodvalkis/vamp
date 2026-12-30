@@ -156,7 +156,7 @@ from .RackChainNamesComponent import (
     PROVIDER_NAME as RACK_CHAINS_PROVIDER,
 )
 from .RackChainNamesComponent import (
-    RACK_CLASS_NAME as RACK_CHAINS_CLASS_NAME,
+    RACK_CLASS_NAMES as RACK_CHAINS_CLASSES,
 )
 from .RackChainDevicesComponent import (
     SHOW_DEVICES_KEY as RACK_SHOW_DEVICES_KEY,
@@ -642,14 +642,17 @@ ALLOWLIST[(DRUM_RACK_CLASS_NAME, DRUM_PAD_FX_PROPERTY)] = PropertySpec(
     computed=DRUM_PAD_CHAIN_PROVIDER,
 )
 
-# An Audio Effect Rack's chain names (2026-10-12): read-only JSON array,
+# A rack's chain names (2026-10-12; every chain rack since ADR-589): read-only JSON array,
 # from the ``rack_chains`` provider, which follows chains added, removed
 # and renamed. The Pedal view titles the Wah slider with the chain the toe
-# switch's Macro 2 selects.
-ALLOWLIST[(RACK_CHAINS_CLASS_NAME, RACK_CHAIN_NAMES_PROPERTY)] = PropertySpec(
-    listener_path="", attr_name=RACK_CHAIN_NAMES_KEY, writable=False,
-    computed=RACK_CHAINS_PROVIDER,
-)
+# switch's Macro 2 selects, and a rack's view labels its chooser's buttons.
+ALLOWLIST.update({
+    (_cls, RACK_CHAIN_NAMES_PROPERTY): PropertySpec(
+        listener_path="", attr_name=RACK_CHAIN_NAMES_KEY, writable=False,
+        computed=RACK_CHAINS_PROVIDER,
+    )
+    for _cls in RACK_CHAINS_CLASSES
+})
 
 # A rack's chains and the devices on them (ADR-529, 3.13.0): read-only JSON,
 # subscribed while the rack is unfolded; its cold read also sends the rack's

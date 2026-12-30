@@ -1536,6 +1536,11 @@ function instrumentSwapStates() {
 		// the first was — Attack between them stays a slider after it.
 		['instrument-rack-xy', 'Instrument Rack', 'InstrumentGroupDevice',
 			macros(['XY Cutoff', 'Attack', 'XY Res', 'Release', 'Drive', 'Space', 'Macro 7', 'Macro 8'])],
+		// A sampled instrument whose Articulation macro picks a chain (ADR-589):
+		// named buttons in the macro's place, from the chain names alone.
+		['instrument-rack-chooser', 'Chooser Demo', 'InstrumentGroupDevice',
+			macros(['Articulation', 'Attack', 'Release', 'Dynamics', 'Macro 5', 'Macro 6', 'Macro 7', 'Macro 8']), [], undefined,
+			{ chain_names: JSON.stringify(['Long', 'Up Bow', 'Short', 'Pizzicato', 'Bend Up', 'Bend Down', 'Vibrato Small', 'Vibrato Wide', 'Grace']) }],
 		// The picker is a fixed 2 x 3 whatever the rack names, so these two
 		// differ only in what the sliders beside it do. Both say "Pattern 4":
 		// the real rack (Skaka Metronome Rack) has four patterns, and the
@@ -1549,10 +1554,10 @@ function instrumentSwapStates() {
 			macros(['Pattern 4', 'Offset', 'Macro 3', 'Macro 4', 'Macro 5', 'Macro 6', 'Macro 7', 'Macro 8']),
 			[{ click: '.offbeat-button' }]]
 	];
-	return swaps.map(([key, name, className, params, extraSteps = [], crop]) => ({
+	return swaps.map(([key, name, className, params, extraSteps = [], crop, properties]) => ({
 		name: `inst-${key}`,
 		description: `${name}, swapped onto the FM track`,
-		swap: { path: 'tracks/11/devices/0', name, className, params },
+		swap: { path: 'tracks/11/devices/0', name, className, params, properties },
 		steps: [openInstrument(11), ...extraSteps],
 		...(crop ? { crop } : {})
 	}));

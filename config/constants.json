@@ -430,6 +430,8 @@
       "audioWaveforms": true,
       "_audioWaveforms_note": "ADR-401. Render a waveform thumbnail behind each sample and clip tile in the browser. When true, scripts/generate-places-catalog.ts bakes low-res peaks into each Place's <id>-samples.json (incremental stat-cache in scripts/.cache/places-peaks-cache.json) and DrillDownBrowser paints them; items without a baked thumbnail (compressed formats, freshly-added files) fall back to a live /api/sample-peaks fetch. Set false to disable both the baking and the render."
     },
+    "rackChooserMacros": ["Articulation"],
+    "_rackChooserMacros_note": "Rack views (ADR-589). Macro names taken to pick a rack's chains, spread evenly over the macro, when no preset file of the rack's name says what does. A rack whose file is found needs no name here.",
     "patternSlots": 12,
     "_patternSlots_note": "Pattern Rack view (instrument-rack-pattern). Macro 1's 0..127 is always cut into this many equal steps — slot i sends round(i * 127 / patternSlots), so 0, 11, 21, 32 … 116 — whatever the rack's 'Pattern N' says. N only sets how many of the slots get a button (capped here), so a given pattern keeps its macro value from rack to rack.",
     "patternLabels": [
