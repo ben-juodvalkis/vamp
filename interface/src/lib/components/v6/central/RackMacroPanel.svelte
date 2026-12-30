@@ -95,8 +95,6 @@
       title={pad.title}
       titleAt="bottom"
       color={ink}
-      rateLabel={[readoutOf(pad.x.macroIndex), readoutOf(pad.y.macroIndex)].filter(Boolean).join(' · ') || undefined}
-      rateWhileDragging
       onInteraction={(x, y) => {
         setValue(pad.x.macroIndex, x);
         setValue(pad.y.macroIndex, y);
